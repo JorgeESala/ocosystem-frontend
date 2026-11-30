@@ -1,11 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import {
-  MemoryRouter,
-  Route,
-  Routes,
-  useLocation,
-} from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import RouteOrdersPage from "../pages/RouteOrdersPage";
 
 const LocationProbe = () => {
@@ -20,16 +15,30 @@ const LocationProbe = () => {
 
 const mocks = vi.hoisted(() => ({
   saveMutateAsync: vi.fn(),
+  reorderLocalitiesMutateAsync: vi.fn(),
   sheet: {
     date: "2030-01-07",
     route: { id: 1, name: "Ruta Centro" },
-    localities: [],
+    localities: [
+      { id: 1, name: "Centro" },
+      { id: 2, name: "Norte" },
+    ],
     clients: [
       {
         id: 10,
         name: "Cliente A",
         businessName: "Abarrotes A",
+        localityId: 1,
         localityName: "Centro",
+        lastSalePricePerCarton: null,
+        lastSalePricePerKg: null,
+      },
+      {
+        id: 11,
+        name: "Cliente B",
+        businessName: "Abarrotes B",
+        localityId: 2,
+        localityName: "Norte",
         lastSalePricePerCarton: null,
         lastSalePricePerKg: null,
       },
@@ -53,6 +62,7 @@ vi.mock("../api/routeOrders.queries", () => ({
     isFetching: false,
     isError: false,
     error: null,
+    refetch: vi.fn(),
   }),
   useEggPriceReference: () => ({
     data: {
@@ -99,6 +109,13 @@ vi.mock("../api/routeOrders.queries", () => ({
 vi.mock("@/features/trips/api/trips.queries", () => ({
   useTripsByRouteDate: () => ({ data: [], isLoading: false }),
   useTripSales: () => ({ data: [] }),
+}));
+
+vi.mock("@/core/api/route/routes.queries", () => ({
+  useReorderRouteLocalities: () => ({
+    mutateAsync: mocks.reorderLocalitiesMutateAsync,
+    isPending: false,
+  }),
 }));
 
 vi.mock("@/core/client/api/client.queries", () => ({
@@ -150,6 +167,12 @@ vi.mock("flowbite-react", async (importOriginal) => {
 describe("RouteOrdersPage", () => {
   beforeEach(() => {
     mocks.saveMutateAsync.mockReset();
+    mocks.reorderLocalitiesMutateAsync.mockReset();
+    mocks.reorderLocalitiesMutateAsync.mockResolvedValue({
+      id: 1,
+      name: "Ruta Centro",
+      localityIds: [2, 1],
+    });
     mocks.saveMutateAsync.mockResolvedValue({
       id: 1,
       routeId: 1,
@@ -208,6 +231,40 @@ describe("RouteOrdersPage", () => {
           unitPrice: 65,
         }),
       ],
+    });
+  });
+
+  it("reordena las localidades desde el pedido y reordena el borrador", async () => {
+    render(
+      <MemoryRouter initialEntries={["/business/egg/orders"]}>
+        <RouteOrdersPage unitType="EGG" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Ordenar por localidad" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reordenar localidades" }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Mover Norte arriba" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar orden" }));
+
+    await waitFor(() =>
+      expect(mocks.reorderLocalitiesMutateAsync).toHaveBeenCalledWith({
+        routeId: 1,
+        localityIds: [2, 1],
+      }),
+    );
+
+    await waitFor(() => {
+      const rows = screen
+        .getAllByTestId(/^client-/)
+        .map((row) => row.getAttribute("data-testid"));
+      expect(rows).toEqual(["client-11", "client-10"]);
     });
   });
 

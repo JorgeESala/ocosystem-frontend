@@ -9,7 +9,7 @@ import {
   getRoutePerformance,
   getRoutes,
   reactivateRoute,
-  reorderRoutes,
+  reorderRouteLocalities,
   updateRoute,
   type RoutePayload,
 } from "@/core/api/route/route.api";
@@ -156,19 +156,26 @@ export const useReactivateRoute = () => {
   });
 };
 
-export const useReorderRoutes = () => {
+export const useReorderRouteLocalities = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (routeIds: number[]): Promise<Route[]> => {
+    mutationFn: async ({
+      routeId,
+      localityIds,
+    }: {
+      routeId: number;
+      localityIds: number[];
+    }): Promise<Route> => {
       try {
-        return await reorderRoutes(routeIds);
+        return await reorderRouteLocalities(routeId, localityIds);
       } catch (error) {
         throw translateRouteError(error);
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: routeKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["route-orders"] });
     },
   });
 };

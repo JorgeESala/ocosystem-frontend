@@ -160,12 +160,13 @@ export const RouteOrderTable: React.FC<Props> = ({
               </span>
             ) : null;
             return (
-              <tr key={row.key} className="border-t border-gray-800 align-top">
+              <tr
+                key={row.key}
+                data-testid={`client-${row.clientId}`}
+                className="border-t border-gray-800 align-top"
+              >
                 {liveChicken ? (
-                  <td
-                    className="px-3 py-2"
-                    data-testid={`client-${row.clientId}`}
-                  >
+                  <td className="px-3 py-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-medium text-white">
