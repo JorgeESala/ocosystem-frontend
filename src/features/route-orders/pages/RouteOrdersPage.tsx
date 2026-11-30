@@ -27,6 +27,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { useClients } from "@/core/client/api/client.queries";
 import { useVehicles } from "@/core/vehicle/api/vehicle.queries";
+import { useReorderRouteLocalities } from "@/core/api/route/routes.queries";
 import type { Client, VehicleResponseDTO } from "@/core/api/types";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { useDrivers } from "@/features/employee/api/employees.queries";
@@ -53,6 +54,7 @@ import { AddClientModal } from "../components/AddClientModal";
 import { EggPriceHistoryModal } from "../components/EggPriceHistoryModal";
 import { EggPriceModal } from "../components/EggPriceModal";
 import { EggPriceReferenceCard } from "../components/EggPriceReferenceCard";
+import { RouteLocalityOrderModal } from "../components/RouteLocalityOrderModal";
 import { RouteOrderSectionSummary } from "../components/RouteOrderSectionSummary";
 import { RouteOrderTable } from "../components/RouteOrderTable";
 import { RouteOrderTotals } from "../components/RouteOrderTotals";
@@ -121,6 +123,7 @@ export default function RouteOrdersPage({ unitType }: Props) {
     loadHideEmptyOnPrint(),
   );
   const [showLinkTripModal, setShowLinkTripModal] = useState(false);
+  const [showLocalityOrder, setShowLocalityOrder] = useState(false);
   const [selectedTripId, setSelectedTripId] = useState("");
   const [linkedTrip, setLinkedTrip] = useState<TripSummaryDTO | null>(null);
 
@@ -151,19 +154,10 @@ export default function RouteOrdersPage({ unitType }: Props) {
   const createTripMutation = useCreateRouteOrderTrip();
   const linkTripMutation = useLinkRouteOrderTrip();
   const unlinkTripMutation = useUnlinkRouteOrderTrip();
+  const reorderLocalitiesMutation = useReorderRouteLocalities();
 
   const selectedSheet =
     sheets.find((sheet) => sheet.route.id === selectedRouteId) ?? null;
-  const localityRank = useMemo(
-    () =>
-      new Map(
-        (selectedSheet?.localities ?? []).map((locality, index) => [
-          locality.id,
-          index,
-        ]),
-      ),
-    [selectedSheet],
-  );
   const tripForSales = selectedSheet?.order.trip ?? linkedTrip;
   const linkedTripId = linkedTrip?.id ?? draft?.tripId ?? null;
   const { data: tripSales = [] } = useTripSales(unitType, linkedTripId, {
@@ -374,10 +368,31 @@ export default function RouteOrdersPage({ unitType }: Props) {
   const canMoveRow = (clientId: number, direction: "up" | "down") =>
     draft ? canMoveDraftRow(draft.rows, clientId, direction) : false;
 
-  const handleSortByLocality = () => {
-    if (!draft) return;
-    setDraft(sortDraftByLocality(draft, localityRank));
-    setIsDirty(true);
+  const handleReorderLocalities = async (localityIds: number[]) => {
+    if (!selectedSheet || !draft) return;
+    try {
+      await reorderLocalitiesMutation.mutateAsync({
+        routeId: selectedSheet.route.id,
+        localityIds,
+      });
+      const nextRank = new Map(
+        localityIds.map((localityId, index) => [localityId, index]),
+      );
+      setDraft((previous) =>
+        previous ? sortDraftByLocality(previous, nextRank) : previous,
+      );
+      setShowLocalityOrder(false);
+      setToast({
+        type: "success",
+        text: "Orden de localidades guardado.",
+      });
+      await refetchDay();
+    } catch {
+      setToast({
+        type: "failure",
+        text: "No se pudo guardar el orden de localidades.",
+      });
+    }
   };
 
   const handleApplyRoutePrice = () => {
@@ -1078,11 +1093,11 @@ export default function RouteOrdersPage({ unitType }: Props) {
               <Button
                 size="sm"
                 color="light"
-                onClick={handleSortByLocality}
-                disabled={!draft}
+                onClick={() => setShowLocalityOrder(true)}
+                disabled={!selectedSheet}
               >
                 <HiSortAscending className="mr-2 h-4 w-4" />
-                Ordenar por localidad
+                Reordenar localidades
               </Button>
               <Button
                 size="sm"
@@ -1163,6 +1178,15 @@ export default function RouteOrdersPage({ unitType }: Props) {
       <EggPriceHistoryModal
         open={showHistory}
         onClose={() => setShowHistory(false)}
+      />
+
+      <RouteLocalityOrderModal
+        open={showLocalityOrder}
+        routeName={selectedSheet?.route.name ?? ""}
+        localities={selectedSheet?.localities ?? []}
+        isSaving={reorderLocalitiesMutation.isPending}
+        onClose={() => setShowLocalityOrder(false)}
+        onSave={handleReorderLocalities}
       />
 
       <Modal

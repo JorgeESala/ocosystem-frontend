@@ -31,7 +31,6 @@ const mocks = vi.hoisted(() => ({
   useRoutes: vi.fn(),
   useDeleteRoute: vi.fn(),
   useReactivateRoute: vi.fn(),
-  useReorderRoutes: vi.fn(),
   useRoutePerformance: vi.fn(),
   useLocalities: vi.fn(),
 }));
@@ -43,7 +42,6 @@ vi.mock("@/core/api/route/routes.queries", () => ({
   useUpdateRoute: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useDeleteRoute: mocks.useDeleteRoute,
   useReactivateRoute: mocks.useReactivateRoute,
-  useReorderRoutes: mocks.useReorderRoutes,
   useRoutePerformance: mocks.useRoutePerformance,
 }));
 
@@ -105,10 +103,6 @@ describe("RoutesTab", () => {
       mutateAsync: vi.fn(),
       isPending: false,
     });
-    mocks.useReorderRoutes.mockReturnValue({
-      mutateAsync: vi.fn(),
-      isPending: false,
-    });
     mocks.useRoutePerformance.mockReturnValue({
       data: [],
       isLoading: false,
@@ -140,34 +134,7 @@ describe("RoutesTab", () => {
     ).toBeInTheDocument();
   });
 
-  it("mueve rutas y guarda el orden", async () => {
-    const reorder = vi.fn().mockResolvedValue([]);
-    mocks.useReorderRoutes.mockReturnValue({
-      mutateAsync: reorder,
-      isPending: false,
-    });
-    mocks.useRoutes.mockReturnValue({
-      data: [activeRoute, { ...activeRoute, id: 3, name: "Ruta Sur" }],
-      isLoading: false,
-      isError: false,
-      error: null,
-    });
-
-    render(<RoutesTab unitType="EGG" />);
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mover Ruta Sur arriba" }),
-    );
-
-    await waitFor(() => expect(reorder).toHaveBeenCalledWith([3, 1]));
-  });
-
-  it("envía el orden completo cuando hay más de dos rutas", async () => {
-    const reorder = vi.fn().mockResolvedValue([]);
-    mocks.useReorderRoutes.mockReturnValue({
-      mutateAsync: reorder,
-      isPending: false,
-    });
+  it("muestra las rutas sin controles de orden manual", () => {
     mocks.useRoutes.mockReturnValue({
       data: [
         activeRoute,
@@ -181,11 +148,13 @@ describe("RoutesTab", () => {
 
     render(<RoutesTab unitType="EGG" />);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mover Ruta Norte arriba" }),
-    );
-
-    await waitFor(() => expect(reorder).toHaveBeenCalledWith([1, 5, 3]));
+    expect(
+      screen.queryByRole("button", { name: /Mover Ruta .* arriba/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Mover Ruta .* abajo/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Orden")).not.toBeInTheDocument();
   });
 
   it("muestra rutas inactivas y permite reactivarlas", async () => {

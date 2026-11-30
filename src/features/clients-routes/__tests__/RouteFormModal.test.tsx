@@ -90,7 +90,7 @@ describe("RouteFormModal", () => {
     );
   });
 
-  it("respeta el orden de las localidades al moverlas", async () => {
+  it("conserva el orden de selección y no permite mover localidades", async () => {
     const mutateAsync = vi.fn().mockResolvedValue({});
     mocks.useCreateRoute.mockReturnValue({ mutateAsync, isPending: false });
 
@@ -103,14 +103,20 @@ describe("RouteFormModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Centro" }));
     fireEvent.focus(screen.getByPlaceholderText("Buscar localidad"));
     fireEvent.click(screen.getByRole("button", { name: "Sur" }));
-    fireEvent.click(screen.getByRole("button", { name: "Mover Sur arriba" }));
+
+    expect(
+      screen.queryByRole("button", { name: "Mover Sur arriba" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Mover Centro abajo" }),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Registrar" }));
 
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith({
         name: "Ruta Centro",
-        localityIds: [2, 1],
+        localityIds: [1, 2],
         deliveryDays: [],
       }),
     );
