@@ -68,6 +68,7 @@ import {
   draftToSavePayload,
   isInternalRow,
   moveDraftRow,
+  moveLocalityAmongVisible,
   removeClientFromDraft,
   roundMoney,
   roundQuantity,
@@ -368,8 +369,8 @@ export default function RouteOrdersPage({ unitType }: Props) {
   const canMoveRow = (clientId: number, direction: "up" | "down") =>
     draft ? canMoveDraftRow(draft.rows, clientId, direction) : false;
 
-  const handleReorderLocalities = async (localityIds: number[]) => {
-    if (!selectedSheet || !draft) return;
+  const persistLocalityOrder = async (localityIds: number[]) => {
+    if (!selectedSheet || !draft) return false;
     try {
       await reorderLocalitiesMutation.mutateAsync({
         routeId: selectedSheet.route.id,
@@ -381,18 +382,58 @@ export default function RouteOrdersPage({ unitType }: Props) {
       setDraft((previous) =>
         previous ? sortDraftByLocality(previous, nextRank) : previous,
       );
-      setShowLocalityOrder(false);
       setToast({
         type: "success",
         text: "Orden de localidades guardado.",
       });
       await refetchDay();
+      return true;
     } catch {
       setToast({
         type: "failure",
         text: "No se pudo guardar el orden de localidades.",
       });
+      return false;
     }
+  };
+
+  const handleReorderLocalities = async (localityIds: number[]) => {
+    const saved = await persistLocalityOrder(localityIds);
+    if (saved) setShowLocalityOrder(false);
+  };
+
+  const handleMoveLocality = async (
+    localityId: number,
+    direction: "up" | "down",
+    visibleLocalityIds: number[],
+  ) => {
+    if (!selectedSheet || reorderLocalitiesMutation.isPending) return;
+    const localityIds = selectedSheet.localities.map((locality) => locality.id);
+    const next = moveLocalityAmongVisible(
+      localityIds,
+      visibleLocalityIds,
+      localityId,
+      direction,
+    );
+    if (!next) return;
+    await persistLocalityOrder(next);
+  };
+
+  const canMoveLocality = (
+    localityId: number,
+    direction: "up" | "down",
+    visibleLocalityIds: number[],
+  ) => {
+    if (!selectedSheet || reorderLocalitiesMutation.isPending) return false;
+    const localityIds = selectedSheet.localities.map((locality) => locality.id);
+    return (
+      moveLocalityAmongVisible(
+        localityIds,
+        visibleLocalityIds,
+        localityId,
+        direction,
+      ) != null
+    );
   };
 
   const handleApplyRoutePrice = () => {
@@ -1134,6 +1175,8 @@ export default function RouteOrdersPage({ unitType }: Props) {
                   onRemove={handleRemoveClient}
                   onMove={handleMoveRow}
                   canMove={canMoveRow}
+                  onMoveLocality={handleMoveLocality}
+                  canMoveLocality={canMoveLocality}
                 />
                 <RouteOrderTotals
                   unitType={unitType}
@@ -1150,6 +1193,8 @@ export default function RouteOrdersPage({ unitType }: Props) {
               onRemove={handleRemoveClient}
               onMove={handleMoveRow}
               canMove={canMoveRow}
+              onMoveLocality={handleMoveLocality}
+              canMoveLocality={canMoveLocality}
             />
           )}
         </div>

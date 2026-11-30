@@ -483,8 +483,31 @@ export const sortDraftByLocality = (
   localityRank?: ReadonlyMap<number, number>,
 ): RouteOrderDraft => ({
   ...draft,
-  rows: sortRows(draft.rows, localityRank),
+  rows: [...draft.rows].sort((left, right) =>
+    compareLocality(left, right, localityRank),
+  ),
 });
+
+export const moveLocalityAmongVisible = (
+  localityIds: number[],
+  visibleLocalityIds: number[],
+  localityId: number,
+  direction: "up" | "down",
+): number[] | null => {
+  const visibleIndex = visibleLocalityIds.indexOf(localityId);
+  if (visibleIndex < 0) return null;
+  const neighborIndex = visibleIndex + (direction === "up" ? -1 : 1);
+  if (neighborIndex < 0 || neighborIndex >= visibleLocalityIds.length) {
+    return null;
+  }
+  const neighborId = visibleLocalityIds[neighborIndex];
+  const from = localityIds.indexOf(localityId);
+  const to = localityIds.indexOf(neighborId);
+  if (from < 0 || to < 0 || from === to) return null;
+  const next = [...localityIds];
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
+};
 
 export const removeClientFromDraft = (
   draft: RouteOrderDraft,
