@@ -308,7 +308,7 @@ describe("RouteOrderTable", () => {
       screen.getByRole("button", { name: "Mover localidad Chunhuhub arriba" }),
     );
 
-    expect(onMoveLocality).toHaveBeenCalledWith(2, "up");
+    expect(onMoveLocality).toHaveBeenCalledWith(2, "up", [1, 2]);
   });
 
   it("mueve clientes con las flechas y deshabilita los extremos", () => {

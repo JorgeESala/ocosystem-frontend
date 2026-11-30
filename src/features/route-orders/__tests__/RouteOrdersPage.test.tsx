@@ -298,6 +298,168 @@ describe("RouteOrdersPage", () => {
     });
   });
 
+  it("mantiene el orden si falla el guardado desde la lista", async () => {
+    mocks.reorderLocalitiesMutateAsync.mockRejectedValueOnce(
+      new Error("falló"),
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/business/egg/orders"]}>
+        <RouteOrdersPage unitType="EGG" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mover localidad Norte arriba" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("No se pudo guardar el orden de localidades."),
+      ).toBeInTheDocument(),
+    );
+    const headers = screen
+      .getAllByTestId(/^locality-header-/)
+      .map((header) => header.getAttribute("data-testid"));
+    expect(headers).toEqual(["locality-header-1", "locality-header-2"]);
+  });
+
+  it("mueve una localidad solo entre las visibles de cada sección", async () => {
+    const sheet = mocks.sheet as unknown as {
+      localities: { id: number; name: string }[];
+      clients: Array<Record<string, unknown>>;
+      order: Record<string, unknown>;
+    };
+    const original = {
+      localities: sheet.localities,
+      clients: sheet.clients,
+      order: sheet.order,
+    };
+    const line = (
+      id: number,
+      clientId: number,
+      clientName: string,
+      localityName: string,
+      isInternalClient: boolean,
+    ) => ({
+      id,
+      clientId,
+      clientName,
+      businessName: clientName,
+      localityName,
+      isInternalBranch: false,
+      isInternalClient,
+      headCount: 0,
+      quantity: 5,
+      unitPrice: 65,
+      vegetables: "",
+      condiments: "",
+      groceries: "",
+      comments: "",
+      sortOrder: id - 1,
+    });
+
+    try {
+      sheet.localities = [
+        { id: 1, name: "Centro" },
+        { id: 2, name: "Norte" },
+        { id: 3, name: "Sur" },
+      ];
+      sheet.clients = [
+        {
+          id: 10,
+          name: "Cliente A",
+          businessName: "Abarrotes A",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+        {
+          id: 11,
+          name: "Cliente B",
+          businessName: "Abarrotes B",
+          localityId: 2,
+          localityName: "Norte",
+          isInternalBranch: false,
+          isInternalClient: true,
+        },
+        {
+          id: 12,
+          name: "Cliente C",
+          businessName: "Abarrotes C",
+          localityId: 3,
+          localityName: "Sur",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+      ];
+      sheet.order = {
+        id: null,
+        routeId: 1,
+        orderDate: "2030-01-07",
+        driverName: "",
+        vehicleName: "",
+        notes: "",
+        lines: [
+          line(1, 10, "Cliente A", "Centro", false),
+          line(2, 11, "Cliente B", "Norte", true),
+          line(3, 12, "Cliente C", "Sur", false),
+        ],
+      };
+
+      render(
+        <MemoryRouter initialEntries={["/business/egg/orders"]}>
+          <RouteOrdersPage unitType="EGG" />
+        </MemoryRouter>,
+      );
+
+      expect(
+        await screen.findByRole("heading", { name: "Clientes externos" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Clientes internos" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Mover localidad Centro arriba" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Mover localidad Sur abajo" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Mover localidad Norte arriba" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Mover localidad Norte abajo" }),
+      ).toBeDisabled();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Mover localidad Centro abajo" }),
+      );
+
+      await waitFor(() =>
+        expect(mocks.reorderLocalitiesMutateAsync).toHaveBeenCalledWith({
+          routeId: 1,
+          localityIds: [3, 2, 1],
+        }),
+      );
+
+      await waitFor(() => {
+        const externalHeaders = screen
+          .getAllByTestId(/^locality-header-/)
+          .map((header) => header.getAttribute("data-testid"));
+        expect(externalHeaders).toEqual([
+          "locality-header-2",
+          "locality-header-3",
+          "locality-header-1",
+        ]);
+      });
+    } finally {
+      Object.assign(sheet, original);
+    }
+  });
+
   it("permite elegir chofer y vehículo del catálogo y los guarda", async () => {
     render(
       <MemoryRouter initialEntries={["/business/egg/orders"]}>

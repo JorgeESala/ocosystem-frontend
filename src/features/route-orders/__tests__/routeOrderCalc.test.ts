@@ -9,6 +9,7 @@ import {
   computeTotals,
   draftToSavePayload,
   moveDraftRow,
+  moveLocalityAmongVisible,
   pricePerBox,
   removeClientFromDraft,
   roundUnitPrice,
@@ -632,10 +633,21 @@ describe("routeOrderCalc", () => {
     expect(added.rows.map((row) => row.clientId)).toEqual([21, 20, 22]);
   });
 
-  it("vuelve a ordenar por localidad al solicitarlo", () => {
+  it("ordena por localidad y conserva el orden de los clientes de cada una", () => {
+    const base = buildDraft(sheet, "EGG", null);
     const draft: RouteOrderDraft = {
-      ...buildDraft(sheet, "EGG", null),
-      rows: [...buildDraft(sheet, "EGG", null).rows].reverse(),
+      ...base,
+      rows: [
+        { ...base.rows[1], localityId: 2, localityName: "Norte" },
+        base.rows[0],
+        {
+          ...base.rows[1],
+          key: "client-12",
+          clientId: 12,
+          clientName: "Cliente C",
+          businessName: "Abarrotes 0",
+        },
+      ],
     };
 
     const sorted = sortDraftByLocality(
@@ -646,6 +658,18 @@ describe("routeOrderCalc", () => {
       ]),
     );
 
-    expect(sorted.rows.map((row) => row.clientId)).toEqual([10, 11]);
+    expect(sorted.rows.map((row) => row.clientId)).toEqual([10, 12, 11]);
+  });
+
+  it("mueve una localidad entre las visibles sin desordenar las demás", () => {
+    expect(moveLocalityAmongVisible([1, 2, 3], [1, 3], 3, "up")).toEqual([
+      3, 2, 1,
+    ]);
+    expect(moveLocalityAmongVisible([1, 2, 3], [1, 3], 1, "down")).toEqual([
+      3, 2, 1,
+    ]);
+    expect(moveLocalityAmongVisible([1, 2, 3], [1, 3], 1, "up")).toBeNull();
+    expect(moveLocalityAmongVisible([1, 2, 3], [1, 3], 3, "down")).toBeNull();
+    expect(moveLocalityAmongVisible([1, 2, 3], [1, 3], 2, "up")).toBeNull();
   });
 });

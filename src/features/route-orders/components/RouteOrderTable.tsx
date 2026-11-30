@@ -26,8 +26,16 @@ interface Props {
   onRemove: (clientId: number) => void;
   onMove?: (clientId: number, direction: "up" | "down") => void;
   canMove?: (clientId: number, direction: "up" | "down") => boolean;
-  onMoveLocality?: (localityId: number, direction: "up" | "down") => void;
-  canMoveLocality?: (localityId: number, direction: "up" | "down") => boolean;
+  onMoveLocality?: (
+    localityId: number,
+    direction: "up" | "down",
+    visibleLocalityIds: number[],
+  ) => void;
+  canMoveLocality?: (
+    localityId: number,
+    direction: "up" | "down",
+    visibleLocalityIds: number[],
+  ) => boolean;
 }
 
 const lastPrice = (row: RouteOrderDraftRow, unitType: RouteOrderUnitType) => {
@@ -120,6 +128,9 @@ export const RouteOrderTable: React.FC<Props> = ({
     }
   }
   const columnCount = liveChicken ? 9 : 14;
+  const visibleLocalityIds = localityGroups
+    .map((group) => group.localityId)
+    .filter((localityId): localityId is number => localityId != null);
 
   return (
     <div className="overflow-x-auto rounded-3xl border border-gray-700 bg-slate-950/70">
@@ -207,11 +218,19 @@ export const RouteOrderTable: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() =>
-                          onMoveLocality(group.localityId as number, "up")
+                          onMoveLocality(
+                            group.localityId as number,
+                            "up",
+                            visibleLocalityIds,
+                          )
                         }
                         disabled={
                           canMoveLocality
-                            ? !canMoveLocality(group.localityId, "up")
+                            ? !canMoveLocality(
+                                group.localityId,
+                                "up",
+                                visibleLocalityIds,
+                              )
                             : groupIndex === 0
                         }
                         aria-label={`Mover localidad ${group.localityName} arriba`}
@@ -222,11 +241,19 @@ export const RouteOrderTable: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() =>
-                          onMoveLocality(group.localityId as number, "down")
+                          onMoveLocality(
+                            group.localityId as number,
+                            "down",
+                            visibleLocalityIds,
+                          )
                         }
                         disabled={
                           canMoveLocality
-                            ? !canMoveLocality(group.localityId, "down")
+                            ? !canMoveLocality(
+                                group.localityId,
+                                "down",
+                                visibleLocalityIds,
+                              )
                             : groupIndex === localityGroups.length - 1
                         }
                         aria-label={`Mover localidad ${group.localityName} abajo`}

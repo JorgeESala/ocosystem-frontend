@@ -68,6 +68,7 @@ import {
   draftToSavePayload,
   isInternalRow,
   moveDraftRow,
+  moveLocalityAmongVisible,
   removeClientFromDraft,
   roundMoney,
   roundQuantity,
@@ -404,27 +405,34 @@ export default function RouteOrdersPage({ unitType }: Props) {
   const handleMoveLocality = async (
     localityId: number,
     direction: "up" | "down",
+    visibleLocalityIds: number[],
   ) => {
     if (!selectedSheet || reorderLocalitiesMutation.isPending) return;
     const localityIds = selectedSheet.localities.map((locality) => locality.id);
-    const index = localityIds.indexOf(localityId);
-    const target = index + (direction === "up" ? -1 : 1);
-    if (index < 0 || target < 0 || target >= localityIds.length) return;
-    [localityIds[index], localityIds[target]] = [
-      localityIds[target],
-      localityIds[index],
-    ];
-    await persistLocalityOrder(localityIds);
+    const next = moveLocalityAmongVisible(
+      localityIds,
+      visibleLocalityIds,
+      localityId,
+      direction,
+    );
+    if (!next) return;
+    await persistLocalityOrder(next);
   };
 
-  const canMoveLocality = (localityId: number, direction: "up" | "down") => {
+  const canMoveLocality = (
+    localityId: number,
+    direction: "up" | "down",
+    visibleLocalityIds: number[],
+  ) => {
     if (!selectedSheet || reorderLocalitiesMutation.isPending) return false;
-    const index = selectedSheet.localities.findIndex(
-      (locality) => locality.id === localityId,
-    );
-    const target = index + (direction === "up" ? -1 : 1);
+    const localityIds = selectedSheet.localities.map((locality) => locality.id);
     return (
-      index >= 0 && target >= 0 && target < selectedSheet.localities.length
+      moveLocalityAmongVisible(
+        localityIds,
+        visibleLocalityIds,
+        localityId,
+        direction,
+      ) != null
     );
   };
 
