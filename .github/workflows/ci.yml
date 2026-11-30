@@ -40,8 +40,33 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bash scripts/check-changed-coverage.sh "$BASE_SHA"
 
+  e2e-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: cache playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e:smoke
+      - name: upload playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+
   deploy-dev:
-    needs: test
+    needs: [test, e2e-smoke]
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     steps:
@@ -69,7 +94,7 @@ jobs:
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_DEV_SITE_ID }}
 
   deploy-prod:
-    needs: test
+    needs: [test, e2e-smoke]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:

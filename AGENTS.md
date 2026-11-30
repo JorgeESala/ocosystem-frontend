@@ -13,6 +13,7 @@ npm run format     # prettier . --write
 npm run test       # vitest run (unit/component tests)
 npm run test:watch # vitest in watch mode
 npm run e2e        # playwright test (E2E, starts dev server automatically)
+npm run e2e:smoke  # mocked smoke suite (no backend)
 ```
 
 **Testing**: Vitest for unit/component tests (jsdom), Playwright for E2E
@@ -260,6 +261,12 @@ Caveats:
 - If the human says "freeze dev", hold behavior-changing merges to `dev` until
   "unfreeze". Documentation and test-only changes may still merge.
 - There are no time-based release reminders. The human decides when to release.
+- Every behavior-changing or CI/infrastructure PR gets an independent review
+  by the `reviewer` subagent (`opencode-go/mimo-v2.6-flash`) before merging to
+  `dev`. It runs with fresh context, is read-only, and may run focused tests.
+  Do not pass the implementer's reasoning or self-review. Fix blockers and
+  re-review the delta. Documentation, copy, and pure styling changes may skip
+  the reviewer with `[no-test]`.
 
 ## Test-driven development (required)
 
@@ -323,11 +330,27 @@ bash scripts/check-changed-coverage.sh origin/main
 If the check fails, add tests that execute the new lines; do not lower the
 threshold or widen the exclusions without a documented reason.
 
+## End-to-end tests
+
+- `npm run e2e:smoke` runs the mocked `@smoke` suite on every PR. It needs no
+  backend, no credentials, and no dev data. Keep it small: 5-8 critical
+  journeys, not every feature.
+- `e2e/cobranza-smoke.spec.ts` and `e2e/notification-mark-all-read.spec.ts` are
+  real-API tests. They run nightly against `dev` and before a release, never on
+  every PR and never against production.
+- Real-API runs require `E2E_ENVIRONMENT=dev` and a dedicated test user.
+  `E2E_ALLOW_WRITES=false` for the Cobranza flow; notification read-state
+  writes are allowed only for the dedicated test user.
+- Add a `@smoke` test for a new critical user journey. Keep component behavior
+  in Vitest. Use role/label selectors, and do not hardcode URLs or
+  credentials.
+
 ## CI / deploys
 
 - GitHub Actions (`.github/workflows/ci.yml`) runs `npm ci`, `lint`, `build`
-  (`tsc -b` + `vite`), and `vitest` with coverage on every push to `dev`/`main`
-  and on pull requests.
+  (`tsc -b` + `vite`), `vitest` with coverage, and `e2e:smoke` on every push
+  to `dev`/`main` and on pull requests. Deploy jobs wait for both `test` and
+  `e2e-smoke`.
 - Agent gates: `.github/workflows/branch-sync.yml` fails when `main` has commits
   missing from `dev`. It runs after pushes to `dev` and on a weekday schedule,
   not on `main` pushes, because `main` is expected to be ahead until the

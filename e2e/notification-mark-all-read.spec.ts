@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
 
-const EMAIL = process.env.TEST_EMAIL;
-const PASSWORD = process.env.TEST_PASSWORD;
+const API_URL = (process.env.E2E_API_URL ?? "").replace(/\/$/, "");
+const EMAIL = process.env.E2E_USER_EMAIL ?? process.env.TEST_EMAIL;
+const PASSWORD = process.env.E2E_USER_PASSWORD ?? process.env.TEST_PASSWORD;
+const ENVIRONMENT = process.env.E2E_ENVIRONMENT;
 
 test.describe("Notification mark-all-as-read persistence", () => {
   test("marking all as read should persist after page reload", async ({
@@ -9,8 +11,8 @@ test.describe("Notification mark-all-as-read persistence", () => {
   }) => {
     test.setTimeout(120000);
     test.skip(
-      !EMAIL || !PASSWORD,
-      "TEST_EMAIL and TEST_PASSWORD must be set in .env.development",
+      ENVIRONMENT !== "dev" || !API_URL || !EMAIL || !PASSWORD,
+      "Set E2E_ENVIRONMENT=dev, E2E_API_URL, E2E_USER_EMAIL and E2E_USER_PASSWORD",
     );
 
     await page.goto("/login");
@@ -37,7 +39,7 @@ test.describe("Notification mark-all-as-read persistence", () => {
 
     if (!hasBadge) {
       const token = await page.evaluate(() => localStorage.getItem("token"));
-      const apiBase = "http://localhost:8080";
+      const apiBase = API_URL;
       const xBiz = "branches";
 
       const allRes = await page.request.get(

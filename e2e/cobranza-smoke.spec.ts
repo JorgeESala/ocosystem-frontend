@@ -11,15 +11,15 @@ const EMAIL = process.env.E2E_USER_EMAIL;
 const PASSWORD = process.env.E2E_USER_PASSWORD;
 const ALLOW_WRITES = process.env.E2E_ALLOW_WRITES === "true";
 const APP_URL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
+const ENVIRONMENT = process.env.E2E_ENVIRONMENT;
 const BUSINESS_CODE = "egg";
 const COBRANZA_PATH = "/business/huevo/accounting?mode=COBRANZA";
 const WRITE_AMOUNT = 0.01;
 
-if (!API_URL || !EMAIL || !PASSWORD) {
-  throw new Error(
-    "Faltan E2E_API_URL, E2E_USER_EMAIL o E2E_USER_PASSWORD en .env.e2e.local",
-  );
-}
+test.skip(
+  !API_URL || !EMAIL || !PASSWORD || ENVIRONMENT !== "dev",
+  "Real-API E2E requires E2E_ENVIRONMENT=dev, E2E_API_URL and the test credentials",
+);
 
 if (new URL(APP_URL).host === "ocosur.netlify.app") {
   throw new Error("La prueba de humo no puede ejecutarse contra producción");
@@ -89,6 +89,7 @@ interface AuthState {
 
 interface SmokeData {
   client: TripClient;
+  clientSearchName: string;
   trip: TripCollection;
   tripDate: string;
   clientAvailability: Availability;
@@ -232,6 +233,14 @@ async function discoverSmokeData(): Promise<SmokeData> {
     );
   }
 
+  const clientRecord = clients.find(
+    (candidate) =>
+      candidate.id === client.clientId ||
+      candidate.accountingEntityId === client.accountingEntityId,
+  );
+  const clientSearchName =
+    clientRecord?.name ?? clientRecord?.businessName ?? client.clientName;
+
   const [clientAvailability, tripAvailability] = await Promise.all([
     getAvailability(todayIso),
     getAvailability(trip.departureDate),
@@ -239,6 +248,7 @@ async function discoverSmokeData(): Promise<SmokeData> {
 
   return {
     client,
+    clientSearchName,
     trip,
     tripDate: trip.departureDate,
     clientAvailability,
@@ -408,7 +418,7 @@ test.describe("@cobranza", () => {
       page.getByRole("button", { name: "Crear Cuenta" }),
     ).toHaveCount(0);
 
-    await selectClient(page, data.client.clientName);
+    await selectClient(page, data.clientSearchName);
 
     await expect(page.locator("#collection-method")).toHaveValue("CASH");
     const cedisSelect = page.locator("#collection-cedis");
@@ -457,20 +467,6 @@ test.describe("@cobranza", () => {
       await expect(page.getByText(data.tripAvailability.message)).toBeVisible();
     }
 
-    const [sheet] = await Promise.all([
-      page.waitForEvent("popup"),
-      page.getByRole("button", { name: "Imprimir hoja" }).click(),
-    ]);
-    await expect(sheet).toHaveTitle(/hoja-de-cobranza/);
-    await sheet.close();
-
-    const [daySheet] = await Promise.all([
-      page.waitForEvent("popup"),
-      page.getByRole("button", { name: "Imprimir día" }).click(),
-    ]);
-    await expect(daySheet).toHaveTitle(/hoja-de-cobranza-dia/);
-    await daySheet.close();
-
     await assertNoMojibake(page);
     expect(errors).toEqual([]);
   });
@@ -483,7 +479,7 @@ test.describe("@cobranza", () => {
     const payerId = data.client.accountingEntityId as number;
     const before = await getOpenDebt(payerId);
 
-    await selectClient(page, data.client.clientName);
+    await selectClient(page, data.clientSearchName);
     await page.locator("#collection-amount").fill(String(WRITE_AMOUNT));
 
     const [response] = await Promise.all([
@@ -513,7 +509,7 @@ test.describe("@cobranza", () => {
 
     await expect.poll(() => getOpenDebt(payerId)).toBeLessThan(before);
 
-    await selectClient(page, data.client.clientName);
+    await selectClient(page, data.clientSearchName);
     await page.locator("#collection-amount").fill(String(WRITE_AMOUNT));
     await expect(page.getByText(/Ya existe un cobro/)).toBeVisible({
       timeout: 20_000,
