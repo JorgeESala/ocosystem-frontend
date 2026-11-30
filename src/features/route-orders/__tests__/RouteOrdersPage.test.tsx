@@ -268,6 +268,36 @@ describe("RouteOrdersPage", () => {
     });
   });
 
+  it("mueve una localidad desde la lista de clientes", async () => {
+    render(
+      <MemoryRouter initialEntries={["/business/egg/orders"]}>
+        <RouteOrdersPage unitType="EGG" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+    expect(screen.getByTestId("locality-header-1")).toHaveTextContent("Centro");
+    expect(screen.getByTestId("locality-header-2")).toHaveTextContent("Norte");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mover localidad Norte arriba" }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.reorderLocalitiesMutateAsync).toHaveBeenCalledWith({
+        routeId: 1,
+        localityIds: [2, 1],
+      }),
+    );
+
+    await waitFor(() => {
+      const headers = screen
+        .getAllByTestId(/^locality-header-/)
+        .map((header) => header.getAttribute("data-testid"));
+      expect(headers).toEqual(["locality-header-2", "locality-header-1"]);
+    });
+  });
+
   it("permite elegir chofer y vehículo del catálogo y los guarda", async () => {
     render(
       <MemoryRouter initialEntries={["/business/egg/orders"]}>

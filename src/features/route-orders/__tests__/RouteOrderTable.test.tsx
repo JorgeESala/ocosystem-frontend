@@ -252,6 +252,65 @@ describe("RouteOrderTable", () => {
     expect(onRemove).toHaveBeenCalledWith(2);
   });
 
+  it("agrupa por localidad y mueve el bloque completo", () => {
+    const onMoveLocality = vi.fn();
+    const localityRows = [
+      {
+        ...rows[0],
+        key: "client-1",
+        clientId: 1,
+        localityId: 1,
+        localityName: "FCP",
+      },
+      {
+        ...rows[1],
+        key: "client-2",
+        clientId: 2,
+        localityId: 1,
+        localityName: "FCP",
+      },
+      {
+        ...rows[0],
+        key: "client-3",
+        clientId: 3,
+        localityId: 2,
+        localityName: "Chunhuhub",
+      },
+    ];
+
+    render(
+      <RouteOrderTable
+        unitType="EGG"
+        rows={localityRows}
+        currentEggPricePerCarton={65}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+        onMove={vi.fn()}
+        onMoveLocality={onMoveLocality}
+      />,
+    );
+
+    expect(screen.getByTestId("locality-header-1")).toHaveTextContent("FCP");
+    expect(screen.getByTestId("locality-header-1")).toHaveTextContent(
+      "2 clientes",
+    );
+    expect(screen.getByTestId("locality-header-2")).toHaveTextContent(
+      "Chunhuhub",
+    );
+    expect(
+      screen.getByRole("button", { name: "Mover localidad FCP arriba" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Mover localidad Chunhuhub abajo" }),
+    ).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mover localidad Chunhuhub arriba" }),
+    );
+
+    expect(onMoveLocality).toHaveBeenCalledWith(2, "up");
+  });
+
   it("mueve clientes con las flechas y deshabilita los extremos", () => {
     const onMove = vi.fn();
     render(
