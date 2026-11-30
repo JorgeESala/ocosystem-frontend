@@ -398,6 +398,74 @@ describe("AvailabilityAuditDrawer", () => {
     ).toHaveTextContent("-8 casilleros");
   });
 
+  it("muestra guion cuando falla el detalle de pedidos", () => {
+    mocks.usePendingOrderBreakdown.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new Error("falló"),
+    });
+
+    render(
+      <AvailabilityAuditDrawer
+        open
+        onClose={vi.fn()}
+        unitType="LIVE_CHICKEN"
+        startDate="2030-01-01"
+        endDate="2030-01-31"
+        includedBatches={[batch()]}
+        allBatches={[batch()]}
+        totalRemainingUnits={438}
+      />,
+    );
+
+    expect(
+      screen.getByText("Pedidos pendientes").closest("div"),
+    ).toHaveTextContent("—");
+    expect(
+      screen.getByText("Disponible después").closest("div"),
+    ).toHaveTextContent("—");
+    expect(
+      screen.getByText(
+        "No se pudo calcular la disponibilidad de pedidos para el rango.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("muestra guion cuando no hay rango de fechas", () => {
+    mocks.usePendingOrderBreakdown.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+
+    render(
+      <AvailabilityAuditDrawer
+        open
+        onClose={vi.fn()}
+        unitType="LIVE_CHICKEN"
+        startDate={null}
+        endDate={null}
+        includedBatches={[batch()]}
+        allBatches={[batch()]}
+        totalRemainingUnits={438}
+      />,
+    );
+
+    expect(
+      screen.getByText("Pedidos pendientes").closest("div"),
+    ).toHaveTextContent("—");
+    expect(
+      screen.getByText("Disponible después").closest("div"),
+    ).toHaveTextContent("—");
+    expect(
+      screen.getByText(
+        "No se pudo calcular la disponibilidad de pedidos para el rango.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("filtra el detalle por ruta", async () => {
     const user = userEvent.setup();
     renderDrawer();

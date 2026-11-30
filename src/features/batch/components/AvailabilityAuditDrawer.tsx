@@ -101,6 +101,7 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
     endDate,
     open,
   );
+  const pendingUnknown = !isLoading && (isError || !data);
 
   useEffect(() => {
     if (open) {
@@ -435,7 +436,9 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
               <p className="mt-1 text-xl font-bold text-white">
                 {isLoading
                   ? "Calculando..."
-                  : renderPendingQuantity(visiblePendingQuantity)}
+                  : pendingUnknown
+                    ? "—"
+                    : renderPendingQuantity(visiblePendingQuantity)}
               </p>
               <p className="text-[11px] text-gray-400">
                 {visiblePendingLines} línea(s)
@@ -452,9 +455,11 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
               >
                 {isLoading
                   ? "Calculando..."
-                  : renderQuantity(availableAfterOrders)}
+                  : pendingUnknown
+                    ? "—"
+                    : renderQuantity(availableAfterOrders)}
               </p>
-              {availableAfterOrders < 0 && (
+              {!pendingUnknown && availableAfterOrders < 0 && (
                 <p className="text-[10px] font-semibold tracking-wide text-red-300 uppercase">
                   Sobrepedido
                 </p>
@@ -538,6 +543,11 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
                 <div className="flex h-32 items-center justify-center">
                   <Spinner size="md" />
                 </div>
+              ) : pendingUnknown ? (
+                <p className="text-sm text-gray-400">
+                  No se pudo calcular la disponibilidad de pedidos para el
+                  rango.
+                </p>
               ) : filteredDays.length === 0 ? (
                 <p className="text-sm text-gray-400">
                   No hay pedidos pendientes en el rango seleccionado.
