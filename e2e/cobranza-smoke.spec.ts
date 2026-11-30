@@ -5,6 +5,7 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
+import { assertDevEnvironment } from "../src/test/e2eEnvironment";
 
 const API_URL = (process.env.E2E_API_URL ?? "").replace(/\/$/, "");
 const EMAIL = process.env.E2E_USER_EMAIL;
@@ -17,13 +18,9 @@ const COBRANZA_PATH = "/business/huevo/accounting?mode=COBRANZA";
 const WRITE_AMOUNT = 0.01;
 
 test.skip(
-  !API_URL || !EMAIL || !PASSWORD || ENVIRONMENT !== "dev",
-  "Real-API E2E requires E2E_ENVIRONMENT=dev, E2E_API_URL and the test credentials",
+  !API_URL || !EMAIL || !PASSWORD,
+  "Real-API E2E requires E2E_API_URL and the test credentials",
 );
-
-if (new URL(APP_URL).host === "ocosur.netlify.app") {
-  throw new Error("La prueba de humo no puede ejecutarse contra producción");
-}
 
 interface CedisBalance {
   creditorId: number;
@@ -239,7 +236,7 @@ async function discoverSmokeData(): Promise<SmokeData> {
       candidate.accountingEntityId === client.accountingEntityId,
   );
   const clientSearchName =
-    clientRecord?.name ?? clientRecord?.businessName ?? client.clientName;
+    clientRecord?.name || clientRecord?.businessName || client.clientName;
 
   const [clientAvailability, tripAvailability] = await Promise.all([
     getAvailability(todayIso),
@@ -371,6 +368,12 @@ test.describe.configure({ mode: "serial", timeout: 120_000 });
 
 test.describe("@cobranza", () => {
   test.beforeAll(async () => {
+    assertDevEnvironment({
+      environment: ENVIRONMENT,
+      appUrl: APP_URL,
+      apiUrl: API_URL,
+      allowedApiHost: process.env.E2E_ALLOWED_API_HOST,
+    });
     api = await playwrightRequest.newContext({ baseURL: API_URL });
     const response = await api.post("/auth/login", {
       data: { email: EMAIL, password: PASSWORD },
@@ -444,7 +447,9 @@ test.describe("@cobranza", () => {
     expect(errors).toEqual([]);
   });
 
-  test("despacho muestra el viaje, contado e impresión", async ({ page }) => {
+  test("despacho muestra el viaje, contado y botones de impresión", async ({
+    page,
+  }) => {
     const errors = await openCobranza(page);
 
     await selectCollector(page);

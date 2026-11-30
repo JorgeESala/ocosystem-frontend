@@ -333,14 +333,18 @@ threshold or widen the exclusions without a documented reason.
 ## End-to-end tests
 
 - `npm run e2e:smoke` runs the mocked `@smoke` suite on every PR. It needs no
-  backend, no credentials, and no dev data. Keep it small: 5-8 critical
+  backend, no credentials, and no dev data. Keep it small: 4-8 critical
   journeys, not every feature.
 - `e2e/cobranza-smoke.spec.ts` and `e2e/notification-mark-all-read.spec.ts` are
   real-API tests. They run nightly against `dev` and before a release, never on
   every PR and never against production.
-- Real-API runs require `E2E_ENVIRONMENT=dev` and a dedicated test user.
-  `E2E_ALLOW_WRITES=false` for the Cobranza flow; notification read-state
-  writes are allowed only for the dedicated test user.
+- Real-API runs require `E2E_ENVIRONMENT=dev`, an `E2E_ALLOWED_API_HOST` that
+  matches the dev backend, and a dedicated test user. `E2E_ALLOW_WRITES=false`
+  for the Cobranza flow; the notification test is manual for now because it
+  needs an existing unread notification and there is no seed endpoint. It
+  requires `E2E_ALLOW_WRITES=true` and refuses any non-dev environment.
+- The print sheet popup is covered by unit tests. The real-API smoke verifies
+  the print buttons and the trip data.
 - Add a `@smoke` test for a new critical user journey. Keep component behavior
   in Vitest. Use role/label selectors, and do not hardcode URLs or
   credentials.

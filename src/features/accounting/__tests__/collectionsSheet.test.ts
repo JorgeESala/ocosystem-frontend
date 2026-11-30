@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { buildCollectionsSheetHtml } from "../utils/collectionsSheet";
+import {
+  buildCollectionsSheetHtml,
+  openCollectionsSheet,
+} from "../utils/collectionsSheet";
 import type { CollectionsSheetInput } from "../utils/collectionsSheet";
 
 const baseInput: CollectionsSheetInput = {
@@ -62,5 +65,25 @@ describe("collectionsSheet", () => {
 
     expect(html).toContain("0 deudores");
     expect(html).toContain("$0.00");
+  });
+
+  it("opens a printable window with the sheet title", () => {
+    const doc = {
+      open: vi.fn(),
+      write: vi.fn(),
+      close: vi.fn(),
+      title: "",
+    };
+    const win = { document: doc } as unknown as Window;
+    const open = vi.spyOn(window, "open").mockReturnValue(win);
+
+    openCollectionsSheet(baseInput);
+
+    expect(open).toHaveBeenCalledWith("", "_blank", "width=1024,height=768");
+    expect(doc.write).toHaveBeenCalledWith(
+      expect.stringContaining("Express Chunhuhub"),
+    );
+    expect(doc.title).toBe("hoja-de-cobranza-Ruta Norte");
+    expect(doc.close).toHaveBeenCalled();
   });
 });

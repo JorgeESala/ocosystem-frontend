@@ -20,7 +20,7 @@
 - [ ] CI green on the dev tip `<sha>`
 - [ ] Changed-line coverage gate passed
 - [ ] `e2e-smoke` green on this PR
-- [ ] Latest nightly `e2e-dev` green, or run it manually
+- [ ] Latest nightly `e2e-dev` green, or run it manually once the workflow is on `main`
 - [ ] Independent review: no blockers on the included PRs
 - [ ] Tested on dev: <!-- what was tested and by whom -->
 

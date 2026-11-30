@@ -1,5 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const APP_URL = "http://localhost:5174";
+const API_URL = "http://localhost:8080";
+
+process.env.VITE_API_URL = API_URL;
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -11,7 +16,7 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   grep: /@smoke/,
   use: {
-    baseURL: "http://localhost:5173",
+    baseURL: APP_URL,
     trace: "retain-on-failure",
   },
   projects: [
@@ -21,13 +26,13 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev",
-    url: "http://localhost:5173",
-    reuseExistingServer: !process.env.CI,
+    command: "npm run dev -- --port 5174 --strictPort",
+    url: APP_URL,
+    reuseExistingServer: false,
     timeout: 120000,
     env: {
       ...process.env,
-      VITE_API_URL: "http://localhost:8080",
+      VITE_API_URL: API_URL,
     },
   },
 });
