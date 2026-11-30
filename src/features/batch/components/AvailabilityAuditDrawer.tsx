@@ -50,6 +50,11 @@ const formatUnits = (value: number, unitType: UnitType) =>
     ? `${formatNumber(value)} casilleros`
     : `${formatNumber(value)} aves`;
 
+const formatBatchUnits = (value: number, unitType: UnitType) =>
+  unitType === "EGG"
+    ? `${formatNumber(value)} piezas`
+    : `${formatNumber(value)} aves`;
+
 const csvCell = (value: string | number | null | undefined) => {
   const text = value == null ? "" : String(value);
   return `"${text.replace(/"/g, '""')}"`;
@@ -96,6 +101,7 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
     endDate,
     open,
   );
+  const pendingUnknown = !isLoading && (isError || !data);
 
   useEffect(() => {
     if (open) {
@@ -190,7 +196,9 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
     [data],
   );
 
-  const availableAfterOrders = totalRemainingUnits - visiblePendingQuantity;
+  const pendingDisplayQuantity =
+    unitType === "EGG" ? visiblePendingQuantity * 30 : visiblePendingQuantity;
+  const availableAfterOrders = totalRemainingUnits - pendingDisplayQuantity;
 
   const exportPending = () => {
     const rows: Array<Array<string | number>> = [
@@ -263,14 +271,17 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
   const renderQuantity = (value: number) =>
     unitType === "EGG" ? (
       <span className="flex items-center gap-2">
-        <EggQuantityDisplay totalPieces={Math.max(0, value * 30)} />
+        <EggQuantityDisplay totalPieces={Math.max(0, value)} />
         <span className="text-[11px] text-gray-400">
-          {formatNumber(value)} casilleros
+          {formatNumber(value / 30)} casilleros
         </span>
       </span>
     ) : (
       <span>{formatUnits(value, unitType)}</span>
     );
+
+  const renderPendingQuantity = (value: number) =>
+    renderQuantity(unitType === "EGG" ? value * 30 : value);
 
   const renderDay = (day: PendingOrderDayDTO) => {
     const routes = routeFilter
@@ -289,7 +300,7 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
             {formatHumanDate(day.date)}
           </span>
           <span className="flex items-center gap-3 text-xs text-gray-300">
-            <span>{renderQuantity(quantity)}</span>
+            <span>{renderPendingQuantity(quantity)}</span>
             <span>
               {lineCount} línea{lineCount === 1 ? "" : "s"}
             </span>
@@ -310,7 +321,7 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-3 py-2 text-xs">
         <span className="font-semibold text-blue-200">{route.routeName}</span>
         <span className="flex items-center gap-3 text-gray-300">
-          <span>{renderQuantity(route.quantity)}</span>
+          <span>{renderPendingQuantity(route.quantity)}</span>
           <span>{route.orders.length} pedido(s)</span>
         </span>
       </summary>
@@ -341,7 +352,7 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
                 )}
               </span>
               <span className="flex items-center gap-3 text-gray-300">
-                <span>{renderQuantity(order.quantity)}</span>
+                <span>{renderPendingQuantity(order.quantity)}</span>
                 <span>{order.lineCount} línea(s)</span>
               </span>
             </summary>
@@ -362,7 +373,7 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
                       <td className="py-1">{line.businessName || "—"}</td>
                       <td className="py-1">{line.localityName || "—"}</td>
                       <td className="py-1 text-right">
-                        {renderQuantity(line.quantity)}
+                        {renderPendingQuantity(line.quantity)}
                       </td>
                     </tr>
                   ))}
@@ -425,7 +436,9 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
               <p className="mt-1 text-xl font-bold text-white">
                 {isLoading
                   ? "Calculando..."
-                  : renderQuantity(visiblePendingQuantity)}
+                  : pendingUnknown
+                    ? "—"
+                    : renderPendingQuantity(visiblePendingQuantity)}
               </p>
               <p className="text-[11px] text-gray-400">
                 {visiblePendingLines} línea(s)
@@ -442,9 +455,11 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
               >
                 {isLoading
                   ? "Calculando..."
-                  : renderQuantity(availableAfterOrders)}
+                  : pendingUnknown
+                    ? "—"
+                    : renderQuantity(availableAfterOrders)}
               </p>
-              {availableAfterOrders < 0 && (
+              {!pendingUnknown && availableAfterOrders < 0 && (
                 <p className="text-[10px] font-semibold tracking-wide text-red-300 uppercase">
                   Sobrepedido
                 </p>
@@ -528,6 +543,11 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
                 <div className="flex h-32 items-center justify-center">
                   <Spinner size="md" />
                 </div>
+              ) : pendingUnknown ? (
+                <p className="text-sm text-gray-400">
+                  No se pudo calcular la disponibilidad de pedidos para el
+                  rango.
+                </p>
               ) : filteredDays.length === 0 ? (
                 <p className="text-sm text-gray-400">
                   No hay pedidos pendientes en el rango seleccionado.
@@ -638,7 +658,7 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
                         </span>
                         <span className="flex items-center gap-3">
                           <span className="text-gray-400">
-                            {formatUnits(
+                            {formatBatchUnits(
                               batchQuantity(row.batch, unitType),
                               unitType,
                             )}

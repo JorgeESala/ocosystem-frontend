@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Button,
   Modal,
@@ -27,11 +27,13 @@ export const RouteLocalityOrderModal: React.FC<Props> = ({
   onSave,
 }) => {
   const [order, setOrder] = useState<number[]>([]);
+  const wasOpen = useRef(false);
 
   useEffect(() => {
-    if (open) {
+    if (open && !wasOpen.current) {
       setOrder(localities.map((locality) => locality.id));
     }
+    wasOpen.current = open;
   }, [open, localities]);
 
   const move = (index: number, direction: -1 | 1) => {
