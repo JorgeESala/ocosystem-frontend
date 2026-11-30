@@ -300,13 +300,102 @@ describe("AvailabilityAuditDrawer", () => {
 
     expect(screen.getAllByText("10 casilleros").length).toBeGreaterThan(0);
     expect(screen.getAllByTitle("Cajas").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText("Existencia en remesas").closest("div"),
+    ).toHaveTextContent("12 casilleros");
+    expect(
+      screen.getByText("Disponible después").closest("div"),
+    ).toHaveTextContent("2 casilleros");
 
     await user.click(screen.getByRole("button", { name: /Exportar pedidos/i }));
     await user.click(screen.getByRole("button", { name: "Remesas" }));
+    expect(screen.getByText("720 piezas")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Exportar remesas/i }));
     expect(mocks.createObjectUrl).toHaveBeenCalledTimes(2);
 
     clickSpy.mockRestore();
+  });
+
+  it("marca sobrepedido de huevo cuando los pedidos superan la existencia", () => {
+    const day = breakdown.days[0];
+    const route = day.routes[0];
+    const order = route.orders[0];
+    mocks.usePendingOrderBreakdown.mockReturnValue({
+      data: {
+        ...breakdown,
+        unitType: "EGG",
+        totalQuantity: 20,
+        lineCount: 1,
+        excludedQuantity: 0,
+        excludedLineCount: 0,
+        days: [
+          {
+            ...day,
+            quantity: 20,
+            lineCount: 1,
+            routes: [
+              {
+                ...route,
+                quantity: 20,
+                lineCount: 1,
+                orders: [
+                  {
+                    ...order,
+                    quantity: 20,
+                    lineCount: 1,
+                    excludedQuantity: 0,
+                    excludedLineCount: 0,
+                    lines: [
+                      {
+                        ...order.lines[0],
+                        quantity: 20,
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+
+    render(
+      <AvailabilityAuditDrawer
+        open
+        onClose={vi.fn()}
+        unitType="EGG"
+        startDate="2030-01-01"
+        endDate="2030-01-31"
+        includedBatches={[
+          batch({
+            type: "EGG",
+            remainingQuantity: "360",
+            remainingBoxes: 1,
+            remainingCartons: 0,
+            remainingPieces: 0,
+          }),
+        ]}
+        allBatches={[
+          batch({
+            type: "EGG",
+            remainingQuantity: "360",
+            remainingBoxes: 1,
+            remainingCartons: 0,
+            remainingPieces: 0,
+          }),
+        ]}
+        totalRemainingUnits={360}
+      />,
+    );
+
+    expect(screen.getByText("Sobrepedido")).toBeInTheDocument();
+    expect(
+      screen.getByText("Disponible después").closest("div"),
+    ).toHaveTextContent("-8 casilleros");
   });
 
   it("filtra el detalle por ruta", async () => {

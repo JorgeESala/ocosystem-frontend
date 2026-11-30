@@ -31,8 +31,11 @@ export const GlobalAvailabilitySummary: React.FC<
     () => <ValorEnInventarioHelp unit={helpUnit} />,
     [helpUnit],
   );
-  const { data: pendingOrders, isLoading: isPendingOrdersLoading } =
-    usePendingOrderQuantity(startDate, endDate, supportsOrders);
+  const {
+    data: pendingOrders,
+    isLoading: isPendingOrdersLoading,
+    isError: isPendingOrdersError,
+  } = usePendingOrderQuantity(startDate, endDate, supportsOrders);
 
   if (visibleBatches.length === 0) {
     return (
@@ -65,6 +68,8 @@ export const GlobalAvailabilitySummary: React.FC<
     pendingUnits *= 30;
   }
   const availableAfterOrders = totalRemainingUnits - pendingUnits;
+  const pendingOrdersUnknown =
+    !isPendingOrdersLoading && (isPendingOrdersError || !pendingOrders);
 
   const unitsDisplay = (units: number) =>
     unitType === "EGG" ? (
@@ -134,9 +139,9 @@ export const GlobalAvailabilitySummary: React.FC<
             >
               {isPendingOrdersLoading
                 ? "Calculando..."
-                : pendingOrders
-                  ? unitsDisplay(pendingUnits)
-                  : "—"}
+                : pendingOrdersUnknown
+                  ? "—"
+                  : unitsDisplay(pendingUnits)}
             </button>
           </div>
           <div className="flex items-center gap-2">
@@ -156,14 +161,18 @@ export const GlobalAvailabilitySummary: React.FC<
             >
               {isPendingOrdersLoading
                 ? "Calculando..."
-                : unitsDisplay(availableAfterOrders)}
+                : pendingOrdersUnknown
+                  ? "—"
+                  : unitsDisplay(availableAfterOrders)}
             </button>
-            {availableAfterOrders < 0 && (
+            {!pendingOrdersUnknown && availableAfterOrders < 0 && (
               <span className="text-[10px] font-semibold tracking-wide text-red-300 uppercase">
                 Sobrepedido
               </span>
             )}
-            {availableAfterOrders < 0 && unitType === "EGG" && (
+            {!pendingOrdersUnknown &&
+              availableAfterOrders < 0 &&
+              unitType === "EGG" && (
               <span className="flex items-center gap-1 text-red-300">
                 Faltan
                 <EggQuantityDisplay

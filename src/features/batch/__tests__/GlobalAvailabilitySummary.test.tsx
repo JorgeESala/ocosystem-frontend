@@ -129,9 +129,20 @@ describe("GlobalAvailabilitySummary", () => {
     renderSummary("LIVE_CHICKEN", [batch({ remainingQuantity: "20" })]);
 
     expect(screen.getByTestId("pending-orders")).toHaveTextContent("—");
-    expect(screen.getByTestId("available-after-orders")).toHaveTextContent(
-      "20 aves",
-    );
+    expect(screen.getByTestId("available-after-orders")).toHaveTextContent("—");
+  });
+
+  it("no muestra disponibilidad cuando falla la consulta", () => {
+    mocks.usePendingOrderQuantity.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+    });
+
+    renderSummary("LIVE_CHICKEN", [batch({ remainingQuantity: "20" })]);
+
+    expect(screen.getByTestId("pending-orders")).toHaveTextContent("—");
+    expect(screen.getByTestId("available-after-orders")).toHaveTextContent("—");
   });
 
   it("marca sobrepedido cuando los pedidos superan la existencia", () => {

@@ -60,4 +60,34 @@ describe("RouteLocalityOrderModal", () => {
     ).toBeDisabled();
     expect(screen.getByRole("button", { name: "Guardando..." })).toBeDisabled();
   });
+
+  it("conserva el orden mientras está abierto aunque cambien las localidades", () => {
+    const props = {
+      open: true,
+      routeName: "Ruta Centro",
+      onClose: vi.fn(),
+      onSave: vi.fn(),
+      isSaving: false,
+    };
+    const { rerender } = render(
+      <RouteLocalityOrderModal {...props} localities={localities} />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mover Chunhuhub arriba" }),
+    );
+
+    rerender(
+      <RouteLocalityOrderModal
+        {...props}
+        localities={[...localities]}
+      />,
+    );
+
+    expect(
+      screen
+        .getAllByTestId(/^locality-order-/)
+        .map((element) => element.getAttribute("data-testid")),
+    ).toEqual(["locality-order-2", "locality-order-1", "locality-order-3"]);
+  });
 });
