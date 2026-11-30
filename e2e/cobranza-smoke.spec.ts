@@ -391,7 +391,7 @@ test.describe("@cobranza", () => {
   });
 
   test.afterAll(async () => {
-    await api.dispose();
+    await api?.dispose();
   });
 
   test.afterEach(async () => {

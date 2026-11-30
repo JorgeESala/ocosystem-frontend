@@ -21,7 +21,7 @@ export function assertDevEnvironment({
     throw new Error("E2E_ENVIRONMENT must be 'dev'");
   }
   if (!appUrl || !apiUrl) {
-    throw new Error("E2E_APP_URL and E2E_API_URL are required");
+    throw new Error("E2E app URL and E2E_API_URL are required");
   }
   if (!allowedApiHost) {
     throw new Error("E2E_ALLOWED_API_HOST is required");

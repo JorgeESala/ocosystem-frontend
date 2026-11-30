@@ -10,7 +10,8 @@ const API_URL = (process.env.E2E_API_URL ?? "").replace(/\/$/, "");
 const EMAIL = process.env.E2E_USER_EMAIL ?? process.env.TEST_EMAIL;
 const PASSWORD = process.env.E2E_USER_PASSWORD ?? process.env.TEST_PASSWORD;
 const ENVIRONMENT = process.env.E2E_ENVIRONMENT;
-const APP_URL = process.env.PLAYWRIGHT_BASE_URL ?? "";
+const APP_URL =
+  process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
 
 interface AuthState {
   token: string;
@@ -83,10 +84,15 @@ test.describe("Notification mark-all-as-read persistence", () => {
         : [];
 
       if (branchIds.length > 0) {
-        await page.request.post(
+        const checkResponse = await page.request.post(
           `${API_URL}/api/v1/notifications/check?branchIds=${branchIds.join(",")}`,
           { headers },
         );
+        if (!checkResponse.ok()) {
+          throw new Error(
+            `Notification check failed with status ${checkResponse.status()}`,
+          );
+        }
         await page.reload({ waitUntil: "domcontentloaded" });
         await expect(bellButton).toBeVisible({ timeout: 10000 });
       }

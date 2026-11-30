@@ -345,6 +345,10 @@ threshold or widen the exclusions without a documented reason.
   requires `E2E_ALLOW_WRITES=true` and refuses any non-dev environment.
 - The print sheet popup is covered by unit tests. The real-API smoke verifies
   the print buttons and the trip data.
+- Before the first nightly run, confirm that `DEV_API_HOST` and
+  `VITE_API_URL_DEV` point to the dev backend. The service name contains
+  "production" but the incident report identifies it as the dev-cloud
+  deployment.
 - Add a `@smoke` test for a new critical user journey. Keep component behavior
   in Vitest. Use role/label selectors, and do not hardcode URLs or
   credentials.

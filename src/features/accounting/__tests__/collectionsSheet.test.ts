@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   buildCollectionsSheetHtml,
   openCollectionsSheet,
+  openDayCollectionsSheet,
 } from "../utils/collectionsSheet";
 import type { CollectionsSheetInput } from "../utils/collectionsSheet";
 
@@ -84,6 +85,47 @@ describe("collectionsSheet", () => {
       expect.stringContaining("Express Chunhuhub"),
     );
     expect(doc.title).toBe("hoja-de-cobranza-Ruta Norte");
+    expect(doc.close).toHaveBeenCalled();
+  });
+
+  it("opens a day sheet window with the day title", () => {
+    const doc = {
+      open: vi.fn(),
+      write: vi.fn(),
+      close: vi.fn(),
+      title: "",
+    };
+    const win = { document: doc } as unknown as Window;
+    const open = vi.spyOn(window, "open").mockReturnValue(win);
+
+    openDayCollectionsSheet({
+      businessUnitName: "Huevo",
+      dateLabel: "15 oct 2026",
+      collectorName: "Juan",
+      trips: [
+        {
+          routeName: "Ruta Norte",
+          driverName: "Juan",
+          vehicleName: "Camión 1",
+          rows: [
+            {
+              displayName: "Express Chunhuhub",
+              entityType: "BRANCH",
+              saldoRuta: 500,
+              saldoTotal: 620,
+              phone: null,
+            },
+          ],
+          total: 500,
+        },
+      ],
+    });
+
+    expect(open).toHaveBeenCalledWith("", "_blank", "width=1024,height=768");
+    expect(doc.write).toHaveBeenCalledWith(
+      expect.stringContaining("Express Chunhuhub"),
+    );
+    expect(doc.title).toBe("hoja-de-cobranza-dia-15 oct 2026");
     expect(doc.close).toHaveBeenCalled();
   });
 });
