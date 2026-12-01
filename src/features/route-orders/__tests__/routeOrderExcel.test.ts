@@ -149,6 +149,202 @@ describe("routeOrderExcel", () => {
     expect(summary?.getCell("I3").value).toBe("Casilleros");
   });
 
+  it("combina internos y externos por localidad en una sola tabla", async () => {
+    const base = draft.rows[0];
+    const mixedDraft: RouteOrderDraft = {
+      ...draft,
+      rows: [
+        {
+          ...base,
+          key: "client-20",
+          clientId: 20,
+          clientName: "Centro Externo A",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: false,
+          quantity: "10",
+        },
+        {
+          ...base,
+          key: "client-21",
+          clientId: 21,
+          clientName: "Centro Interno B",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: true,
+          quantity: "5",
+        },
+        {
+          ...base,
+          key: "client-22",
+          clientId: 22,
+          clientName: "Centro Externo C",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: false,
+          quantity: "7",
+        },
+        {
+          ...base,
+          key: "client-23",
+          clientId: 23,
+          clientName: "Norte Externo D",
+          localityId: 2,
+          localityName: "Norte",
+          isInternalClient: false,
+          quantity: "3",
+        },
+        {
+          ...base,
+          key: "client-24",
+          clientId: 24,
+          clientName: "Norte Interno E",
+          localityId: 2,
+          localityName: "Norte",
+          isInternalClient: true,
+          quantity: "4",
+        },
+      ],
+    };
+    const workbook = await buildRouteOrderWorkbook([
+      { ...input, draft: mixedDraft },
+    ]);
+    const sheet = workbook.getWorksheet("Ruta Centro");
+
+    expect(sheet?.getCell("A3").value).toBe("No.");
+    expect(sheet?.getCell("B4").value).toContain("Centro Interno B");
+    expect(sheet?.getCell("B5").value).toContain("Centro Externo A");
+    expect(sheet?.getCell("B6").value).toContain("Centro Externo C");
+    expect(sheet?.getCell("B7").value).toContain("Norte Interno E");
+    expect(sheet?.getCell("B8").value).toContain("Norte Externo D");
+    expect(sheet?.getCell("A4").value).toBe(1);
+    expect(sheet?.getCell("A8").value).toBe(5);
+
+    const values: unknown[] = [];
+    sheet?.eachRow((row) => {
+      values.push(row.values);
+    });
+    const content = JSON.stringify(values);
+    expect(content).not.toContain("CLIENTES INTERNOS");
+    expect(content).not.toContain("CLIENTES EXTERNOS");
+    expect(content).not.toContain("SUBTOTAL");
+    const labels = sheet?.getColumn(1).values ?? [];
+    expect(labels.filter((value) => value === "TOTAL DE CAJAS")).toHaveLength(
+      1,
+    );
+    expect(labels.filter((value) => value === "TOTAL DEL PEDIDO")).toHaveLength(
+      1,
+    );
+
+    const summary = workbook.getWorksheet("Resumen");
+    const summaryValues: unknown[] = [];
+    summary?.eachRow((row) => {
+      summaryValues.push(row.values);
+    });
+    const summaryContent = JSON.stringify(summaryValues);
+    expect(summaryContent).toContain("Internos");
+    expect(summaryContent).toContain("Externos");
+    expect(summaryContent).toContain("Total");
+  });
+
+  it("incluye filas sin pedido cuando hideEmptyRows está apagado", async () => {
+    const base = draft.rows[0];
+    const mixedDraft: RouteOrderDraft = {
+      ...draft,
+      rows: [
+        {
+          ...base,
+          key: "client-30",
+          clientId: 30,
+          clientName: "Centro Externo Vacio",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: false,
+          quantity: "",
+          vegetables: "",
+          comments: "",
+        },
+        {
+          ...base,
+          key: "client-31",
+          clientId: 31,
+          clientName: "Centro Interno Con Pedido",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: true,
+          quantity: "5",
+          comments: "",
+        },
+      ],
+    };
+    const workbook = await buildRouteOrderWorkbook([
+      { ...input, hideEmptyRows: false, draft: mixedDraft },
+    ]);
+    const sheet = workbook.getWorksheet("Ruta Centro");
+
+    expect(sheet?.getCell("B4").value).toContain("Centro Interno Con Pedido");
+    expect(sheet?.getCell("B5").value).toContain("Centro Externo Vacio");
+    expect(sheet?.getCell("A4").value).toBe(1);
+    expect(sheet?.getCell("A5").value).toBe(2);
+
+    const filteredWorkbook = await buildRouteOrderWorkbook([
+      { ...input, hideEmptyRows: true, draft: mixedDraft },
+    ]);
+    const filteredSheet = filteredWorkbook.getWorksheet("Ruta Centro");
+    expect(filteredSheet?.getCell("B4").value).toContain(
+      "Centro Interno Con Pedido",
+    );
+    expect(filteredSheet?.getCell("B5").value ?? null).toBeNull();
+    expect(filteredSheet?.getCell("A5").value ?? null).toBeNull();
+  });
+
+  it("agrupa localidades no contiguas y pone sus internos primero", async () => {
+    const base = draft.rows[0];
+    const mixedDraft: RouteOrderDraft = {
+      ...draft,
+      rows: [
+        {
+          ...base,
+          key: "client-40",
+          clientId: 40,
+          clientName: "Centro Externo A",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: false,
+          quantity: "10",
+        },
+        {
+          ...base,
+          key: "client-41",
+          clientId: 41,
+          clientName: "Norte Interno B",
+          localityId: 2,
+          localityName: "Norte",
+          isInternalClient: true,
+          quantity: "5",
+        },
+        {
+          ...base,
+          key: "client-42",
+          clientId: 42,
+          clientName: "Centro Interno C",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: true,
+          quantity: "7",
+        },
+      ],
+    };
+    const workbook = await buildRouteOrderWorkbook([
+      { ...input, hideEmptyRows: false, draft: mixedDraft },
+    ]);
+    const sheet = workbook.getWorksheet("Ruta Centro");
+
+    expect(sheet?.getCell("B4").value).toContain("Centro Interno C");
+    expect(sheet?.getCell("B5").value).toContain("Centro Externo A");
+    expect(sheet?.getCell("B6").value).toContain("Norte Interno B");
+  });
+
   it("genera la hoja de pollo vivo con las columnas de control", async () => {
     const chickenDraft: RouteOrderDraft = {
       ...draft,
@@ -307,7 +503,7 @@ describe("routeOrderExcel", () => {
     expect(rowNumbers).toEqual([1, 2]);
   });
 
-  it("separa clientes internos y externos y no repite la columna Ruta", async () => {
+  it("combina internos y externos y mantiene el resumen separado", async () => {
     const mixedDraft: RouteOrderDraft = {
       ...draft,
       rows: [
@@ -338,13 +534,14 @@ describe("routeOrderExcel", () => {
       values.push(row.values);
     });
     const content = JSON.stringify(values);
-    expect(content.indexOf("CLIENTES INTERNOS")).toBeLessThan(
-      content.indexOf("CLIENTES EXTERNOS"),
-    );
+    expect(content).not.toContain("CLIENTES INTERNOS");
+    expect(content).not.toContain("CLIENTES EXTERNOS");
     expect(content).toContain("TOTAL DEL PEDIDO");
-    expect(sheet?.getCell("A4").value).toBe("No.");
-    expect(sheet?.getCell("B4").value).toBe("Cliente");
-    expect(sheet?.getCell("I4").value).toBe("Comentarios");
+    expect(sheet?.getCell("A3").value).toBe("No.");
+    expect(sheet?.getCell("B3").value).toBe("Cliente");
+    expect(sheet?.getCell("I3").value).toBe("Comentarios");
+    expect(sheet?.getCell("B4").value).toContain("Sucursal Centro");
+    expect(sheet?.getCell("B5").value).toContain("Cliente Externo");
     expect(content).not.toContain("Cliente B");
 
     const summary = workbook.getWorksheet("Resumen");
