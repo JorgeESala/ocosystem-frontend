@@ -4,6 +4,8 @@ import themeXml from "./routeOrderTheme.xml?raw";
 import {
   buildOrderSections,
   computeTotals,
+  isInternalRow,
+  rowHasOrderData,
   rowTotal,
   toNumber,
 } from "./routeOrderCalc";
@@ -17,7 +19,6 @@ const GREEN = "FF6BAD91";
 const YELLOW = "FFFFFF00";
 const MONEY_GREEN = "FF92D050";
 const BLACK = "FF000000";
-const WHITE = "FFFFFFFF";
 const THIN_BORDER = {
   top: { style: "thin" as const, color: { argb: BLACK } },
   left: { style: "thin" as const, color: { argb: BLACK } },
@@ -196,63 +197,6 @@ const writeTotalLine = (
   return rowIndex + 1;
 };
 
-const writeSectionTotals = (
-  worksheet: Worksheet,
-  startRow: number,
-  rows: RouteOrderDraftRow[],
-  input: RouteOrderPrintInput,
-  sectionTitle: string,
-): number => {
-  const totals = computeTotals(rows, input.unitType);
-  const egg = input.unitType === "EGG";
-  const valueCol = 3;
-  const labelLastCol = 2;
-  let row = startRow;
-  row = writeTotalLine(
-    worksheet,
-    row,
-    `TOTAL DE ${egg ? "CAJAS" : "POLLOS"} · ${sectionTitle.toUpperCase()}`,
-    egg ? totals.totalBoxes : totals.totalQuantity,
-    YELLOW,
-    false,
-    valueCol,
-    labelLastCol,
-  );
-  if (egg) {
-    row = writeTotalLine(
-      worksheet,
-      row,
-      `SUBTOTAL ${sectionTitle.toUpperCase()}`,
-      totals.totalAmount,
-      MONEY_GREEN,
-      true,
-      7,
-      6,
-    );
-    row = writeTotalLine(
-      worksheet,
-      row,
-      "Total casilleros",
-      totals.totalQuantity,
-      undefined,
-      false,
-      valueCol,
-      labelLastCol,
-    );
-  }
-  row = writeTotalLine(
-    worksheet,
-    row,
-    "Clientes",
-    totals.clientCount,
-    undefined,
-    false,
-    valueCol,
-    labelLastCol,
-  );
-  return row;
-};
-
 const writeOverallTotals = (
   worksheet: Worksheet,
   startRow: number,
@@ -311,6 +255,37 @@ const writeOverallTotals = (
   return row;
 };
 
+const combineRowsByLocality = (
+  rows: RouteOrderDraftRow[],
+): RouteOrderDraftRow[] => {
+  const groups: Array<{ key: string; rows: RouteOrderDraftRow[] }> = [];
+  for (const row of rows) {
+    const key =
+      row.localityId != null
+        ? `id-${row.localityId}`
+        : `name-${row.localityName}`;
+    const last = groups[groups.length - 1];
+    if (last?.key === key) {
+      last.rows.push(row);
+    } else {
+      groups.push({ key, rows: [row] });
+    }
+  }
+  return groups.flatMap((group) => [
+    ...group.rows.filter(isInternalRow),
+    ...group.rows.filter((row) => !isInternalRow(row)),
+  ]);
+};
+
+const buildRouteSheetRows = (
+  input: RouteOrderPrintInput,
+): RouteOrderDraftRow[] => {
+  const rows = input.hideEmptyRows
+    ? input.draft.rows.filter((row) => rowHasOrderData(row, input.unitType))
+    : input.draft.rows;
+  return combineRowsByLocality(rows);
+};
+
 const buildRouteSheet = (
   workbook: Workbook,
   input: RouteOrderPrintInput,
@@ -322,12 +297,7 @@ const buildRouteSheet = (
     properties: { tabColor: { argb: MONEY_GREEN } },
   });
 
-  const sections = buildOrderSections(
-    input.draft.rows,
-    Boolean(input.hideEmptyRows),
-    input.unitType,
-  );
-  const allRows = sections.flatMap((section) => section.rows);
+  const allRows = buildRouteSheetRows(input);
   const headers = routeHeaders(input);
   const lastCol = headers.length;
   const lastColLetter = lastColumnLetter(worksheet, lastCol);
@@ -393,78 +363,53 @@ const buildRouteSheet = (
   metaCell.font = { name: "Arial", size: 11, color: { argb: BLACK } };
   metaCell.alignment = { horizontal: "left", vertical: "middle" };
 
-  let rowCursor = 3;
-  let rowNumberOffset = 0;
-  sections.forEach((section, sectionIndex) => {
-    if (section.title) {
-      worksheet.mergeCells(`A${rowCursor}:${lastColLetter}${rowCursor}`);
-      const heading = worksheet.getCell(`A${rowCursor}`);
-      heading.value = section.title.toUpperCase();
-      heading.fill = fill(GREEN);
-      heading.font = {
-        name: "Arial",
-        size: 12,
-        bold: true,
-        color: { argb: WHITE },
-      };
-      heading.alignment = { horizontal: "left", vertical: "middle" };
-      worksheet.getRow(rowCursor).height = 24;
-      rowCursor += 1;
-    }
+  const rowCursor = 3;
+  const headerRow = rowCursor;
+  const dataRows = allRows.map((row, index) =>
+    routeRowValues(row, input, index),
+  );
+  const lastDataRow = headerRow + dataRows.length;
+  if (dataRows.length > 0) {
+    worksheet.addTable({
+      name: `Pedido${worksheet.id}`,
+      ref: `A${headerRow}:${lastColLetter}${lastDataRow}`,
+      style: {
+        theme: "TableStyleMedium12",
+        showRowStripes: true,
+      },
+      columns: headers.map((header) => ({
+        name: header,
+        filterButton: true,
+      })),
+      rows: dataRows,
+    });
+  } else {
+    headers.forEach((value, index) => {
+      worksheet.getCell(headerRow, index + 1).value = value;
+    });
+  }
 
-    const headerRow = rowCursor;
-    const dataRows = section.rows.map((row, index) =>
-      routeRowValues(row, input, rowNumberOffset + index),
-    );
-    rowNumberOffset += dataRows.length;
-    const lastDataRow = headerRow + dataRows.length;
-    if (dataRows.length > 0) {
-      worksheet.addTable({
-        name: `Pedido${worksheet.id}_${sectionIndex}`,
-        ref: `A${headerRow}:${lastColLetter}${lastDataRow}`,
-        style: {
-          theme: "TableStyleMedium12",
-          showRowStripes: true,
-        },
-        columns: headers.map((header) => ({
-          name: header,
-          filterButton: true,
-        })),
-        rows: dataRows,
-      });
-    } else {
-      headers.forEach((value, index) => {
-        worksheet.getCell(headerRow, index + 1).value = value;
-      });
-    }
+  styleHeaderAndData(
+    worksheet,
+    headerRow,
+    lastDataRow,
+    lastCol,
+    input.unitType,
+  );
 
-    styleHeaderAndData(
-      worksheet,
-      headerRow,
-      lastDataRow,
-      lastCol,
-      input.unitType,
-    );
-    if (section.title) {
-      rowCursor = writeSectionTotals(
-        worksheet,
-        lastDataRow + 1,
-        section.rows,
-        input,
-        section.title,
-      );
-      rowCursor += 1;
-    } else {
-      rowCursor = lastDataRow + 1;
-    }
-  });
-
-  rowCursor = writeOverallTotals(worksheet, rowCursor + 1, allRows, input);
+  let rowCursorAfterTotals = writeOverallTotals(
+    worksheet,
+    lastDataRow + 2,
+    allRows,
+    input,
+  );
 
   if (input.draft.notes.trim()) {
-    rowCursor += 1;
-    worksheet.mergeCells(`A${rowCursor}:${lastColLetter}${rowCursor}`);
-    const notes = worksheet.getCell(`A${rowCursor}`);
+    rowCursorAfterTotals += 1;
+    worksheet.mergeCells(
+      `A${rowCursorAfterTotals}:${lastColLetter}${rowCursorAfterTotals}`,
+    );
+    const notes = worksheet.getCell(`A${rowCursorAfterTotals}`);
     notes.value = `Notas: ${input.draft.notes}`;
     notes.font = {
       name: "Arial",
@@ -486,7 +431,7 @@ const buildRouteSheet = (
     fitToWidth: 1,
     fitToHeight: 0,
     horizontalCentered: true,
-    printArea: `A1:${lastColLetter}${rowCursor}`,
+    printArea: `A1:${lastColLetter}${rowCursorAfterTotals}`,
     margins: {
       left: 0.3,
       right: 0.3,
