@@ -165,10 +165,15 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
     if (!routeFilter) return data.days;
     const routeId = Number(routeFilter);
     return data.days
-      .map((day) => ({
-        ...day,
-        routes: day.routes.filter((route) => route.routeId === routeId),
-      }))
+      .map((day) => {
+        const routes = day.routes.filter((route) => route.routeId === routeId);
+        return {
+          ...day,
+          routes,
+          quantity: routes.reduce((sum, route) => sum + route.quantity, 0),
+          lineCount: routes.reduce((sum, route) => sum + route.lineCount, 0),
+        };
+      })
       .filter((day) => day.routes.length > 0);
   }, [data, routeFilter]);
 
@@ -215,7 +220,7 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
         "Unidad",
       ],
     ];
-    for (const day of data?.days ?? []) {
+    for (const day of filteredDays) {
       for (const route of day.routes) {
         for (const order of route.orders) {
           for (const line of order.lines) {
@@ -248,7 +253,7 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
         "Inicial",
         "Vendido",
         "Ajustes",
-        "Restante",
+        unitType === "EGG" ? "Restante (piezas)" : "Restante (aves)",
         "Valor disponible",
       ],
     ];
@@ -532,7 +537,7 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
                   size="xs"
                   color="light"
                   onClick={exportPending}
-                  disabled={!data || data.days.length === 0}
+                  disabled={!data || visiblePendingLines === 0}
                 >
                   <HiDownload className="mr-1 h-4 w-4" />
                   Exportar pedidos
@@ -594,7 +599,9 @@ export const AvailabilityAuditDrawer: React.FC<Props> = ({
                         Ajustes
                       </th>
                       <th className="px-2 py-2 text-right font-medium">
-                        Restante
+                        {unitType === "EGG"
+                          ? "Restante (piezas)"
+                          : "Restante (aves)"}
                       </th>
                       <th className="px-2 py-2 text-right font-medium">
                         Valor

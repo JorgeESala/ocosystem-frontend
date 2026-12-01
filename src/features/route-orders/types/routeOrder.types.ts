@@ -12,7 +12,6 @@ export interface RouteOrderLineDTO {
   clientId: number | null;
   clientName: string;
   businessName?: string | null;
-  localityId?: number | null;
   localityName?: string | null;
   isInternalBranch?: boolean | null;
   isInternalClient?: boolean | null;

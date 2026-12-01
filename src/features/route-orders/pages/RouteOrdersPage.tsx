@@ -360,14 +360,24 @@ export default function RouteOrdersPage({ unitType }: Props) {
     setIsDirty(true);
   };
 
-  const handleMoveRow = (clientId: number, direction: "up" | "down") => {
+  const handleMoveRow = (
+    clientId: number,
+    direction: "up" | "down",
+    visibleRows: RouteOrderDraftRow[],
+  ) => {
     if (!draft) return;
-    setDraft(moveDraftRow(draft, clientId, direction));
+    setDraft(moveDraftRow(draft, clientId, direction, visibleRows));
     setIsDirty(true);
   };
 
-  const canMoveRow = (clientId: number, direction: "up" | "down") =>
-    draft ? canMoveDraftRow(draft.rows, clientId, direction) : false;
+  const canMoveRow = (
+    clientId: number,
+    direction: "up" | "down",
+    visibleRows: RouteOrderDraftRow[],
+  ) =>
+    draft
+      ? canMoveDraftRow(draft.rows, clientId, direction, visibleRows)
+      : false;
 
   const persistLocalityOrder = async (localityIds: number[]) => {
     if (!selectedSheet || !draft) return false;

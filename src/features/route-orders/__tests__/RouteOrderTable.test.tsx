@@ -328,10 +328,10 @@ describe("RouteOrderTable", () => {
     expect(screen.getByTestId("move-down-2")).toBeDisabled();
 
     fireEvent.click(screen.getByTestId("move-down-1"));
-    expect(onMove).toHaveBeenCalledWith(1, "down");
+    expect(onMove).toHaveBeenCalledWith(1, "down", rows);
 
     fireEvent.click(screen.getByTestId("move-up-2"));
-    expect(onMove).toHaveBeenCalledWith(2, "up");
+    expect(onMove).toHaveBeenCalledWith(2, "up", rows);
   });
 
   it("deshabilita las flechas en los límites de localidad", () => {

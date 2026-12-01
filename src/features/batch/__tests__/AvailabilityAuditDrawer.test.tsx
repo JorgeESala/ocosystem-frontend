@@ -7,7 +7,7 @@ import type { PendingOrderBreakdownDTO } from "@/features/route-orders/types/rou
 
 const mocks = vi.hoisted(() => ({
   usePendingOrderBreakdown: vi.fn(),
-  createObjectUrl: vi.fn(() => "blob:audit"),
+  createObjectUrl: vi.fn<(blob: Blob) => string>(() => "blob:audit"),
   revokeObjectUrl: vi.fn(),
 }));
 
@@ -179,6 +179,7 @@ describe("AvailabilityAuditDrawer", () => {
     expect(screen.getByText("Fuera del rango de fechas")).toBeInTheDocument();
     expect(screen.getByText("Sin existencia")).toBeInTheDocument();
     expect(screen.getByText("#1")).toBeInTheDocument();
+    expect(screen.getByText("Restante (aves)")).toBeInTheDocument();
     expect(
       within(screen.getByRole("table")).getByText("$876.00"),
     ).toBeInTheDocument();
@@ -310,8 +311,11 @@ describe("AvailabilityAuditDrawer", () => {
     await user.click(screen.getByRole("button", { name: /Exportar pedidos/i }));
     await user.click(screen.getByRole("button", { name: "Remesas" }));
     expect(screen.getByText("720 piezas")).toBeInTheDocument();
+    expect(screen.getByText("Restante (piezas)")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Exportar remesas/i }));
     expect(mocks.createObjectUrl).toHaveBeenCalledTimes(2);
+    const remesasBlob = mocks.createObjectUrl.mock.calls[1][0] as Blob;
+    expect(await remesasBlob.text()).toContain("Restante (piezas)");
 
     clickSpy.mockRestore();
   });
@@ -477,5 +481,83 @@ describe("AvailabilityAuditDrawer", () => {
 
     expect(screen.getAllByText("Ruta Centro").length).toBeGreaterThan(0);
     expect(screen.getAllByText("1,545 aves").length).toBeGreaterThan(0);
+  });
+
+  it("exporta solo la ruta filtrada y deshabilita el export sin pedidos", async () => {
+    const user = userEvent.setup();
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    const day = breakdown.days[0];
+    const centro = day.routes[0];
+    const norte = {
+      ...centro,
+      routeId: 4,
+      routeName: "Ruta Norte",
+      quantity: 545,
+      lineCount: 1,
+      orders: [
+        {
+          ...centro.orders[0],
+          orderId: 789,
+          quantity: 545,
+          lineCount: 1,
+          lines: [
+            {
+              ...centro.orders[0].lines[0],
+              lineId: 2,
+              clientId: 11,
+              clientName: "Cliente B",
+              businessName: "Abarrotes B",
+              quantity: 545,
+            },
+          ],
+        },
+      ],
+    };
+    const empty = {
+      routeId: 5,
+      routeName: "Ruta Vacía",
+      quantity: 0,
+      lineCount: 0,
+      orders: [],
+    };
+    mocks.usePendingOrderBreakdown.mockReturnValue({
+      data: {
+        ...breakdown,
+        totalQuantity: 1545,
+        lineCount: 2,
+        days: [
+          {
+            ...day,
+            quantity: 1545,
+            lineCount: 2,
+            routes: [centro, norte, empty],
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+
+    renderDrawer();
+
+    await user.selectOptions(screen.getByLabelText("Ruta"), "4");
+    expect(
+      screen.getByText("Pedidos pendientes").closest("div"),
+    ).toHaveTextContent("545 aves");
+    await user.click(screen.getByRole("button", { name: /Exportar pedidos/i }));
+    const exportBlob = mocks.createObjectUrl.mock.calls[0][0] as Blob;
+    const csv = await exportBlob.text();
+    expect(csv).toContain("Ruta Norte");
+    expect(csv).not.toContain("Ruta Centro");
+
+    await user.selectOptions(screen.getByLabelText("Ruta"), "5");
+    expect(
+      screen.getByRole("button", { name: /Exportar pedidos/i }),
+    ).toBeDisabled();
+
+    clickSpy.mockRestore();
   });
 });
