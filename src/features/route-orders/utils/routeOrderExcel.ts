@@ -258,22 +258,22 @@ const writeOverallTotals = (
 const combineRowsByLocality = (
   rows: RouteOrderDraftRow[],
 ): RouteOrderDraftRow[] => {
-  const groups: Array<{ key: string; rows: RouteOrderDraftRow[] }> = [];
+  const groups = new Map<string, RouteOrderDraftRow[]>();
   for (const row of rows) {
     const key =
       row.localityId != null
         ? `id-${row.localityId}`
         : `name-${row.localityName}`;
-    const last = groups[groups.length - 1];
-    if (last?.key === key) {
-      last.rows.push(row);
+    const group = groups.get(key);
+    if (group) {
+      group.push(row);
     } else {
-      groups.push({ key, rows: [row] });
+      groups.set(key, [row]);
     }
   }
-  return groups.flatMap((group) => [
-    ...group.rows.filter(isInternalRow),
-    ...group.rows.filter((row) => !isInternalRow(row)),
+  return Array.from(groups.values()).flatMap((group) => [
+    ...group.filter(isInternalRow),
+    ...group.filter((row) => !isInternalRow(row)),
   ]);
 };
 

@@ -247,6 +247,46 @@ describe("routeOrderExcel", () => {
     expect(summaryContent).toContain("Total");
   });
 
+  it("incluye filas sin pedido cuando hideEmptyRows está apagado", async () => {
+    const base = draft.rows[0];
+    const mixedDraft: RouteOrderDraft = {
+      ...draft,
+      rows: [
+        {
+          ...base,
+          key: "client-30",
+          clientId: 30,
+          clientName: "Centro Externo Vacio",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: false,
+          quantity: "",
+          comments: "",
+        },
+        {
+          ...base,
+          key: "client-31",
+          clientId: 31,
+          clientName: "Centro Interno Con Pedido",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: true,
+          quantity: "5",
+          comments: "",
+        },
+      ],
+    };
+    const workbook = await buildRouteOrderWorkbook([
+      { ...input, hideEmptyRows: false, draft: mixedDraft },
+    ]);
+    const sheet = workbook.getWorksheet("Ruta Centro");
+
+    expect(sheet?.getCell("B4").value).toContain("Centro Interno Con Pedido");
+    expect(sheet?.getCell("B5").value).toContain("Centro Externo Vacio");
+    expect(sheet?.getCell("A4").value).toBe(1);
+    expect(sheet?.getCell("A5").value).toBe(2);
+  });
+
   it("genera la hoja de pollo vivo con las columnas de control", async () => {
     const chickenDraft: RouteOrderDraft = {
       ...draft,
