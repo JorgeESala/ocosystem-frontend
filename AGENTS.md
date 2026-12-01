@@ -7,8 +7,9 @@ work is trivial.
 
 ```bash
 npm run dev        # Vite dev server (HMR)
-npm run build      # tsc -b && vite build (run before pushing)
-npm run lint       # eslint .
+npm run typecheck  # tsc -b (fast local typecheck)
+npm run build      # tsc -b && vite build (CI; run locally for build-risk changes)
+npm run lint       # eslint . (CI; lint changed files locally)
 npm run format     # prettier . --write
 npm run test       # vitest run (unit/component tests)
 npm run test:watch # vitest in watch mode
@@ -197,23 +198,28 @@ comments"`). Don't add code comments, JSDoc, or file headers.
 
 ## Typecheck / build before pushing
 
-There is no pre-commit hook. Before considering a change done, run:
+There is no pre-commit hook. Local verification is for fast feedback:
 
 ```bash
-npm run lint
 npm run test -- src/path/to/affected.test.tsx
-npm run build
+npm run typecheck
+npx eslint src/path/to/Changed.tsx
 ```
 
-The full suite runs in CI. The build runs `tsc -b && vite build` and is the
-only real typecheck. Do not run `npx tsc --noEmit`: the root `tsconfig.json`
-has `"files": []` with project references, so that command checks nothing.
+The full `npm run lint`, `npm run build`, and `npm run test` run in CI. Run
+the full build locally only when the change touches Vite/Tailwind/TS config,
+imports, assets, public files, env variables, routing, or many files.
+
+`npm run typecheck` is `tsc -b` and is the only real typecheck. `npm run build`
+runs `tsc -b && vite build`; the bundle catches asset and bundler errors, not
+application logic. Do not run `npx tsc --noEmit`: the root `tsconfig.json` has
+`"files": []` with project references, so that command checks nothing.
 
 Caveats:
 
 - `npm run lint` passes with ~160 pre-existing warnings (`no-explicit-any`,
   `exhaustive-deps`). They are expected; don't mass-fix them, keep new code
-  clean.
+  clean. The full lint is a CI gate; locally, lint the changed files.
 - `npm run test` previously hung on `src/features/batch/__tests__/BatchMovementModal.test.tsx`
   (the `useEmployees` mock returned a new array each render, re-triggering the modal's
   `reset()` effect forever). Fixed with `vi.hoisted` stable data. If a batch test hangs
@@ -301,7 +307,8 @@ Before finishing:
 - [ ] The new test failed before the implementation
 - [ ] The focused test passes locally
 - [ ] The affected test files pass locally
-- [ ] `npm run lint` and `npm run build` pass locally or in CI
+- [ ] `npm run typecheck` and changed-file lint pass locally
+- [ ] Full `npm run lint` and `npm run build` pass in CI
 - [ ] `npm run test` passes in CI on the PR
 - [ ] The changed-line coverage gate passes in CI on the PR
 - [ ] `bash scripts/check-tests-changed.sh` passes in CI
