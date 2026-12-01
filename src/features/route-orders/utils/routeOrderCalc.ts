@@ -260,7 +260,7 @@ const rowFromSavedLine = (
     clientId: line.clientId,
     clientName: line.clientName ?? line.businessName ?? "",
     businessName: line.businessName ?? "",
-    localityId: line.localityId ?? null,
+    localityId: null,
     localityName: line.localityName ?? "",
     isInternalBranch: Boolean(line.isInternalBranch),
     isInternalClient: Boolean(line.isInternalClient),
@@ -433,11 +433,12 @@ export const canMoveDraftRow = (
   rows: RouteOrderDraftRow[],
   clientId: number,
   direction: "up" | "down",
+  visibleRows: RouteOrderDraftRow[] = rows,
 ): boolean => {
-  const index = rows.findIndex((row) => row.clientId === clientId);
+  const index = visibleRows.findIndex((row) => row.clientId === clientId);
   if (index < 0) return false;
-  const adjacent = rows[index + (direction === "up" ? -1 : 1)];
-  return adjacent != null && sameRowGroup(rows[index], adjacent);
+  const adjacent = visibleRows[index + (direction === "up" ? -1 : 1)];
+  return adjacent != null && sameRowGroup(visibleRows[index], adjacent);
 };
 
 export const addClientToDraft = (
@@ -467,14 +468,22 @@ export const moveDraftRow = (
   draft: RouteOrderDraft,
   clientId: number,
   direction: "up" | "down",
+  visibleRows: RouteOrderDraftRow[] = draft.rows,
 ): RouteOrderDraft => {
-  const rows = draft.rows;
-  if (!canMoveDraftRow(rows, clientId, direction)) return draft;
-  const index = rows.findIndex((row) => row.clientId === clientId);
+  if (!canMoveDraftRow(draft.rows, clientId, direction, visibleRows)) {
+    return draft;
+  }
+  const visibleIndex = visibleRows.findIndex(
+    (row) => row.clientId === clientId,
+  );
+  const neighbor = visibleRows[visibleIndex + (direction === "up" ? -1 : 1)];
+  if (!neighbor) return draft;
+  const from = draft.rows.findIndex((row) => row.clientId === clientId);
+  const to = draft.rows.findIndex((row) => row.clientId === neighbor.clientId);
+  if (from < 0 || to < 0) return draft;
 
-  const next = [...rows];
-  const swapIndex = index + (direction === "up" ? -1 : 1);
-  [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
+  const next = [...draft.rows];
+  [next[from], next[to]] = [next[to], next[from]];
   return { ...draft, rows: next };
 };
 

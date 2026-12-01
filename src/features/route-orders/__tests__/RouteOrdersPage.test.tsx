@@ -460,6 +460,113 @@ describe("RouteOrdersPage", () => {
     }
   });
 
+  it("mueve clientes visibles de una sección sin cruzar la localidad", async () => {
+    const sheet = mocks.sheet as unknown as {
+      localities: { id: number; name: string }[];
+      clients: Array<Record<string, unknown>>;
+      order: Record<string, unknown>;
+    };
+    const original = {
+      localities: sheet.localities,
+      clients: sheet.clients,
+      order: sheet.order,
+    };
+    const line = (
+      id: number,
+      clientId: number,
+      clientName: string,
+      isInternalClient: boolean,
+    ) => ({
+      id,
+      clientId,
+      clientName,
+      businessName: clientName,
+      localityName: "Centro",
+      isInternalBranch: false,
+      isInternalClient,
+      headCount: 0,
+      quantity: 5,
+      unitPrice: 65,
+      vegetables: "",
+      condiments: "",
+      groceries: "",
+      comments: "",
+      sortOrder: id - 1,
+    });
+
+    try {
+      sheet.localities = [{ id: 1, name: "Centro" }];
+      sheet.clients = [
+        {
+          id: 10,
+          name: "Cliente A",
+          businessName: "Abarrotes A",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+        {
+          id: 11,
+          name: "Cliente B",
+          businessName: "Abarrotes B",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: true,
+        },
+        {
+          id: 12,
+          name: "Cliente C",
+          businessName: "Abarrotes C",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+      ];
+      sheet.order = {
+        id: null,
+        routeId: 1,
+        orderDate: "2030-01-07",
+        driverName: "",
+        vehicleName: "",
+        notes: "",
+        lines: [
+          line(1, 10, "Cliente A", false),
+          line(2, 11, "Cliente B", true),
+          line(3, 12, "Cliente C", false),
+        ],
+      };
+
+      render(
+        <MemoryRouter initialEntries={["/business/egg/orders"]}>
+          <RouteOrdersPage unitType="EGG" />
+        </MemoryRouter>,
+      );
+
+      expect(
+        await screen.findByRole("heading", { name: "Clientes externos" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Clientes internos" }),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("move-down-10")).toBeEnabled();
+      expect(screen.getByTestId("move-up-12")).toBeEnabled();
+
+      fireEvent.click(screen.getByTestId("move-down-10"));
+
+      await waitFor(() => {
+        const rows = screen
+          .getAllByTestId(/^client-/)
+          .map((row) => row.getAttribute("data-testid"));
+        expect(rows).toEqual(["client-11", "client-12", "client-10"]);
+      });
+    } finally {
+      Object.assign(sheet, original);
+    }
+  });
+
   it("permite elegir chofer y vehículo del catálogo y los guarda", async () => {
     render(
       <MemoryRouter initialEntries={["/business/egg/orders"]}>

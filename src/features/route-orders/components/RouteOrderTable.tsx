@@ -24,8 +24,16 @@ interface Props {
   currentEggPricePerCarton?: number | null;
   onChange: (clientId: number, patch: Partial<RouteOrderDraftRow>) => void;
   onRemove: (clientId: number) => void;
-  onMove?: (clientId: number, direction: "up" | "down") => void;
-  canMove?: (clientId: number, direction: "up" | "down") => boolean;
+  onMove?: (
+    clientId: number,
+    direction: "up" | "down",
+    visibleRows: RouteOrderDraftRow[],
+  ) => void;
+  canMove?: (
+    clientId: number,
+    direction: "up" | "down",
+    visibleRows: RouteOrderDraftRow[],
+  ) => boolean;
   onMoveLocality?: (
     localityId: number,
     direction: "up" | "down",
@@ -81,8 +89,8 @@ export const RouteOrderTable: React.FC<Props> = ({
       <div className="flex shrink-0 flex-col">
         <button
           type="button"
-          onClick={() => onMove(row.clientId, "up")}
-          disabled={canMove ? !canMove(row.clientId, "up") : index === 0}
+          onClick={() => onMove(row.clientId, "up", rows)}
+          disabled={canMove ? !canMove(row.clientId, "up", rows) : index === 0}
           aria-label={`Mover ${row.clientName} arriba`}
           data-testid={`move-up-${row.clientId}`}
           className="rounded p-0.5 text-gray-500 hover:bg-slate-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
@@ -91,9 +99,11 @@ export const RouteOrderTable: React.FC<Props> = ({
         </button>
         <button
           type="button"
-          onClick={() => onMove(row.clientId, "down")}
+          onClick={() => onMove(row.clientId, "down", rows)}
           disabled={
-            canMove ? !canMove(row.clientId, "down") : index === groupLength - 1
+            canMove
+              ? !canMove(row.clientId, "down", rows)
+              : index === groupLength - 1
           }
           aria-label={`Mover ${row.clientName} abajo`}
           data-testid={`move-down-${row.clientId}`}

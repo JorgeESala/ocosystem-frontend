@@ -553,6 +553,53 @@ describe("routeOrderCalc", () => {
     expect(canMoveDraftRow(draft.rows, 21, "down")).toBe(false);
   });
 
+  it("mueve clientes visibles de una sección con la misma localidad", () => {
+    const base = buildDraft(sheet, "EGG", null);
+    const row = base.rows[0];
+    const draft: RouteOrderDraft = {
+      ...base,
+      rows: [
+        {
+          ...row,
+          key: "client-20",
+          clientId: 20,
+          clientName: "Externo A",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+        {
+          ...row,
+          key: "client-21",
+          clientId: 21,
+          clientName: "Interno B",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: true,
+        },
+        {
+          ...row,
+          key: "client-22",
+          clientId: 22,
+          clientName: "Externo C",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+      ],
+    };
+    const visibleRows = [draft.rows[0], draft.rows[2]];
+
+    expect(canMoveDraftRow(draft.rows, 20, "down", visibleRows)).toBe(true);
+    expect(canMoveDraftRow(draft.rows, 22, "up", visibleRows)).toBe(true);
+
+    const moved = moveDraftRow(draft, 20, "down", visibleRows);
+    expect(moved.rows.map((item) => item.clientId)).toEqual([22, 21, 20]);
+  });
+
   it("ordena localidades con el mismo nombre usando su identificador", () => {
     const draft = buildDraft(
       {
