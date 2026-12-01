@@ -14,7 +14,6 @@ export default function BranchReportsPage() {
   const [dates, setDates] = useState(() => {
     const end = new Date();
     const start = new Date();
-    start.setDate(end.getDate() - 6);
     start.setHours(0, 0, 0, 0);
     return { start, end };
   });
