@@ -560,10 +560,16 @@ describe("RouteOrdersPage", () => {
       expect(
         screen.queryByRole("heading", { name: "Clientes externos" }),
       ).not.toBeInTheDocument();
-      expect(screen.getByText("Clientes internos")).toBeInTheDocument();
-      expect(screen.getByText("Clientes externos")).toBeInTheDocument();
-      expect(screen.getByText("1 con pedido")).toBeInTheDocument();
-      expect(screen.getByText("2 con pedido")).toBeInTheDocument();
+      const internalCard = screen.getByText("Clientes internos").closest("div");
+      const externalCard = screen.getByText("Clientes externos").closest("div");
+      expect(internalCard).not.toBeNull();
+      expect(externalCard).not.toBeNull();
+      expect(
+        within(internalCard as HTMLElement).getByText("1 con pedido"),
+      ).toBeInTheDocument();
+      expect(
+        within(externalCard as HTMLElement).getByText("2 con pedido"),
+      ).toBeInTheDocument();
       expect(
         within(screen.getByTestId("client-11")).getByText("Interno"),
       ).toBeInTheDocument();
@@ -581,6 +587,91 @@ describe("RouteOrdersPage", () => {
           .map((row) => row.getAttribute("data-testid"));
         expect(rows).toEqual(["client-11", "client-10", "client-12"]);
       });
+    } finally {
+      Object.assign(sheet, original);
+    }
+  });
+
+  it("oculta las tarjetas si un grupo no tiene pedidos", async () => {
+    const sheet = mocks.sheet as unknown as {
+      localities: { id: number; name: string }[];
+      clients: Array<Record<string, unknown>>;
+      order: Record<string, unknown>;
+    };
+    const original = {
+      localities: sheet.localities,
+      clients: sheet.clients,
+      order: sheet.order,
+    };
+    const line = (
+      id: number,
+      clientId: number,
+      clientName: string,
+      isInternalClient: boolean,
+      quantity: number,
+    ) => ({
+      id,
+      clientId,
+      clientName,
+      businessName: clientName,
+      localityName: "Centro",
+      isInternalBranch: false,
+      isInternalClient,
+      headCount: 0,
+      quantity,
+      unitPrice: 65,
+      vegetables: "",
+      condiments: "",
+      groceries: "",
+      comments: "",
+      sortOrder: id - 1,
+    });
+
+    try {
+      sheet.localities = [{ id: 1, name: "Centro" }];
+      sheet.clients = [
+        {
+          id: 20,
+          name: "Cliente Externo",
+          businessName: "Abarrotes Externo",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+        {
+          id: 21,
+          name: "Cliente Interno",
+          businessName: "Abarrotes Interno",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: true,
+        },
+      ];
+      sheet.order = {
+        id: null,
+        routeId: 1,
+        orderDate: "2030-01-07",
+        driverName: "",
+        vehicleName: "",
+        notes: "",
+        lines: [
+          line(1, 20, "Cliente Externo", false, 5),
+          line(2, 21, "Cliente Interno", true, 0),
+        ],
+      };
+
+      render(
+        <MemoryRouter initialEntries={["/business/egg/orders"]}>
+          <RouteOrdersPage unitType="EGG" />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByText("Cliente Externo")).toBeInTheDocument();
+      expect(screen.getByText("Cliente Interno")).toBeInTheDocument();
+      expect(screen.queryByText("Clientes internos")).not.toBeInTheDocument();
+      expect(screen.queryByText("Clientes externos")).not.toBeInTheDocument();
     } finally {
       Object.assign(sheet, original);
     }

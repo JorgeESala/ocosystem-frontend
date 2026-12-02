@@ -13,8 +13,8 @@ const quantityText = (
   unitType: RouteOrderUnitType,
 ): string =>
   unitType === "EGG"
-    ? `${totals.totalQuantity} casilleros · ${totals.totalBoxes} cajas`
-    : `${totals.totalQuantity} pollos`;
+    ? `${totals.totalQuantity.toLocaleString("es-MX")} casilleros · ${totals.totalBoxes.toLocaleString("es-MX")} cajas`
+    : `${totals.totalQuantity.toLocaleString("es-MX")} pollos`;
 
 const SummaryCard: React.FC<{
   title: string;

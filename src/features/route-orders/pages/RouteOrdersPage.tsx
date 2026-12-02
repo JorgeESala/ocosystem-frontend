@@ -62,6 +62,7 @@ import {
   addClientToDraft,
   applyUnitPriceToDraft,
   buildDraft,
+  buildOrderSections,
   canMoveDraftRow,
   computeTotals,
   draftToSavePayload,
@@ -250,9 +251,10 @@ export default function RouteOrdersPage({ unitType }: Props) {
   );
   const showSectionSummary = useMemo(
     () =>
-      internalRows.some((row) => rowHasOrderData(row, unitType)) &&
-      externalRows.some((row) => rowHasOrderData(row, unitType)),
-    [internalRows, externalRows, unitType],
+      draft
+        ? buildOrderSections(draft.rows, false, unitType).length > 1
+        : false,
+    [draft, unitType],
   );
 
   const actualTripTotals = useMemo(() => {
