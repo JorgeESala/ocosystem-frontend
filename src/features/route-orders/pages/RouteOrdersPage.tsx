@@ -55,18 +55,15 @@ import { EggPriceHistoryModal } from "../components/EggPriceHistoryModal";
 import { EggPriceModal } from "../components/EggPriceModal";
 import { EggPriceReferenceCard } from "../components/EggPriceReferenceCard";
 import { RouteLocalityOrderModal } from "../components/RouteLocalityOrderModal";
-import { RouteOrderSectionSummary } from "../components/RouteOrderSectionSummary";
 import { RouteOrderTable } from "../components/RouteOrderTable";
 import { RouteOrderTotals } from "../components/RouteOrderTotals";
 import {
   addClientToDraft,
   applyUnitPriceToDraft,
   buildDraft,
-  buildOrderSections,
   canMoveDraftRow,
   computeTotals,
   draftToSavePayload,
-  isInternalRow,
   moveDraftRow,
   moveLocalityAmongVisible,
   removeClientFromDraft,
@@ -233,28 +230,6 @@ export default function RouteOrdersPage({ unitType }: Props) {
     () => (draft ? computeTotals(draft.rows, unitType) : null),
     [draft, unitType],
   );
-
-  const internalRows = useMemo(
-    () => (draft ? draft.rows.filter(isInternalRow) : []),
-    [draft],
-  );
-  const externalRows = useMemo(
-    () => (draft ? draft.rows.filter((row) => !isInternalRow(row)) : []),
-    [draft],
-  );
-  const internalTotals = useMemo(
-    () => computeTotals(internalRows, unitType),
-    [internalRows, unitType],
-  );
-  const externalTotals = useMemo(
-    () => computeTotals(externalRows, unitType),
-    [externalRows, unitType],
-  );
-  const orderSections = useMemo(
-    () => (draft ? buildOrderSections(draft.rows, false, unitType) : []),
-    [draft],
-  );
-  const isDivided = orderSections.length > 1;
 
   const actualTripTotals = useMemo(() => {
     let quantity = 0;
@@ -1161,52 +1136,17 @@ export default function RouteOrdersPage({ unitType }: Props) {
             </div>
           </div>
 
-          {isDivided && (
-            <RouteOrderSectionSummary
-              unitType={unitType}
-              internal={internalTotals}
-              external={externalTotals}
-            />
-          )}
-
-          {isDivided ? (
-            orderSections.map((section) => (
-              <div key={section.title} className="space-y-3">
-                <h3 className="text-base font-semibold text-white">
-                  {section.title}
-                </h3>
-                <RouteOrderTable
-                  unitType={unitType}
-                  rows={section.rows}
-                  currentEggPricePerCarton={
-                    currentPrice?.pricePerCarton ?? null
-                  }
-                  onChange={updateRow}
-                  onRemove={handleRemoveClient}
-                  onMove={handleMoveRow}
-                  canMove={canMoveRow}
-                  onMoveLocality={handleMoveLocality}
-                  canMoveLocality={canMoveLocality}
-                />
-                <RouteOrderTotals
-                  unitType={unitType}
-                  totals={computeTotals(section.rows, unitType)}
-                />
-              </div>
-            ))
-          ) : (
-            <RouteOrderTable
-              unitType={unitType}
-              rows={draft.rows}
-              currentEggPricePerCarton={currentPrice?.pricePerCarton ?? null}
-              onChange={updateRow}
-              onRemove={handleRemoveClient}
-              onMove={handleMoveRow}
-              canMove={canMoveRow}
-              onMoveLocality={handleMoveLocality}
-              canMoveLocality={canMoveLocality}
-            />
-          )}
+          <RouteOrderTable
+            unitType={unitType}
+            rows={draft.rows}
+            currentEggPricePerCarton={currentPrice?.pricePerCarton ?? null}
+            onChange={updateRow}
+            onRemove={handleRemoveClient}
+            onMove={handleMoveRow}
+            canMove={canMoveRow}
+            onMoveLocality={handleMoveLocality}
+            canMoveLocality={canMoveLocality}
+          />
         </div>
       ) : (
         <Alert color="warning">

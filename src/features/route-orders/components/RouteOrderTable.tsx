@@ -8,6 +8,7 @@ import {
 import { formatMXN } from "@/utils/moneyNumbers";
 import {
   CARTONS_PER_BOX,
+  isInternalRow,
   pricePerBox,
   roundUnitPrice,
   rowTotal,
@@ -287,6 +288,11 @@ export const RouteOrderTable: React.FC<Props> = ({
                   Otra ruta
                 </span>
               ) : null;
+              const internalBadge = isInternalRow(row) ? (
+                <span className="ml-2 rounded bg-blue-900/40 px-1.5 py-0.5 text-[9px] font-semibold text-blue-300">
+                  Interno
+                </span>
+              ) : null;
               return (
                 <tr
                   key={row.key}
@@ -299,6 +305,7 @@ export const RouteOrderTable: React.FC<Props> = ({
                         <div className="min-w-0">
                           <div className="font-medium text-white">
                             {row.clientName}
+                            {internalBadge}
                             {addedBadge}
                           </div>
                           {(row.businessName || row.localityName) && (
@@ -321,6 +328,7 @@ export const RouteOrderTable: React.FC<Props> = ({
                         <div className="flex items-start justify-between gap-2">
                           <span>
                             {row.clientName}
+                            {internalBadge}
                             {addedBadge}
                           </span>
                           {moveControls(row, index, group.rows.length)}

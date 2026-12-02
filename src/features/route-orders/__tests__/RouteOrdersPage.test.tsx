@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import RouteOrdersPage from "../pages/RouteOrdersPage";
 
@@ -325,7 +331,7 @@ describe("RouteOrdersPage", () => {
     expect(headers).toEqual(["locality-header-1", "locality-header-2"]);
   });
 
-  it("mueve una localidad solo entre las visibles de cada sección", async () => {
+  it("mueve una localidad entre todas las visibles de la ruta", async () => {
     const sheet = mocks.sheet as unknown as {
       localities: { id: number; name: string }[];
       clients: Array<Record<string, unknown>>;
@@ -415,12 +421,13 @@ describe("RouteOrdersPage", () => {
         </MemoryRouter>,
       );
 
+      expect(await screen.findByText("Cliente A")).toBeInTheDocument();
       expect(
-        await screen.findByRole("heading", { name: "Clientes externos" }),
-      ).toBeInTheDocument();
+        screen.queryByRole("heading", { name: "Clientes externos" }),
+      ).not.toBeInTheDocument();
       expect(
-        screen.getByRole("heading", { name: "Clientes internos" }),
-      ).toBeInTheDocument();
+        screen.queryByRole("heading", { name: "Clientes internos" }),
+      ).not.toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Mover localidad Centro arriba" }),
       ).toBeDisabled();
@@ -429,10 +436,10 @@ describe("RouteOrdersPage", () => {
       ).toBeDisabled();
       expect(
         screen.getByRole("button", { name: "Mover localidad Norte arriba" }),
-      ).toBeDisabled();
+      ).toBeEnabled();
       expect(
         screen.getByRole("button", { name: "Mover localidad Norte abajo" }),
-      ).toBeDisabled();
+      ).toBeEnabled();
 
       fireEvent.click(
         screen.getByRole("button", { name: "Mover localidad Centro abajo" }),
@@ -441,7 +448,7 @@ describe("RouteOrdersPage", () => {
       await waitFor(() =>
         expect(mocks.reorderLocalitiesMutateAsync).toHaveBeenCalledWith({
           routeId: 1,
-          localityIds: [3, 2, 1],
+          localityIds: [2, 1, 3],
         }),
       );
 
@@ -451,8 +458,8 @@ describe("RouteOrdersPage", () => {
           .map((header) => header.getAttribute("data-testid"));
         expect(externalHeaders).toEqual([
           "locality-header-2",
-          "locality-header-3",
           "locality-header-1",
+          "locality-header-3",
         ]);
       });
     } finally {
@@ -460,7 +467,7 @@ describe("RouteOrdersPage", () => {
     }
   });
 
-  it("mueve clientes visibles de una sección sin cruzar la localidad", async () => {
+  it("muestra un solo listado y permite mover entre internos y externos", async () => {
     const sheet = mocks.sheet as unknown as {
       localities: { id: number; name: string }[];
       clients: Array<Record<string, unknown>>;
@@ -545,12 +552,19 @@ describe("RouteOrdersPage", () => {
         </MemoryRouter>,
       );
 
+      expect(await screen.findByText("Cliente A")).toBeInTheDocument();
       expect(
-        await screen.findByRole("heading", { name: "Clientes externos" }),
+        screen.queryByRole("heading", { name: "Clientes internos" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Clientes externos" }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(screen.getByTestId("client-11")).getByText("Interno"),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("heading", { name: "Clientes internos" }),
-      ).toBeInTheDocument();
+        within(screen.getByTestId("client-10")).queryByText("Interno"),
+      ).not.toBeInTheDocument();
       expect(screen.getByTestId("move-down-10")).toBeEnabled();
       expect(screen.getByTestId("move-up-12")).toBeEnabled();
 
@@ -560,7 +574,7 @@ describe("RouteOrdersPage", () => {
         const rows = screen
           .getAllByTestId(/^client-/)
           .map((row) => row.getAttribute("data-testid"));
-        expect(rows).toEqual(["client-11", "client-12", "client-10"]);
+        expect(rows).toEqual(["client-11", "client-10", "client-12"]);
       });
     } finally {
       Object.assign(sheet, original);
