@@ -5,6 +5,11 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
+import {
+  findSeededClient,
+  findSeededTrip,
+  pickCollectableTrip,
+} from "../src/test/cobranzaFixture";
 import { assertDevEnvironment } from "../src/test/e2eEnvironment";
 
 const API_URL = (process.env.E2E_API_URL ?? "").replace(/\/$/, "");
@@ -192,36 +197,30 @@ async function discoverSmokeData(): Promise<SmokeData> {
   );
   const todayIso = toIsoDate(today);
   const sameMonth = todayIso.slice(0, 7);
-  const creditTrips = trips
-    .filter((trip) => trip.departureDate.slice(0, 7) === sameMonth)
-    .filter((trip) =>
-      trip.clients.some(
-        (client) =>
-          client.accountingEntityId != null &&
-          knownEntityIds.has(client.accountingEntityId) &&
-          client.saldoTotal > 0 &&
-          client.cedisBalances.length > 0,
-      ),
-    )
-    .sort(
-      (left, right) =>
-        right.departureDate.localeCompare(left.departureDate) ||
-        right.clients.length - left.clients.length,
-    );
+  const seededTripId = Number(process.env.E2E_SEED_TRIP_ID ?? "");
+  const seededTrip = findSeededTrip(
+    trips,
+    Number.isFinite(seededTripId) && seededTripId > 0 ? seededTripId : null,
+    knownEntityIds,
+  );
+  const trip =
+    seededTrip ?? pickCollectableTrip(trips, sameMonth, knownEntityIds);
 
-  const trip = creditTrips[0];
   if (!trip) {
     throw new Error(
-      "No hay un despacho del mes actual con un cliente de crédito con deuda y CEDIS",
+      "No hay un despacho del mes actual con un cliente de crédito con deuda y CEDIS. Ejecuta scripts/seed-e2e-cobranza.mjs para preparar los datos.",
     );
   }
 
-  const client = trip.clients.find(
-    (candidate) =>
-      candidate.accountingEntityId != null &&
-      knownEntityIds.has(candidate.accountingEntityId) &&
-      candidate.saldoTotal > 0 &&
-      candidate.cedisBalances.length > 0,
+  const seedClientId = Number(process.env.E2E_SEED_CLIENT_ID ?? "");
+  const client = findSeededClient(
+    trip,
+    {
+      clientId:
+        Number.isFinite(seedClientId) && seedClientId > 0 ? seedClientId : null,
+      clientName: process.env.E2E_SEED_CLIENT_NAME,
+    },
+    knownEntityIds,
   );
 
   if (!client || client.accountingEntityId == null) {
