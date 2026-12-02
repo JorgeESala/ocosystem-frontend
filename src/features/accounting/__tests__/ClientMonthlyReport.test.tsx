@@ -66,7 +66,11 @@ const application = (
   ...overrides,
 });
 
-const renderReport = (onSuccessToast = vi.fn(), onRangeChange = vi.fn()) => {
+const renderReport = (
+  onSuccessToast = vi.fn(),
+  onRangeChange = vi.fn(),
+  onExportPdf = vi.fn(),
+) => {
   render(
     <ClientMonthlyReport
       debtorEntityId={3}
@@ -75,11 +79,11 @@ const renderReport = (onSuccessToast = vi.fn(), onRangeChange = vi.fn()) => {
       to="2026-09-30"
       onRangeChange={onRangeChange}
       creditorNames={new Map([[2, "Acreedor Uno"]])}
-      onExportPdf={vi.fn()}
+      onExportPdf={onExportPdf}
       onSuccessToast={onSuccessToast}
     />,
   );
-  return { onSuccessToast, onRangeChange };
+  return { onSuccessToast, onRangeChange, onExportPdf };
 };
 
 describe("ClientMonthlyReport payment cancellation", () => {
@@ -116,7 +120,7 @@ describe("ClientMonthlyReport payment cancellation", () => {
     );
   });
 
-  it("shows unapplied payments as saldo a favor", () => {
+  it("shows unapplied payments as saldo a favor and exports them", () => {
     mocks.useClientStatementSummary.mockReturnValue({
       data: {
         ...summaryWith(chargeMovement),
@@ -124,14 +128,14 @@ describe("ClientMonthlyReport payment cancellation", () => {
           {
             paymentId: 55,
             paymentDate: "2026-09-20",
-            amount: 1400,
-            paymentMethod: "DEPOSIT",
-            folio: "2417",
-            note: null,
+            amount: 500,
+            paymentMethod: "WIRE",
+            folio: null,
+            note: "Pago parcial",
             status: "ACTIVE",
-            receiverEntityId: 2,
-            appliedAmount: 0,
-            remainingAmount: 1400,
+            receiverEntityId: 99,
+            appliedAmount: 100,
+            remainingAmount: 400,
           },
         ],
       },
@@ -141,11 +145,29 @@ describe("ClientMonthlyReport payment cancellation", () => {
       refetch: vi.fn(),
     });
 
-    renderReport();
+    const { onExportPdf } = renderReport();
 
     expect(screen.getByText(/Pagos sin aplicar/)).toBeInTheDocument();
-    expect(screen.getByText(/Saldo a favor \$1,400\.00/)).toBeInTheDocument();
-    expect(screen.getByText(/Folio 2417/)).toBeInTheDocument();
+    expect(screen.getByText(/Saldo a favor \$400\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Aplicado \$100\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Sin folio/)).toBeInTheDocument();
+    expect(screen.getByText(/Entidad 99/)).toBeInTheDocument();
+    expect(screen.getByText(/WIRE/)).toBeInTheDocument();
+    expect(screen.getByText(/Pago parcial/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+
+    expect(onExportPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payments: [
+          expect.objectContaining({
+            paymentMethod: "WIRE",
+            remainingAmount: 400,
+            creditorName: "Entidad 99",
+          }),
+        ],
+      }),
+    );
   });
 
   it("offers cancel on active payment movements and marks cancelled ones", () => {

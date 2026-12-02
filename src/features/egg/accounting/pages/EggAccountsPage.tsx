@@ -51,7 +51,6 @@ import {
 } from "../components/EggAccountingHelpContent";
 import { toEggCedisOptions } from "../utils/eggCedisOptions";
 import { modeFromParam, type EggAccountingView } from "../utils/accountingMode";
-import { recentClientReportRange } from "../utils/clientReportRange";
 
 const PAGE_SIZE = 20;
 
@@ -142,8 +141,6 @@ export const EggAccountsPage = () => {
   const [isRecentOpen, setIsRecentOpen] = useState(false);
 
   const defaultRange = useMemo(() => getLastDays(30), []);
-  const defaultReportRange = recentClientReportRange();
-  const effectiveReportRange = reportRange ?? defaultReportRange;
   const [dateRange, setDateRange] = useState<DateRange>(() => {
     const from = searchParams.get("from");
     const to = searchParams.get("to");
@@ -882,8 +879,8 @@ export const EggAccountsPage = () => {
         title={receivable ? "Reporte del cliente" : "Reporte del CEDIS"}
         debtorEntityId={selectedAccountForReport?.debtorId}
         debtorName={selectedAccountForReport?.debtorName}
-        from={effectiveReportRange.from}
-        to={effectiveReportRange.to}
+        from={reportRange?.from}
+        to={reportRange?.to}
         onRangeChange={(from, to) => setReportRange({ from, to })}
         onExportPdf={(input) => exportClientMonthlyPdf(input)}
         onSuccessToast={setToastMessage}

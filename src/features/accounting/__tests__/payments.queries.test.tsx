@@ -2,8 +2,14 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useCreatePayment } from "../api/payments.queries";
-import { createPayment } from "../api/payments.api";
+import {
+  useCreateCompensationPaymentFromAP,
+  useCreatePayment,
+} from "../api/payments.queries";
+import {
+  createCompensationPaymentFromAP,
+  createPayment,
+} from "../api/payments.api";
 import { clientSummaryKeys } from "../api/client-summary.keys";
 import { accountsPayableMovementKeys } from "../api/movements.keys";
 
@@ -12,6 +18,7 @@ vi.mock("../api/payments.api", async (importOriginal) => {
   return {
     ...original,
     createPayment: vi.fn(async () => ({}) as never),
+    createCompensationPaymentFromAP: vi.fn(async () => ({}) as never),
   };
 });
 
@@ -69,5 +76,40 @@ describe("useCreatePayment", () => {
       );
       expect(queryClient.getQueryState(movementKey)?.isInvalidated).toBe(true);
     });
+  });
+
+  it("invalidates the client statement after a compensation", async () => {
+    const queryClient = newQueryClient();
+    const clientSummaryKey = clientSummaryKeys.detail(
+      "egg",
+      5,
+      "2026-11-01",
+      "2026-11-30",
+    );
+    queryClient.setQueryData(clientSummaryKey, { movements: [] });
+
+    const { result } = renderHook(() => useCreateCompensationPaymentFromAP(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    act(() => {
+      result.current.mutate({
+        branchCedisAccountsPayableId: 42,
+        cedisSupplierAccountsPayableId: 43,
+        amount: 1400,
+        date: "2026-11-30",
+        folio: "2417",
+      });
+    });
+
+    await waitFor(() =>
+      expect(createCompensationPaymentFromAP).toHaveBeenCalledTimes(1),
+    );
+
+    await waitFor(() =>
+      expect(queryClient.getQueryState(clientSummaryKey)?.isInvalidated).toBe(
+        true,
+      ),
+    );
   });
 });
