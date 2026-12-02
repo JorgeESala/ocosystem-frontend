@@ -55,6 +55,7 @@ import { EggPriceHistoryModal } from "../components/EggPriceHistoryModal";
 import { EggPriceModal } from "../components/EggPriceModal";
 import { EggPriceReferenceCard } from "../components/EggPriceReferenceCard";
 import { RouteLocalityOrderModal } from "../components/RouteLocalityOrderModal";
+import { RouteOrderSectionSummary } from "../components/RouteOrderSectionSummary";
 import { RouteOrderTable } from "../components/RouteOrderTable";
 import { RouteOrderTotals } from "../components/RouteOrderTotals";
 import {
@@ -64,6 +65,7 @@ import {
   canMoveDraftRow,
   computeTotals,
   draftToSavePayload,
+  isInternalRow,
   moveDraftRow,
   moveLocalityAmongVisible,
   removeClientFromDraft,
@@ -229,6 +231,28 @@ export default function RouteOrdersPage({ unitType }: Props) {
   const totals = useMemo(
     () => (draft ? computeTotals(draft.rows, unitType) : null),
     [draft, unitType],
+  );
+  const internalRows = useMemo(
+    () => (draft ? draft.rows.filter(isInternalRow) : []),
+    [draft],
+  );
+  const externalRows = useMemo(
+    () => (draft ? draft.rows.filter((row) => !isInternalRow(row)) : []),
+    [draft],
+  );
+  const internalTotals = useMemo(
+    () => computeTotals(internalRows, unitType),
+    [internalRows, unitType],
+  );
+  const externalTotals = useMemo(
+    () => computeTotals(externalRows, unitType),
+    [externalRows, unitType],
+  );
+  const showSectionSummary = useMemo(
+    () =>
+      internalRows.some((row) => rowHasOrderData(row, unitType)) &&
+      externalRows.some((row) => rowHasOrderData(row, unitType)),
+    [internalRows, externalRows, unitType],
   );
 
   const actualTripTotals = useMemo(() => {
@@ -1135,6 +1159,14 @@ export default function RouteOrdersPage({ unitType }: Props) {
               </Button>
             </div>
           </div>
+
+          {showSectionSummary && (
+            <RouteOrderSectionSummary
+              unitType={unitType}
+              internal={internalTotals}
+              external={externalTotals}
+            />
+          )}
 
           <RouteOrderTable
             unitType={unitType}

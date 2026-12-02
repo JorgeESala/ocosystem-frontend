@@ -199,6 +199,7 @@ describe("RouteOrdersPage", () => {
 
     expect(await screen.findByText("Cliente A")).toBeInTheDocument();
     expect(screen.queryByText("Clientes externos")).not.toBeInTheDocument();
+    expect(screen.queryByText("Clientes internos")).not.toBeInTheDocument();
     expect(screen.getByText("Precio actual del huevo")).toBeInTheDocument();
     expect(screen.getAllByText("Total cajas").length).toBeGreaterThan(0);
     expect(screen.getByText("Viaje / Despacho")).toBeInTheDocument();
@@ -559,6 +560,10 @@ describe("RouteOrdersPage", () => {
       expect(
         screen.queryByRole("heading", { name: "Clientes externos" }),
       ).not.toBeInTheDocument();
+      expect(screen.getByText("Clientes internos")).toBeInTheDocument();
+      expect(screen.getByText("Clientes externos")).toBeInTheDocument();
+      expect(screen.getByText("1 con pedido")).toBeInTheDocument();
+      expect(screen.getByText("2 con pedido")).toBeInTheDocument();
       expect(
         within(screen.getByTestId("client-11")).getByText("Interno"),
       ).toBeInTheDocument();
