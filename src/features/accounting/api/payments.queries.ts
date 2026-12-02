@@ -28,16 +28,7 @@ export const useCreatePayment = () => {
 
   return useMutation({
     mutationFn: createPayment,
-
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: paymentKeys.all,
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: accountsPayableKeys.all,
-      });
-    },
+    onSuccess: () => invalidateAccountingCaches(queryClient),
   });
 };
 
@@ -46,15 +37,7 @@ export const useCreateCompensationPaymentFromAP = () => {
 
   return useMutation({
     mutationFn: createCompensationPaymentFromAP,
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: paymentKeys.all,
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: accountsPayableKeys.all,
-      });
-    },
+    onSuccess: () => invalidateAccountingCaches(queryClient),
   });
 };
 export const useCancelPayment = () => {

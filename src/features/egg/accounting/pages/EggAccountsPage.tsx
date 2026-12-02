@@ -51,6 +51,7 @@ import {
 } from "../components/EggAccountingHelpContent";
 import { toEggCedisOptions } from "../utils/eggCedisOptions";
 import { modeFromParam, type EggAccountingView } from "../utils/accountingMode";
+import { recentClientReportRange } from "../utils/clientReportRange";
 
 const PAGE_SIZE = 20;
 
@@ -141,15 +142,7 @@ export const EggAccountsPage = () => {
   const [isRecentOpen, setIsRecentOpen] = useState(false);
 
   const defaultRange = useMemo(() => getLastDays(30), []);
-  const defaultReportRange = useMemo(
-    () => ({
-      from: formatDateToISO(
-        new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-      ),
-      to: formatDateToISO(new Date()),
-    }),
-    [],
-  );
+  const defaultReportRange = recentClientReportRange();
   const effectiveReportRange = reportRange ?? defaultReportRange;
   const [dateRange, setDateRange] = useState<DateRange>(() => {
     const from = searchParams.get("from");

@@ -30,6 +30,7 @@ export const useClientStatementSummary = (params: {
         to: params.to!,
       }),
     enabled: ready,
-    staleTime: 1000 * 60 * 5,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 };

@@ -66,20 +66,20 @@ const application = (
   ...overrides,
 });
 
-const renderReport = (onSuccessToast = vi.fn()) => {
+const renderReport = (onSuccessToast = vi.fn(), onRangeChange = vi.fn()) => {
   render(
     <ClientMonthlyReport
       debtorEntityId={3}
       debtorName="Deudor Uno"
       from="2026-09-01"
       to="2026-09-30"
-      onRangeChange={vi.fn()}
+      onRangeChange={onRangeChange}
       creditorNames={new Map([[2, "Acreedor Uno"]])}
       onExportPdf={vi.fn()}
       onSuccessToast={onSuccessToast}
     />,
   );
-  return { onSuccessToast };
+  return { onSuccessToast, onRangeChange };
 };
 
 describe("ClientMonthlyReport payment cancellation", () => {
@@ -103,6 +103,49 @@ describe("ClientMonthlyReport payment cancellation", () => {
       mutate: vi.fn(),
       isPending: false,
     });
+  });
+
+  it("offers a recent 30 day range", () => {
+    const { onRangeChange } = renderReport();
+
+    fireEvent.click(screen.getByRole("button", { name: "Últimos 30 días" }));
+
+    expect(onRangeChange).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    );
+  });
+
+  it("shows unapplied payments as saldo a favor", () => {
+    mocks.useClientStatementSummary.mockReturnValue({
+      data: {
+        ...summaryWith(chargeMovement),
+        payments: [
+          {
+            paymentId: 55,
+            paymentDate: "2026-09-20",
+            amount: 1400,
+            paymentMethod: "DEPOSIT",
+            folio: "2417",
+            note: null,
+            status: "ACTIVE",
+            receiverEntityId: 2,
+            appliedAmount: 0,
+            remainingAmount: 1400,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderReport();
+
+    expect(screen.getByText(/Pagos sin aplicar/)).toBeInTheDocument();
+    expect(screen.getByText(/Saldo a favor \$1,400\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Folio 2417/)).toBeInTheDocument();
   });
 
   it("offers cancel on active payment movements and marks cancelled ones", () => {

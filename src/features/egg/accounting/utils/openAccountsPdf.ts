@@ -160,6 +160,23 @@ export const buildMonthlyHtml = (
       </tr>`,
     )
     .join("");
+  const unappliedTotal = input.payments.reduce(
+    (sum, payment) => sum + payment.remainingAmount,
+    0,
+  );
+  const paymentsBody = input.payments
+    .map(
+      (payment) => `<tr>
+        <td>${escapeHtml(formatHumanDate(payment.paymentDate, "short"))}</td>
+        <td>${escapeHtml(payment.creditorName)}</td>
+        <td>${escapeHtml(payment.paymentMethod)}</td>
+        <td style="text-align:right">${escapeHtml(formatMXN(payment.amount))}</td>
+        <td style="text-align:right">${escapeHtml(formatMXN(payment.appliedAmount))}</td>
+        <td style="text-align:right"><strong>${escapeHtml(formatMXN(payment.remainingAmount))}</strong></td>
+        <td>${escapeHtml(payment.folio ?? "")}</td>
+      </tr>`,
+    )
+    .join("");
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8" />
     <title>${escapeHtml(title)}</title>
@@ -179,10 +196,20 @@ export const buildMonthlyHtml = (
       <div class="card"><p>Cargos</p><strong>${escapeHtml(formatMXN(input.totalCharges))}</strong></div>
       <div class="card"><p>Pagos</p><strong>${escapeHtml(formatMXN(input.totalPayments))}</strong></div>
       <div class="card"><p>Saldo final</p><strong>${escapeHtml(formatMXN(input.closingBalance))}</strong></div>
+      <div class="card"><p>Saldo a favor</p><strong>${escapeHtml(formatMXN(unappliedTotal))}</strong></div>
     </div>
     <table><thead><tr>
       <th>Fecha</th><th>CEDIS</th><th>Movimiento</th><th>Monto</th><th>Saldo</th><th>Folio</th>
     </tr></thead><tbody>${body}</tbody></table>
+    ${
+      input.payments.length > 0
+        ? `<h2>Pagos sin aplicar · Saldo a favor</h2>
+    <p class="sub">Estos pagos aún no reducen el saldo del cliente.</p>
+    <table><thead><tr>
+      <th>Fecha</th><th>CEDIS</th><th>Forma de pago</th><th>Pago</th><th>Aplicado</th><th>Saldo a favor</th><th>Folio</th>
+    </tr></thead><tbody>${paymentsBody}</tbody></table>`
+        : ""
+    }
     ${printButton}
     </body></html>`;
 };
