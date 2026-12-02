@@ -233,23 +233,26 @@ describe("routeOrderSheet", () => {
     expect(html).toContain("<strong>Clientes:</strong> 2");
   });
 
-  it("separa clientes internos y externos con sus subtotales", () => {
+  it("respeta el orden único de clientes internos y externos", () => {
     const mixedDraft: RouteOrderDraft = {
       ...draft,
       rows: [
         {
           ...draft.rows[0],
-          isInternalBranch: true,
-          clientName: "Sucursal Centro",
-          quantity: "12",
+          key: "client-10",
+          clientId: 10,
+          clientName: "Cliente Externo",
+          isInternalBranch: false,
+          quantity: "6",
           comments: "",
         },
         {
           ...draft.rows[0],
           key: "client-11",
           clientId: 11,
-          clientName: "Cliente Externo",
-          quantity: "6",
+          clientName: "Sucursal Centro",
+          isInternalBranch: true,
+          quantity: "12",
           comments: "",
         },
       ],
@@ -259,13 +262,14 @@ describe("routeOrderSheet", () => {
       { ...eggInput, draft: mixedDraft },
     ]);
 
-    expect(html.indexOf("Clientes internos")).toBeLessThan(
-      html.indexOf("Clientes externos"),
+    expect(html).not.toContain("Clientes internos");
+    expect(html).not.toContain("Clientes externos");
+    expect(html).not.toContain("Subtotal clientes");
+    expect(html.indexOf("Cliente Externo")).toBeLessThan(
+      html.indexOf("Sucursal Centro"),
     );
-    expect(html).toContain("Subtotal clientes internos");
-    expect(html).toContain("Subtotal clientes externos");
-    expect(html).toContain("Sucursal Centro");
     expect(html).toContain("Cliente Externo");
+    expect(html).toContain("Sucursal Centro");
   });
 
   it("mantiene todos los clientes cuando no se ocultan los vacíos", () => {

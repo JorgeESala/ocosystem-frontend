@@ -137,6 +137,7 @@ interface ClientLike {
   id: number;
   name: string;
   businessName?: string | null;
+  localityId?: number | null;
   localityName?: string | null;
   isInternalBranch?: boolean | null;
   isInternalClient?: boolean | null;
@@ -163,22 +164,57 @@ const defaultUnitPrice = (
   return 0;
 };
 
-const sortRows = (rows: RouteOrderDraftRow[]): RouteOrderDraftRow[] =>
-  [...rows].sort((left, right) => {
-    const locality = left.localityName.localeCompare(right.localityName, "es", {
-      sensitivity: "base",
-    });
-    if (locality !== 0) return locality;
+const compareText = (left: string, right: string): number =>
+  left.localeCompare(right, "es", { sensitivity: "base" });
 
-    const business = left.businessName.localeCompare(right.businessName, "es", {
-      sensitivity: "base",
-    });
-    if (business !== 0) return business;
+const localityRankOf = (
+  row: RouteOrderDraftRow,
+  localityRank?: ReadonlyMap<number, number>,
+): number =>
+  row.localityId != null
+    ? (localityRank?.get(row.localityId) ?? Number.MAX_SAFE_INTEGER)
+    : Number.MAX_SAFE_INTEGER;
 
-    return left.clientName.localeCompare(right.clientName, "es", {
-      sensitivity: "base",
-    });
-  });
+const compareLocality = (
+  left: RouteOrderDraftRow,
+  right: RouteOrderDraftRow,
+  localityRank?: ReadonlyMap<number, number>,
+): number => {
+  const leftRank = localityRankOf(left, localityRank);
+  const rightRank = localityRankOf(right, localityRank);
+  if (leftRank !== rightRank) return leftRank - rightRank;
+  if (leftRank === Number.MAX_SAFE_INTEGER) {
+    return compareText(left.localityName, right.localityName);
+  }
+  return 0;
+};
+
+const compareWithinLocality = (
+  left: RouteOrderDraftRow,
+  right: RouteOrderDraftRow,
+): number => {
+  const business = compareText(left.businessName, right.businessName);
+  if (business !== 0) return business;
+  return compareText(left.clientName, right.clientName);
+};
+
+const compareDefaultRows = (
+  left: RouteOrderDraftRow,
+  right: RouteOrderDraftRow,
+  localityRank?: ReadonlyMap<number, number>,
+): number => {
+  const locality = compareLocality(left, right, localityRank);
+  if (locality !== 0) return locality;
+  return compareWithinLocality(left, right);
+};
+
+export const sortRows = (
+  rows: RouteOrderDraftRow[],
+  localityRank?: ReadonlyMap<number, number>,
+): RouteOrderDraftRow[] =>
+  [...rows].sort((left, right) =>
+    compareDefaultRows(left, right, localityRank),
+  );
 
 const emptyRow = (
   client: ClientLike,
@@ -190,6 +226,7 @@ const emptyRow = (
   clientId: client.id,
   clientName: client.name ?? client.businessName ?? "",
   businessName: client.businessName ?? "",
+  localityId: client.localityId ?? null,
   localityName: client.localityName ?? "",
   isInternalBranch: Boolean(client.isInternalBranch),
   isInternalClient: Boolean(client.isInternalClient),
@@ -223,6 +260,7 @@ const rowFromSavedLine = (
     clientId: line.clientId,
     clientName: line.clientName ?? line.businessName ?? "",
     businessName: line.businessName ?? "",
+    localityId: null,
     localityName: line.localityName ?? "",
     isInternalBranch: Boolean(line.isInternalBranch),
     isInternalClient: Boolean(line.isInternalClient),
@@ -286,6 +324,7 @@ export const buildDraft = (
       clientId: client.id,
       clientName: client.name ?? client.businessName ?? "",
       businessName: client.businessName ?? "",
+      localityId: client.localityId ?? null,
       localityName: client.localityName ?? "",
       isInternalBranch:
         saved.isInternalBranch ?? Boolean(client.isInternalBranch),
@@ -330,6 +369,37 @@ export const buildDraft = (
     }
   }
 
+  const localityRank = new Map(
+    sheet.localities.map((locality, index) => [locality.id, index]),
+  );
+  const defaultRows = sortRows(rows, localityRank);
+  const savedOrder = new Map<number, number>();
+  (sheet.order?.lines ?? []).forEach((line, index) => {
+    if (line.clientId != null) {
+      savedOrder.set(line.clientId, line.sortOrder ?? index);
+    }
+  });
+  const previousOrder = new Map<number, number>();
+  (sheet.previousClientOrder ?? []).forEach((clientId, index) => {
+    previousOrder.set(clientId, index);
+  });
+  const orderMap = savedOrder.size > 0 ? savedOrder : previousOrder;
+  const orderedRows =
+    orderMap.size === 0
+      ? defaultRows
+      : [...rows].sort((left, right) => {
+          const locality = compareLocality(left, right, localityRank);
+          if (locality !== 0) return locality;
+          const leftOrder = orderMap.get(left.clientId);
+          const rightOrder = orderMap.get(right.clientId);
+          if (leftOrder != null && rightOrder != null) {
+            return leftOrder - rightOrder;
+          }
+          if (leftOrder != null) return -1;
+          if (rightOrder != null) return 1;
+          return compareWithinLocality(left, right);
+        });
+
   return {
     orderId: sheet.order?.id ?? null,
     routeId: sheet.route.id,
@@ -341,8 +411,33 @@ export const buildDraft = (
     tripId: sheet.order?.tripId ?? null,
     notes: sheet.order?.notes ?? "",
     salesRegenerationRequired: Boolean(sheet.order?.salesRegenerationRequired),
-    rows: sortRows(rows),
+    rows: orderedRows,
   };
+};
+
+const sameLocality = (
+  left: RouteOrderDraftRow,
+  right: RouteOrderDraftRow,
+): boolean =>
+  left.localityId != null && right.localityId != null
+    ? left.localityId === right.localityId
+    : left.localityName === right.localityName;
+
+const sameRowGroup = (
+  left: RouteOrderDraftRow,
+  right: RouteOrderDraftRow,
+): boolean => sameLocality(left, right);
+
+export const canMoveDraftRow = (
+  rows: RouteOrderDraftRow[],
+  clientId: number,
+  direction: "up" | "down",
+  visibleRows: RouteOrderDraftRow[] = rows,
+): boolean => {
+  const index = visibleRows.findIndex((row) => row.clientId === clientId);
+  if (index < 0) return false;
+  const adjacent = visibleRows[index + (direction === "up" ? -1 : 1)];
+  return adjacent != null && sameRowGroup(visibleRows[index], adjacent);
 };
 
 export const addClientToDraft = (
@@ -354,13 +449,72 @@ export const addClientToDraft = (
   if (draft.rows.some((row) => row.clientId === client.id)) {
     return draft;
   }
-  return {
-    ...draft,
-    rows: sortRows([
-      ...draft.rows,
-      emptyRow(client, unitType, currentEggPricePerCarton, true),
-    ]),
-  };
+  const newRow = emptyRow(client, unitType, currentEggPricePerCarton, true);
+  const rows = [...draft.rows];
+  let insertAt = rows.length;
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const candidate = rows[index];
+    if (sameRowGroup(candidate, newRow)) {
+      insertAt = index + 1;
+      break;
+    }
+  }
+  rows.splice(insertAt, 0, newRow);
+  return { ...draft, rows };
+};
+
+export const moveDraftRow = (
+  draft: RouteOrderDraft,
+  clientId: number,
+  direction: "up" | "down",
+  visibleRows: RouteOrderDraftRow[] = draft.rows,
+): RouteOrderDraft => {
+  if (!canMoveDraftRow(draft.rows, clientId, direction, visibleRows)) {
+    return draft;
+  }
+  const visibleIndex = visibleRows.findIndex(
+    (row) => row.clientId === clientId,
+  );
+  const neighbor = visibleRows[visibleIndex + (direction === "up" ? -1 : 1)];
+  if (!neighbor) return draft;
+  const from = draft.rows.findIndex((row) => row.clientId === clientId);
+  const to = draft.rows.findIndex((row) => row.clientId === neighbor.clientId);
+  if (from < 0 || to < 0) return draft;
+
+  const next = [...draft.rows];
+  [next[from], next[to]] = [next[to], next[from]];
+  return { ...draft, rows: next };
+};
+
+export const sortDraftByLocality = (
+  draft: RouteOrderDraft,
+  localityRank?: ReadonlyMap<number, number>,
+): RouteOrderDraft => ({
+  ...draft,
+  rows: [...draft.rows].sort((left, right) =>
+    compareLocality(left, right, localityRank),
+  ),
+});
+
+export const moveLocalityAmongVisible = (
+  localityIds: number[],
+  visibleLocalityIds: number[],
+  localityId: number,
+  direction: "up" | "down",
+): number[] | null => {
+  const visibleIndex = visibleLocalityIds.indexOf(localityId);
+  if (visibleIndex < 0) return null;
+  const neighborIndex = visibleIndex + (direction === "up" ? -1 : 1);
+  if (neighborIndex < 0 || neighborIndex >= visibleLocalityIds.length) {
+    return null;
+  }
+  const neighborId = visibleLocalityIds[neighborIndex];
+  const from = localityIds.indexOf(localityId);
+  const to = localityIds.indexOf(neighborId);
+  if (from < 0 || to < 0 || from === to) return null;
+  const next = [...localityIds];
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
 };
 
 export const removeClientFromDraft = (

@@ -134,6 +134,29 @@ describe("RoutesTab", () => {
     ).toBeInTheDocument();
   });
 
+  it("muestra las rutas sin controles de orden manual", () => {
+    mocks.useRoutes.mockReturnValue({
+      data: [
+        activeRoute,
+        { ...activeRoute, id: 3, name: "Ruta Sur" },
+        { ...activeRoute, id: 5, name: "Ruta Norte" },
+      ],
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+
+    render(<RoutesTab unitType="EGG" />);
+
+    expect(
+      screen.queryByRole("button", { name: /Mover Ruta .* arriba/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Mover Ruta .* abajo/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Orden")).not.toBeInTheDocument();
+  });
+
   it("muestra rutas inactivas y permite reactivarlas", async () => {
     const reactivate = vi.fn().mockResolvedValue({});
     mocks.useReactivateRoute.mockReturnValue({

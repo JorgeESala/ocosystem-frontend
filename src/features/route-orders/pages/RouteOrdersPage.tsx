@@ -20,12 +20,14 @@ import {
   HiPlus,
   HiPrinter,
   HiSave,
+  HiSortAscending,
   HiTrash,
 } from "react-icons/hi";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { useClients } from "@/core/client/api/client.queries";
 import { useVehicles } from "@/core/vehicle/api/vehicle.queries";
+import { useReorderRouteLocalities } from "@/core/api/route/routes.queries";
 import type { Client, VehicleResponseDTO } from "@/core/api/types";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { useDrivers } from "@/features/employee/api/employees.queries";
@@ -52,21 +54,23 @@ import { AddClientModal } from "../components/AddClientModal";
 import { EggPriceHistoryModal } from "../components/EggPriceHistoryModal";
 import { EggPriceModal } from "../components/EggPriceModal";
 import { EggPriceReferenceCard } from "../components/EggPriceReferenceCard";
-import { RouteOrderSectionSummary } from "../components/RouteOrderSectionSummary";
+import { RouteLocalityOrderModal } from "../components/RouteLocalityOrderModal";
 import { RouteOrderTable } from "../components/RouteOrderTable";
 import { RouteOrderTotals } from "../components/RouteOrderTotals";
 import {
   addClientToDraft,
   applyUnitPriceToDraft,
   buildDraft,
-  buildOrderSections,
+  canMoveDraftRow,
   computeTotals,
   draftToSavePayload,
-  isInternalRow,
+  moveDraftRow,
+  moveLocalityAmongVisible,
   removeClientFromDraft,
   roundMoney,
   roundQuantity,
   rowHasOrderData,
+  sortDraftByLocality,
   toNumber,
   updateDraftRow,
 } from "../utils/routeOrderCalc";
@@ -117,6 +121,7 @@ export default function RouteOrdersPage({ unitType }: Props) {
     loadHideEmptyOnPrint(),
   );
   const [showLinkTripModal, setShowLinkTripModal] = useState(false);
+  const [showLocalityOrder, setShowLocalityOrder] = useState(false);
   const [selectedTripId, setSelectedTripId] = useState("");
   const [linkedTrip, setLinkedTrip] = useState<TripSummaryDTO | null>(null);
 
@@ -147,6 +152,7 @@ export default function RouteOrdersPage({ unitType }: Props) {
   const createTripMutation = useCreateRouteOrderTrip();
   const linkTripMutation = useLinkRouteOrderTrip();
   const unlinkTripMutation = useUnlinkRouteOrderTrip();
+  const reorderLocalitiesMutation = useReorderRouteLocalities();
 
   const selectedSheet =
     sheets.find((sheet) => sheet.route.id === selectedRouteId) ?? null;
@@ -224,28 +230,6 @@ export default function RouteOrdersPage({ unitType }: Props) {
     () => (draft ? computeTotals(draft.rows, unitType) : null),
     [draft, unitType],
   );
-
-  const internalRows = useMemo(
-    () => (draft ? draft.rows.filter(isInternalRow) : []),
-    [draft],
-  );
-  const externalRows = useMemo(
-    () => (draft ? draft.rows.filter((row) => !isInternalRow(row)) : []),
-    [draft],
-  );
-  const internalTotals = useMemo(
-    () => computeTotals(internalRows, unitType),
-    [internalRows, unitType],
-  );
-  const externalTotals = useMemo(
-    () => computeTotals(externalRows, unitType),
-    [externalRows, unitType],
-  );
-  const orderSections = useMemo(
-    () => (draft ? buildOrderSections(draft.rows, false, unitType) : []),
-    [draft],
-  );
-  const isDivided = orderSections.length > 1;
 
   const actualTripTotals = useMemo(() => {
     let quantity = 0;
@@ -349,6 +333,92 @@ export default function RouteOrdersPage({ unitType }: Props) {
     if (!draft) return;
     setDraft(removeClientFromDraft(draft, clientId));
     setIsDirty(true);
+  };
+
+  const handleMoveRow = (
+    clientId: number,
+    direction: "up" | "down",
+    visibleRows: RouteOrderDraftRow[],
+  ) => {
+    if (!draft) return;
+    setDraft(moveDraftRow(draft, clientId, direction, visibleRows));
+    setIsDirty(true);
+  };
+
+  const canMoveRow = (
+    clientId: number,
+    direction: "up" | "down",
+    visibleRows: RouteOrderDraftRow[],
+  ) =>
+    draft
+      ? canMoveDraftRow(draft.rows, clientId, direction, visibleRows)
+      : false;
+
+  const persistLocalityOrder = async (localityIds: number[]) => {
+    if (!selectedSheet || !draft) return false;
+    try {
+      await reorderLocalitiesMutation.mutateAsync({
+        routeId: selectedSheet.route.id,
+        localityIds,
+      });
+      const nextRank = new Map(
+        localityIds.map((localityId, index) => [localityId, index]),
+      );
+      setDraft((previous) =>
+        previous ? sortDraftByLocality(previous, nextRank) : previous,
+      );
+      setToast({
+        type: "success",
+        text: "Orden de localidades guardado.",
+      });
+      await refetchDay();
+      return true;
+    } catch {
+      setToast({
+        type: "failure",
+        text: "No se pudo guardar el orden de localidades.",
+      });
+      return false;
+    }
+  };
+
+  const handleReorderLocalities = async (localityIds: number[]) => {
+    const saved = await persistLocalityOrder(localityIds);
+    if (saved) setShowLocalityOrder(false);
+  };
+
+  const handleMoveLocality = async (
+    localityId: number,
+    direction: "up" | "down",
+    visibleLocalityIds: number[],
+  ) => {
+    if (!selectedSheet || reorderLocalitiesMutation.isPending) return;
+    const localityIds = selectedSheet.localities.map((locality) => locality.id);
+    const next = moveLocalityAmongVisible(
+      localityIds,
+      visibleLocalityIds,
+      localityId,
+      direction,
+    );
+    if (!next) return;
+    await persistLocalityOrder(next);
+  };
+
+  const canMoveLocality = (
+    localityId: number,
+    direction: "up" | "down",
+    visibleLocalityIds: number[],
+  ) => {
+    if (!selectedSheet || reorderLocalitiesMutation.isPending) return false;
+    const localityIds = selectedSheet.localities.map((locality) => locality.id);
+    return (
+      moveLocalityAmongVisible(
+        localityIds,
+        visibleLocalityIds,
+        localityId,
+        direction,
+      ) != null
+    );
   };
 
   const handleApplyRoutePrice = () => {
@@ -1045,54 +1115,38 @@ export default function RouteOrdersPage({ unitType }: Props) {
                 {selectedSheet.clients.length} clientes en la ruta
               </p>
             </div>
-            <Button
-              size="sm"
-              color="light"
-              onClick={() => setShowAddClient(true)}
-            >
-              <HiPlus className="mr-2 h-4 w-4" />
-              Agregar cliente
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                color="light"
+                onClick={() => setShowLocalityOrder(true)}
+                disabled={!selectedSheet}
+              >
+                <HiSortAscending className="mr-2 h-4 w-4" />
+                Reordenar localidades
+              </Button>
+              <Button
+                size="sm"
+                color="light"
+                onClick={() => setShowAddClient(true)}
+              >
+                <HiPlus className="mr-2 h-4 w-4" />
+                Agregar cliente
+              </Button>
+            </div>
           </div>
 
-          {isDivided && (
-            <RouteOrderSectionSummary
-              unitType={unitType}
-              internal={internalTotals}
-              external={externalTotals}
-            />
-          )}
-
-          {isDivided ? (
-            orderSections.map((section) => (
-              <div key={section.title} className="space-y-3">
-                <h3 className="text-base font-semibold text-white">
-                  {section.title}
-                </h3>
-                <RouteOrderTable
-                  unitType={unitType}
-                  rows={section.rows}
-                  currentEggPricePerCarton={
-                    currentPrice?.pricePerCarton ?? null
-                  }
-                  onChange={updateRow}
-                  onRemove={handleRemoveClient}
-                />
-                <RouteOrderTotals
-                  unitType={unitType}
-                  totals={computeTotals(section.rows, unitType)}
-                />
-              </div>
-            ))
-          ) : (
-            <RouteOrderTable
-              unitType={unitType}
-              rows={draft.rows}
-              currentEggPricePerCarton={currentPrice?.pricePerCarton ?? null}
-              onChange={updateRow}
-              onRemove={handleRemoveClient}
-            />
-          )}
+          <RouteOrderTable
+            unitType={unitType}
+            rows={draft.rows}
+            currentEggPricePerCarton={currentPrice?.pricePerCarton ?? null}
+            onChange={updateRow}
+            onRemove={handleRemoveClient}
+            onMove={handleMoveRow}
+            canMove={canMoveRow}
+            onMoveLocality={handleMoveLocality}
+            canMoveLocality={canMoveLocality}
+          />
         </div>
       ) : (
         <Alert color="warning">
@@ -1119,6 +1173,15 @@ export default function RouteOrdersPage({ unitType }: Props) {
       <EggPriceHistoryModal
         open={showHistory}
         onClose={() => setShowHistory(false)}
+      />
+
+      <RouteLocalityOrderModal
+        open={showLocalityOrder}
+        routeName={selectedSheet?.route.name ?? ""}
+        localities={selectedSheet?.localities ?? []}
+        isSaving={reorderLocalitiesMutation.isPending}
+        onClose={() => setShowLocalityOrder(false)}
+        onSave={handleReorderLocalities}
       />
 
       <Modal

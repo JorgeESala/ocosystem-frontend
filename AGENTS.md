@@ -7,12 +7,14 @@ work is trivial.
 
 ```bash
 npm run dev        # Vite dev server (HMR)
-npm run build      # tsc -b && vite build (run before pushing)
-npm run lint       # eslint .
+npm run typecheck  # tsc -b (fast local typecheck)
+npm run build      # tsc -b && vite build (CI; run locally for build-risk changes)
+npm run lint       # eslint . (CI; lint changed files locally)
 npm run format     # prettier . --write
 npm run test       # vitest run (unit/component tests)
 npm run test:watch # vitest in watch mode
 npm run e2e        # playwright test (E2E, starts dev server automatically)
+npm run e2e:smoke  # mocked smoke suite (no backend)
 ```
 
 **Testing**: Vitest for unit/component tests (jsdom), Playwright for E2E
@@ -196,24 +198,28 @@ comments"`). Don't add code comments, JSDoc, or file headers.
 
 ## Typecheck / build before pushing
 
-There is no CI or pre-commit hook. Before considering a change done, run:
+There is no pre-commit hook. Local verification is for fast feedback:
 
 ```bash
-npx tsc --noEmit
-npm run lint
-npm run test
-npm run build
+npm run test -- src/path/to/affected.test.tsx
+npm run typecheck
+npx eslint src/path/to/Changed.tsx
 ```
 
-The build runs `tsc -b && vite build` and is the authoritative typecheck —
-project-references mode catches extra errors that plain `tsc --noEmit` misses
-(e.g. recharts prop types).
+The full `npm run lint`, `npm run build`, and `npm run test` run in CI. Run
+the full build locally only when the change touches Vite/Tailwind/TS config,
+imports, assets, public files, env variables, routing, or many files.
+
+`npm run typecheck` is `tsc -b` and is the only real typecheck. `npm run build`
+runs `tsc -b && vite build`; the bundle catches asset and bundler errors, not
+application logic. Do not run `npx tsc --noEmit`: the root `tsconfig.json` has
+`"files": []` with project references, so that command checks nothing.
 
 Caveats:
 
 - `npm run lint` passes with ~160 pre-existing warnings (`no-explicit-any`,
   `exhaustive-deps`). They are expected; don't mass-fix them, keep new code
-  clean.
+  clean. The full lint is a CI gate; locally, lint the changed files.
 - `npm run test` previously hung on `src/features/batch/__tests__/BatchMovementModal.test.tsx`
   (the `useEmployees` mock returned a new array each render, re-triggering the modal's
   `reset()` effect forever). Fixed with `vi.hoisted` stable data. If a batch test hangs
@@ -250,6 +256,24 @@ Caveats:
 - Never commit `dist/`, `node_modules/`, `.env`, or the `git-diagnostics-*.zip`
   artifact in the repo root.
 
+## Delivery workflow
+
+- The agent merges feature PRs to `dev` after CI is green and a self-review of
+  the diff.
+- The human owns `main`. Prepare the release PR with
+  `gh pr create --base main --head dev --template .github/PULL_REQUEST_TEMPLATE/release.md`,
+  keep it current, and merge it only when the human explicitly says "merge to
+  main".
+- If the human says "freeze dev", hold behavior-changing merges to `dev` until
+  "unfreeze". Documentation and test-only changes may still merge.
+- There are no time-based release reminders. The human decides when to release.
+- Every behavior-changing or CI/infrastructure PR gets an independent review
+  by the `reviewer` subagent (`opencode-go/mimo-v2.6-flash`) before merging to
+  `dev`. It runs with fresh context, is read-only, and may run focused tests.
+  Do not pass the implementer's reasoning or self-review. Fix blockers and
+  re-review the delta. Documentation, copy, and pure styling changes may skip
+  the reviewer with `[no-test]`.
+
 ## Test-driven development (required)
 
 For any behavior change:
@@ -263,13 +287,14 @@ For any behavior change:
    ```
 
 3. Implement the smallest change that makes it pass.
-4. Re-run the focused test, then the full suite:
+4. Re-run the focused test, then the affected test files. The full suite runs
+   in CI:
 
    ```bash
-   npm run test
+   npm run test -- src/path/to/affected.test.tsx
    ```
 
-5. Refactor only while the suite is green.
+5. Refactor only while the focused and affected tests are green.
 
 Bug fixes start with a regression test that reproduces the bug. New components,
 hooks, validation, and API behavior start with a test. Tests live in
@@ -280,22 +305,28 @@ assertions to make the suite pass.
 Before finishing:
 
 - [ ] The new test failed before the implementation
-- [ ] The focused test passes
-- [ ] `npm run test` passes
-- [ ] `npm run lint` and `npm run build` pass
-- [ ] `bash scripts/check-tests-changed.sh` passes
-- [ ] `bash scripts/check-changed-coverage.sh origin/main` passes
-- [ ] `bash scripts/check-branch-sync.sh` passes
+- [ ] The focused test passes locally
+- [ ] The affected test files pass locally
+- [ ] `npm run typecheck` and changed-file lint pass locally
+- [ ] Full `npm run lint` and `npm run build` pass in CI
+- [ ] `npm run test` passes in CI on the PR
+- [ ] The changed-line coverage gate passes in CI on the PR
+- [ ] `bash scripts/check-tests-changed.sh` passes in CI
+- [ ] `bash scripts/check-branch-sync.sh` passes after a production release
 
 Use `[no-test]` in the commit message only for documentation, styling-only, or
 copy changes without application behavior; state the reason.
 
 ## Changed-line coverage
 
-`npm run test:coverage` generates `coverage/lcov.info`. The gate measures only
-the frontend lines added or changed against a base ref, with an 80% threshold.
-Tests, type declarations, the Vite entry point, type-only folders, and config
-data files are excluded.
+CI runs `npm run test:coverage`, which generates `coverage/lcov.info`, and then
+runs the gate. The gate measures only the frontend lines added or changed
+against a base ref, with an 80% threshold. Tests, type declarations, the Vite
+entry point, type-only folders, and config data files are excluded.
+
+The two-worker cap is intentional: a four-worker coverage run measured 160s
+against 131s with two, because jsdom setup is duplicated per worker. To debug
+locally:
 
 ```bash
 python -m pip install diff-cover   # once
@@ -306,12 +337,39 @@ bash scripts/check-changed-coverage.sh origin/main
 If the check fails, add tests that execute the new lines; do not lower the
 threshold or widen the exclusions without a documented reason.
 
+## End-to-end tests
+
+- `npm run e2e:smoke` runs the mocked `@smoke` suite on every PR. It needs no
+  backend, no credentials, and no dev data. Keep it small: 4-8 critical
+  journeys, not every feature.
+- `e2e/cobranza-smoke.spec.ts` and `e2e/notification-mark-all-read.spec.ts` are
+  real-API tests. They run nightly against `dev` and before a release, never on
+  every PR and never against production.
+- Real-API runs require `E2E_ENVIRONMENT=dev`, an `E2E_ALLOWED_API_HOST` that
+  matches the dev backend, and a dedicated test user. `E2E_ALLOW_WRITES=false`
+  for the Cobranza flow; the notification test is manual for now because it
+  needs an existing unread notification and there is no seed endpoint. It
+  requires `E2E_ALLOW_WRITES=true` and refuses any non-dev environment.
+- The print sheet popup is covered by unit tests. The real-API smoke verifies
+  the print buttons and the trip data.
+- Before the first nightly run, confirm that `DEV_API_HOST` and
+  `VITE_API_URL_DEV` point to the dev backend. The service name contains
+  "production" but the incident report identifies it as the dev-cloud
+  deployment.
+- Add a `@smoke` test for a new critical user journey. Keep component behavior
+  in Vitest. Use role/label selectors, and do not hardcode URLs or
+  credentials.
+
 ## CI / deploys
 
-- GitHub Actions (`.github/workflows/ci.yml`) runs `npm ci`, `lint`, `tsc`,
-  `build`, `vitest` on every push to `dev`/`main` and on pull requests.
+- GitHub Actions (`.github/workflows/ci.yml`) runs `npm ci`, `lint`, `build`
+  (`tsc -b` + `vite`), `vitest` with coverage, and `e2e:smoke` on every push
+  to `dev`/`main` and on pull requests. Deploy jobs wait for both `test` and
+  `e2e-smoke`.
 - Agent gates: `.github/workflows/branch-sync.yml` fails when `main` has commits
-  missing from `dev`. The CI test job runs `scripts/check-tests-changed.sh` and
+  missing from `dev`. It runs after pushes to `dev` and on a weekday schedule,
+  not on `main` pushes, because `main` is expected to be ahead until the
+  post-release sync. The CI test job runs `scripts/check-tests-changed.sh` and
   fails production-code changes without test changes; use `[no-test]` in the
   commit message or PR title only for changes that genuinely need no test. It
   also runs `scripts/check-changed-coverage.sh` with an 80% threshold on changed

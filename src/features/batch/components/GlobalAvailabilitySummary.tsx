@@ -2,27 +2,40 @@ import React from "react";
 import { HiArrowUp } from "react-icons/hi";
 import { GiFeather } from "react-icons/gi";
 import { EggQuantityDisplay } from "./egg/EggQuantityDisplay";
+import { AvailabilityAuditDrawer } from "./AvailabilityAuditDrawer";
 import type { BatchResponseDTO, BusinessUnitType } from "../types.batch";
 import { formatHumanDate } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
+import { usePendingOrderQuantity } from "@/features/route-orders/api/routeOrders.queries";
 import { ValorEnInventarioHelp } from "./common/ValorEnInventarioHelp";
 
 interface GlobalAvailabilitySummaryProps {
   batches: BatchResponseDTO[];
+  allBatches?: BatchResponseDTO[];
   unitType: BusinessUnitType;
+  startDate: string | null;
+  endDate: string | null;
   onBatchClick: (batchId: number) => void;
 }
 
 export const GlobalAvailabilitySummary: React.FC<
   GlobalAvailabilitySummaryProps
-> = ({ batches, unitType, onBatchClick }) => {
+> = ({ batches, allBatches, unitType, startDate, endDate, onBatchClick }) => {
+  const [auditOpen, setAuditOpen] = React.useState(false);
+  const completeBatches = allBatches ?? batches;
   const visibleBatches = batches.filter((b) => Number(b.remainingQuantity) > 0);
+  const supportsOrders = unitType === "EGG" || unitType === "LIVE_CHICKEN";
 
   const helpUnit: "aves" | "piezas" = unitType === "EGG" ? "piezas" : "aves";
   const valorEnInventarioHelp = React.useMemo(
     () => <ValorEnInventarioHelp unit={helpUnit} />,
     [helpUnit],
   );
+  const {
+    data: pendingOrders,
+    isLoading: isPendingOrdersLoading,
+    isError: isPendingOrdersError,
+  } = usePendingOrderQuantity(startDate, endDate, supportsOrders);
 
   if (visibleBatches.length === 0) {
     return (
@@ -47,6 +60,23 @@ export const GlobalAvailabilitySummary: React.FC<
     (sum, b) => sum + Number(b.remainingQuantity),
     0,
   );
+
+  const totalRemainingUnits =
+    unitType === "EGG" ? totalRemainingPieces : totalRemaining;
+  let pendingUnits = Number(pendingOrders?.quantity ?? 0);
+  if (unitType === "EGG") {
+    pendingUnits *= 30;
+  }
+  const availableAfterOrders = totalRemainingUnits - pendingUnits;
+  const pendingOrdersUnknown =
+    !isPendingOrdersLoading && (isPendingOrdersError || !pendingOrders);
+
+  const unitsDisplay = (units: number) =>
+    unitType === "EGG" ? (
+      <EggQuantityDisplay totalPieces={Math.max(0, units)} />
+    ) : (
+      <span>{units.toLocaleString("es-MX")} aves</span>
+    );
 
   const totalValorEnInventario = visibleBatches.reduce<number | null>(
     (acc, b) => {
@@ -96,6 +126,64 @@ export const GlobalAvailabilitySummary: React.FC<
         </div>
       </div>
 
+      {supportsOrders && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md bg-gray-900/50 px-3 py-2 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-gray-400">Pedidos pendientes:</span>
+            <button
+              type="button"
+              onClick={() => setAuditOpen(true)}
+              data-testid="pending-orders"
+              className="font-semibold text-amber-300 underline decoration-dotted underline-offset-2 hover:text-amber-200"
+              aria-label="Ver detalle de pedidos pendientes"
+            >
+              {isPendingOrdersLoading
+                ? "Calculando..."
+                : pendingOrdersUnknown
+                  ? "—"
+                  : unitsDisplay(pendingUnits)}
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-400">
+              Disponible después de pedidos:
+            </span>
+            <button
+              type="button"
+              onClick={() => setAuditOpen(true)}
+              data-testid="available-after-orders"
+              className={`font-semibold underline decoration-dotted underline-offset-2 ${
+                availableAfterOrders < 0
+                  ? "text-red-300 hover:text-red-200"
+                  : "text-emerald-300 hover:text-emerald-200"
+              }`}
+              aria-label="Ver detalle de disponibilidad"
+            >
+              {isPendingOrdersLoading
+                ? "Calculando..."
+                : pendingOrdersUnknown
+                  ? "—"
+                  : unitsDisplay(availableAfterOrders)}
+            </button>
+            {!pendingOrdersUnknown && availableAfterOrders < 0 && (
+              <span className="text-[10px] font-semibold tracking-wide text-red-300 uppercase">
+                Sobrepedido
+              </span>
+            )}
+            {!pendingOrdersUnknown &&
+              availableAfterOrders < 0 &&
+              unitType === "EGG" && (
+              <span className="flex items-center gap-1 text-red-300">
+                Faltan
+                <EggQuantityDisplay
+                  totalPieces={Math.abs(availableAfterOrders)}
+                />
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="space-y-1.5">
         {visibleBatches.map((batch) => (
           <div
@@ -144,6 +232,19 @@ export const GlobalAvailabilitySummary: React.FC<
           </div>
         ))}
       </div>
+
+      {supportsOrders && (
+        <AvailabilityAuditDrawer
+          open={auditOpen}
+          onClose={() => setAuditOpen(false)}
+          unitType={unitType === "EGG" ? "EGG" : "LIVE_CHICKEN"}
+          startDate={startDate}
+          endDate={endDate}
+          includedBatches={visibleBatches}
+          allBatches={completeBatches}
+          totalRemainingUnits={totalRemainingUnits}
+        />
+      )}
     </div>
   );
 };

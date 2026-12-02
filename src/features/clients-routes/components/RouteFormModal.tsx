@@ -129,7 +129,7 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
     }
     const payload = {
       name,
-      localityIds: [...form.localityIds].sort((a, b) => a - b),
+      localityIds: [...form.localityIds],
       deliveryDays: [...form.deliveryDays].sort((a, b) => a - b),
     };
     try {

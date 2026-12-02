@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
-  MemoryRouter,
-  Route,
-  Routes,
-  useLocation,
-} from "react-router-dom";
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import RouteOrdersPage from "../pages/RouteOrdersPage";
 
 const LocationProbe = () => {
@@ -20,16 +21,30 @@ const LocationProbe = () => {
 
 const mocks = vi.hoisted(() => ({
   saveMutateAsync: vi.fn(),
+  reorderLocalitiesMutateAsync: vi.fn(),
   sheet: {
     date: "2030-01-07",
     route: { id: 1, name: "Ruta Centro" },
-    localities: [],
+    localities: [
+      { id: 1, name: "Centro" },
+      { id: 2, name: "Norte" },
+    ],
     clients: [
       {
         id: 10,
         name: "Cliente A",
         businessName: "Abarrotes A",
+        localityId: 1,
         localityName: "Centro",
+        lastSalePricePerCarton: null,
+        lastSalePricePerKg: null,
+      },
+      {
+        id: 11,
+        name: "Cliente B",
+        businessName: "Abarrotes B",
+        localityId: 2,
+        localityName: "Norte",
         lastSalePricePerCarton: null,
         lastSalePricePerKg: null,
       },
@@ -53,6 +68,7 @@ vi.mock("../api/routeOrders.queries", () => ({
     isFetching: false,
     isError: false,
     error: null,
+    refetch: vi.fn(),
   }),
   useEggPriceReference: () => ({
     data: {
@@ -99,6 +115,13 @@ vi.mock("../api/routeOrders.queries", () => ({
 vi.mock("@/features/trips/api/trips.queries", () => ({
   useTripsByRouteDate: () => ({ data: [], isLoading: false }),
   useTripSales: () => ({ data: [] }),
+}));
+
+vi.mock("@/core/api/route/routes.queries", () => ({
+  useReorderRouteLocalities: () => ({
+    mutateAsync: mocks.reorderLocalitiesMutateAsync,
+    isPending: false,
+  }),
 }));
 
 vi.mock("@/core/client/api/client.queries", () => ({
@@ -150,6 +173,12 @@ vi.mock("flowbite-react", async (importOriginal) => {
 describe("RouteOrdersPage", () => {
   beforeEach(() => {
     mocks.saveMutateAsync.mockReset();
+    mocks.reorderLocalitiesMutateAsync.mockReset();
+    mocks.reorderLocalitiesMutateAsync.mockResolvedValue({
+      id: 1,
+      name: "Ruta Centro",
+      localityIds: [2, 1],
+    });
     mocks.saveMutateAsync.mockResolvedValue({
       id: 1,
       routeId: 1,
@@ -209,6 +238,347 @@ describe("RouteOrdersPage", () => {
         }),
       ],
     });
+  });
+
+  it("reordena las localidades desde el pedido y reordena el borrador", async () => {
+    render(
+      <MemoryRouter initialEntries={["/business/egg/orders"]}>
+        <RouteOrdersPage unitType="EGG" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Ordenar por localidad" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reordenar localidades" }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Mover Norte arriba" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar orden" }));
+
+    await waitFor(() =>
+      expect(mocks.reorderLocalitiesMutateAsync).toHaveBeenCalledWith({
+        routeId: 1,
+        localityIds: [2, 1],
+      }),
+    );
+
+    await waitFor(() => {
+      const rows = screen
+        .getAllByTestId(/^client-/)
+        .map((row) => row.getAttribute("data-testid"));
+      expect(rows).toEqual(["client-11", "client-10"]);
+    });
+  });
+
+  it("mueve una localidad desde la lista de clientes", async () => {
+    render(
+      <MemoryRouter initialEntries={["/business/egg/orders"]}>
+        <RouteOrdersPage unitType="EGG" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+    expect(screen.getByTestId("locality-header-1")).toHaveTextContent("Centro");
+    expect(screen.getByTestId("locality-header-2")).toHaveTextContent("Norte");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mover localidad Norte arriba" }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.reorderLocalitiesMutateAsync).toHaveBeenCalledWith({
+        routeId: 1,
+        localityIds: [2, 1],
+      }),
+    );
+
+    await waitFor(() => {
+      const headers = screen
+        .getAllByTestId(/^locality-header-/)
+        .map((header) => header.getAttribute("data-testid"));
+      expect(headers).toEqual(["locality-header-2", "locality-header-1"]);
+    });
+  });
+
+  it("mantiene el orden si falla el guardado desde la lista", async () => {
+    mocks.reorderLocalitiesMutateAsync.mockRejectedValueOnce(
+      new Error("falló"),
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/business/egg/orders"]}>
+        <RouteOrdersPage unitType="EGG" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mover localidad Norte arriba" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("No se pudo guardar el orden de localidades."),
+      ).toBeInTheDocument(),
+    );
+    const headers = screen
+      .getAllByTestId(/^locality-header-/)
+      .map((header) => header.getAttribute("data-testid"));
+    expect(headers).toEqual(["locality-header-1", "locality-header-2"]);
+  });
+
+  it("mueve una localidad entre todas las visibles de la ruta", async () => {
+    const sheet = mocks.sheet as unknown as {
+      localities: { id: number; name: string }[];
+      clients: Array<Record<string, unknown>>;
+      order: Record<string, unknown>;
+    };
+    const original = {
+      localities: sheet.localities,
+      clients: sheet.clients,
+      order: sheet.order,
+    };
+    const line = (
+      id: number,
+      clientId: number,
+      clientName: string,
+      localityName: string,
+      isInternalClient: boolean,
+    ) => ({
+      id,
+      clientId,
+      clientName,
+      businessName: clientName,
+      localityName,
+      isInternalBranch: false,
+      isInternalClient,
+      headCount: 0,
+      quantity: 5,
+      unitPrice: 65,
+      vegetables: "",
+      condiments: "",
+      groceries: "",
+      comments: "",
+      sortOrder: id - 1,
+    });
+
+    try {
+      sheet.localities = [
+        { id: 1, name: "Centro" },
+        { id: 2, name: "Norte" },
+        { id: 3, name: "Sur" },
+      ];
+      sheet.clients = [
+        {
+          id: 10,
+          name: "Cliente A",
+          businessName: "Abarrotes A",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+        {
+          id: 11,
+          name: "Cliente B",
+          businessName: "Abarrotes B",
+          localityId: 2,
+          localityName: "Norte",
+          isInternalBranch: false,
+          isInternalClient: true,
+        },
+        {
+          id: 12,
+          name: "Cliente C",
+          businessName: "Abarrotes C",
+          localityId: 3,
+          localityName: "Sur",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+      ];
+      sheet.order = {
+        id: null,
+        routeId: 1,
+        orderDate: "2030-01-07",
+        driverName: "",
+        vehicleName: "",
+        notes: "",
+        lines: [
+          line(1, 10, "Cliente A", "Centro", false),
+          line(2, 11, "Cliente B", "Norte", true),
+          line(3, 12, "Cliente C", "Sur", false),
+        ],
+      };
+
+      render(
+        <MemoryRouter initialEntries={["/business/egg/orders"]}>
+          <RouteOrdersPage unitType="EGG" />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Clientes externos" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Clientes internos" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Mover localidad Centro arriba" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Mover localidad Sur abajo" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Mover localidad Norte arriba" }),
+      ).toBeEnabled();
+      expect(
+        screen.getByRole("button", { name: "Mover localidad Norte abajo" }),
+      ).toBeEnabled();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Mover localidad Centro abajo" }),
+      );
+
+      await waitFor(() =>
+        expect(mocks.reorderLocalitiesMutateAsync).toHaveBeenCalledWith({
+          routeId: 1,
+          localityIds: [2, 1, 3],
+        }),
+      );
+
+      await waitFor(() => {
+        const externalHeaders = screen
+          .getAllByTestId(/^locality-header-/)
+          .map((header) => header.getAttribute("data-testid"));
+        expect(externalHeaders).toEqual([
+          "locality-header-2",
+          "locality-header-1",
+          "locality-header-3",
+        ]);
+      });
+    } finally {
+      Object.assign(sheet, original);
+    }
+  });
+
+  it("muestra un solo listado y permite mover entre internos y externos", async () => {
+    const sheet = mocks.sheet as unknown as {
+      localities: { id: number; name: string }[];
+      clients: Array<Record<string, unknown>>;
+      order: Record<string, unknown>;
+    };
+    const original = {
+      localities: sheet.localities,
+      clients: sheet.clients,
+      order: sheet.order,
+    };
+    const line = (
+      id: number,
+      clientId: number,
+      clientName: string,
+      isInternalClient: boolean,
+    ) => ({
+      id,
+      clientId,
+      clientName,
+      businessName: clientName,
+      localityName: "Centro",
+      isInternalBranch: false,
+      isInternalClient,
+      headCount: 0,
+      quantity: 5,
+      unitPrice: 65,
+      vegetables: "",
+      condiments: "",
+      groceries: "",
+      comments: "",
+      sortOrder: id - 1,
+    });
+
+    try {
+      sheet.localities = [{ id: 1, name: "Centro" }];
+      sheet.clients = [
+        {
+          id: 10,
+          name: "Cliente A",
+          businessName: "Abarrotes A",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+        {
+          id: 11,
+          name: "Cliente B",
+          businessName: "Abarrotes B",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: true,
+        },
+        {
+          id: 12,
+          name: "Cliente C",
+          businessName: "Abarrotes C",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: false,
+        },
+      ];
+      sheet.order = {
+        id: null,
+        routeId: 1,
+        orderDate: "2030-01-07",
+        driverName: "",
+        vehicleName: "",
+        notes: "",
+        lines: [
+          line(1, 10, "Cliente A", false),
+          line(2, 11, "Cliente B", true),
+          line(3, 12, "Cliente C", false),
+        ],
+      };
+
+      render(
+        <MemoryRouter initialEntries={["/business/egg/orders"]}>
+          <RouteOrdersPage unitType="EGG" />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Clientes internos" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Clientes externos" }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(screen.getByTestId("client-11")).getByText("Interno"),
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId("client-10")).queryByText("Interno"),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId("move-down-10")).toBeEnabled();
+      expect(screen.getByTestId("move-up-12")).toBeEnabled();
+
+      fireEvent.click(screen.getByTestId("move-down-10"));
+
+      await waitFor(() => {
+        const rows = screen
+          .getAllByTestId(/^client-/)
+          .map((row) => row.getAttribute("data-testid"));
+        expect(rows).toEqual(["client-11", "client-10", "client-12"]);
+      });
+    } finally {
+      Object.assign(sheet, original);
+    }
   });
 
   it("permite elegir chofer y vehículo del catálogo y los guarda", async () => {

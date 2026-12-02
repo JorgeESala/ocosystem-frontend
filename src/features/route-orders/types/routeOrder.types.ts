@@ -53,6 +53,59 @@ export interface RouteOrderSheetDTO {
   localities: RouteDetailLocality[];
   clients: RouteDetailClient[];
   order: RouteOrderDTO;
+  previousClientOrder?: number[] | null;
+}
+
+export interface PendingOrderQuantityDTO {
+  unitType: "EGG" | "LIVE_CHICKEN";
+  quantity: number;
+  lineCount: number;
+}
+
+export interface PendingOrderLineDTO {
+  lineId: number;
+  clientId: number;
+  clientName: string;
+  businessName?: string | null;
+  localityName?: string | null;
+  quantity: number;
+}
+
+export interface PendingOrderOrderDTO {
+  orderId: number;
+  tripId: number | null;
+  driverName?: string | null;
+  quantity: number;
+  lineCount: number;
+  excludedQuantity: number;
+  excludedLineCount: number;
+  lines: PendingOrderLineDTO[];
+}
+
+export interface PendingOrderRouteDTO {
+  routeId: number;
+  routeName: string;
+  quantity: number;
+  lineCount: number;
+  orders: PendingOrderOrderDTO[];
+}
+
+export interface PendingOrderDayDTO {
+  date: string;
+  quantity: number;
+  lineCount: number;
+  routes: PendingOrderRouteDTO[];
+}
+
+export interface PendingOrderBreakdownDTO {
+  unitType: "EGG" | "LIVE_CHICKEN";
+  startDate: string;
+  endDate: string;
+  totalQuantity: number;
+  lineCount: number;
+  excludedQuantity: number;
+  excludedLineCount: number;
+  days: PendingOrderDayDTO[];
 }
 
 export interface RouteOrderLineSaveDTO {
@@ -105,6 +158,7 @@ export interface RouteOrderDraftRow {
   clientId: number;
   clientName: string;
   businessName: string;
+  localityId?: number | null;
   localityName: string;
   isInternalBranch: boolean;
   isInternalClient: boolean;

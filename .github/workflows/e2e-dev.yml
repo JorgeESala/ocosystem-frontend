@@ -1,0 +1,56 @@
+name: E2E dev
+
+on:
+  schedule:
+    - cron: "0 13 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  e2e-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - name: cache playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: check e2e environment
+        env:
+          E2E_ENVIRONMENT: dev
+          PLAYWRIGHT_BASE_URL: ${{ vars.DEV_APP_URL }}
+          E2E_API_URL: ${{ secrets.VITE_API_URL_DEV }}
+          E2E_ALLOWED_API_HOST: ${{ vars.DEV_API_HOST }}
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+        run: |
+          test "$E2E_ENVIRONMENT" = "dev" || { echo "E2E_ENVIRONMENT must be dev"; exit 1; }
+          test -n "$PLAYWRIGHT_BASE_URL" || { echo "DEV_APP_URL is missing"; exit 1; }
+          test -n "$E2E_API_URL" || { echo "VITE_API_URL_DEV is missing"; exit 1; }
+          test -n "$E2E_ALLOWED_API_HOST" || { echo "DEV_API_HOST is missing"; exit 1; }
+          test -n "$E2E_USER_EMAIL" || { echo "E2E_USER_EMAIL is missing"; exit 1; }
+          test -n "$E2E_USER_PASSWORD" || { echo "E2E_USER_PASSWORD is missing"; exit 1; }
+      - name: run cobranza e2e
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ vars.DEV_APP_URL }}
+          E2E_API_URL: ${{ secrets.VITE_API_URL_DEV }}
+          E2E_ALLOWED_API_HOST: ${{ vars.DEV_API_HOST }}
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+          E2E_ENVIRONMENT: dev
+          E2E_ALLOW_WRITES: "false"
+        run: npx playwright test e2e/cobranza-smoke.spec.ts
+      - name: upload playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-e2e-dev
+          path: playwright-report
+          retention-days: 7

@@ -9,6 +9,7 @@ import {
 } from "flowbite-react";
 import { useBatches } from "../api/batch.queries";
 import { useTripSummary } from "@/features/trips/api/trips.queries";
+import { toLocalDateString } from "@/utils/date.utils";
 import type { TripsUnitType } from "@/features/trips/types/trip.types";
 import type { Batch, BatchPageProps } from "../types.batch";
 
@@ -224,7 +225,10 @@ export const BatchPage: React.FC<BatchPageProps> = ({ unitType }) => {
       {activeTab === "availability" && (
         <GlobalAvailabilitySummary
           batches={filteredBatches}
+          allBatches={batches}
           unitType={unitType}
+          startDate={startDate ? toLocalDateString(startDate) : null}
+          endDate={endDate ? toLocalDateString(endDate) : null}
           onBatchClick={handleBatchClick}
         />
       )}

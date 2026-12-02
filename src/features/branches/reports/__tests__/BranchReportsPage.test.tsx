@@ -67,14 +67,19 @@ describe("BranchReportsPage scope params", () => {
     expect(captured.consolidated?.dates.end).toEqual(new Date(2026, 8, 7));
   });
 
-  it("keeps defaults without scope params", () => {
+  it("defaults to today's range without scope params", () => {
     resetCaptured();
 
     renderPage("/business/sucursales/reports");
 
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     expect(screen.getByTestId("consolidated")).toBeTruthy();
     expect(captured.consolidated?.selectedBranchIds).toEqual([]);
-    expect(captured.consolidated?.dates.start).toBeInstanceOf(Date);
+    expect(captured.consolidated?.dates.start).toEqual(today);
+    expect(captured.consolidated?.dates.end?.toDateString()).toBe(
+      new Date().toDateString(),
+    );
   });
 
   it("keeps single-branch drilldown precedence", () => {
