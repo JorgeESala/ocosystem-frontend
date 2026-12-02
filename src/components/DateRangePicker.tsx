@@ -1,5 +1,4 @@
 import { Datepicker } from "flowbite-react";
-import { useState } from "react";
 
 interface DateRangePickerProps {
   startDate?: Date | null;
@@ -8,27 +7,24 @@ interface DateRangePickerProps {
 }
 
 export default function DateRangePicker({
-  startDate: initialStart,
-  endDate: initialEnd,
+  startDate = null,
+  endDate = null,
   onChange,
 }: DateRangePickerProps) {
-  const [startDate, setStartDate] = useState<Date | null>(initialStart ?? null);
-  const [endDate, setEndDate] = useState<Date | null>(initialEnd ?? null);
-
   const handleStartChange = (date: Date | null) => {
-    setStartDate(date);
-    // Si la fecha final es menor a la nueva fecha inicial, la reseteamos
-    if (endDate && date && endDate < date) {
-      setEndDate(null);
-      onChange?.(date, null);
+    if (date && endDate && endDate < date) {
+      onChange?.(date, date);
     } else {
       onChange?.(date, endDate);
     }
   };
 
   const handleEndChange = (date: Date | null) => {
-    setEndDate(date);
-    onChange?.(startDate, date);
+    if (date && startDate && date < startDate) {
+      onChange?.(startDate, startDate);
+    } else {
+      onChange?.(startDate, date);
+    }
   };
 
   return (

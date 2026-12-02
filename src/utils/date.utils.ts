@@ -233,6 +233,14 @@ export const formatWeekdayDayMonth = (input: string | Date): string => {
 export const formatDateRange = (start: Date, end: Date): string => {
   const sameYear = start.getFullYear() === end.getFullYear();
   const sameMonth = sameYear && start.getMonth() === end.getMonth();
+  const sameDay =
+    sameMonth &&
+    start.getDate() === end.getDate() &&
+    start.getFullYear() === end.getFullYear();
+
+  if (sameDay) {
+    return `${formatDayMonth(end)} ${end.getFullYear()}`;
+  }
 
   if (sameMonth) {
     const month = new Intl.DateTimeFormat("es-MX", { month: "short" }).format(

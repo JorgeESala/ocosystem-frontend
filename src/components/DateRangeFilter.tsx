@@ -1,10 +1,8 @@
 import DateRangePicker from "./DateRangePicker";
 import { formatUiDate } from "@/utils/date.utils";
+import type { DateRange } from "@/utils/dateRangePresets";
 
-export interface DateRange {
-  start: Date;
-  end: Date;
-}
+export type { DateRange };
 
 interface Props {
   value: DateRange;
