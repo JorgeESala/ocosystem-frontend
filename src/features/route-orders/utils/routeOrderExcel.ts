@@ -4,7 +4,6 @@ import themeXml from "./routeOrderTheme.xml?raw";
 import {
   buildOrderSections,
   computeTotals,
-  isInternalRow,
   rowHasOrderData,
   rowTotal,
   toNumber,
@@ -255,36 +254,12 @@ const writeOverallTotals = (
   return row;
 };
 
-const combineRowsByLocality = (
-  rows: RouteOrderDraftRow[],
-): RouteOrderDraftRow[] => {
-  const groups = new Map<string, RouteOrderDraftRow[]>();
-  for (const row of rows) {
-    const key =
-      row.localityId != null
-        ? `id-${row.localityId}`
-        : `name-${row.localityName}`;
-    const group = groups.get(key);
-    if (group) {
-      group.push(row);
-    } else {
-      groups.set(key, [row]);
-    }
-  }
-  return Array.from(groups.values()).flatMap((group) => [
-    ...group.filter(isInternalRow),
-    ...group.filter((row) => !isInternalRow(row)),
-  ]);
-};
-
 const buildRouteSheetRows = (
   input: RouteOrderPrintInput,
-): RouteOrderDraftRow[] => {
-  const rows = input.hideEmptyRows
+): RouteOrderDraftRow[] =>
+  input.hideEmptyRows
     ? input.draft.rows.filter((row) => rowHasOrderData(row, input.unitType))
     : input.draft.rows;
-  return combineRowsByLocality(rows);
-};
 
 const buildRouteSheet = (
   workbook: Workbook,

@@ -553,6 +553,53 @@ describe("routeOrderCalc", () => {
     expect(canMoveDraftRow(draft.rows, 21, "down")).toBe(false);
   });
 
+  it("permite mover clientes entre internos y externos de la misma localidad", () => {
+    const base = buildDraft(sheet, "EGG", null);
+    const row = base.rows[0];
+    const draft: RouteOrderDraft = {
+      ...base,
+      rows: [
+        {
+          ...row,
+          key: "client-50",
+          clientId: 50,
+          clientName: "Externo A",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: false,
+        },
+        {
+          ...row,
+          key: "client-51",
+          clientId: 51,
+          clientName: "Interno B",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: true,
+        },
+        {
+          ...row,
+          key: "client-52",
+          clientId: 52,
+          clientName: "Externo C",
+          localityId: 1,
+          localityName: "Centro",
+          isInternalClient: false,
+        },
+      ],
+    };
+
+    expect(canMoveDraftRow(draft.rows, 50, "down")).toBe(true);
+    expect(
+      moveDraftRow(draft, 50, "down").rows.map((item) => item.clientId),
+    ).toEqual([51, 50, 52]);
+
+    expect(canMoveDraftRow(draft.rows, 51, "up")).toBe(true);
+    expect(
+      moveDraftRow(draft, 51, "up").rows.map((item) => item.clientId),
+    ).toEqual([51, 50, 52]);
+  });
+
   it("mueve clientes visibles de una sección con la misma localidad", () => {
     const base = buildDraft(sheet, "EGG", null);
     const row = base.rows[0];

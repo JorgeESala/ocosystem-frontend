@@ -149,7 +149,7 @@ describe("routeOrderExcel", () => {
     expect(summary?.getCell("I3").value).toBe("Casilleros");
   });
 
-  it("combina internos y externos por localidad en una sola tabla", async () => {
+  it("respeta el orden del borrador en una sola tabla", async () => {
     const base = draft.rows[0];
     const mixedDraft: RouteOrderDraft = {
       ...draft,
@@ -212,11 +212,11 @@ describe("routeOrderExcel", () => {
     const sheet = workbook.getWorksheet("Ruta Centro");
 
     expect(sheet?.getCell("A3").value).toBe("No.");
-    expect(sheet?.getCell("B4").value).toContain("Centro Interno B");
-    expect(sheet?.getCell("B5").value).toContain("Centro Externo A");
+    expect(sheet?.getCell("B4").value).toContain("Centro Externo A");
+    expect(sheet?.getCell("B5").value).toContain("Centro Interno B");
     expect(sheet?.getCell("B6").value).toContain("Centro Externo C");
-    expect(sheet?.getCell("B7").value).toContain("Norte Interno E");
-    expect(sheet?.getCell("B8").value).toContain("Norte Externo D");
+    expect(sheet?.getCell("B7").value).toContain("Norte Externo D");
+    expect(sheet?.getCell("B8").value).toContain("Norte Interno E");
     expect(sheet?.getCell("A4").value).toBe(1);
     expect(sheet?.getCell("A8").value).toBe(5);
 
@@ -282,8 +282,8 @@ describe("routeOrderExcel", () => {
     ]);
     const sheet = workbook.getWorksheet("Ruta Centro");
 
-    expect(sheet?.getCell("B4").value).toContain("Centro Interno Con Pedido");
-    expect(sheet?.getCell("B5").value).toContain("Centro Externo Vacio");
+    expect(sheet?.getCell("B4").value).toContain("Centro Externo Vacio");
+    expect(sheet?.getCell("B5").value).toContain("Centro Interno Con Pedido");
     expect(sheet?.getCell("A4").value).toBe(1);
     expect(sheet?.getCell("A5").value).toBe(2);
 
@@ -296,53 +296,6 @@ describe("routeOrderExcel", () => {
     );
     expect(filteredSheet?.getCell("B5").value ?? null).toBeNull();
     expect(filteredSheet?.getCell("A5").value ?? null).toBeNull();
-  });
-
-  it("agrupa localidades no contiguas y pone sus internos primero", async () => {
-    const base = draft.rows[0];
-    const mixedDraft: RouteOrderDraft = {
-      ...draft,
-      rows: [
-        {
-          ...base,
-          key: "client-40",
-          clientId: 40,
-          clientName: "Centro Externo A",
-          localityId: 1,
-          localityName: "Centro",
-          isInternalClient: false,
-          quantity: "10",
-        },
-        {
-          ...base,
-          key: "client-41",
-          clientId: 41,
-          clientName: "Norte Interno B",
-          localityId: 2,
-          localityName: "Norte",
-          isInternalClient: true,
-          quantity: "5",
-        },
-        {
-          ...base,
-          key: "client-42",
-          clientId: 42,
-          clientName: "Centro Interno C",
-          localityId: 1,
-          localityName: "Centro",
-          isInternalClient: true,
-          quantity: "7",
-        },
-      ],
-    };
-    const workbook = await buildRouteOrderWorkbook([
-      { ...input, hideEmptyRows: false, draft: mixedDraft },
-    ]);
-    const sheet = workbook.getWorksheet("Ruta Centro");
-
-    expect(sheet?.getCell("B4").value).toContain("Centro Interno C");
-    expect(sheet?.getCell("B5").value).toContain("Centro Externo A");
-    expect(sheet?.getCell("B6").value).toContain("Norte Interno B");
   });
 
   it("genera la hoja de pollo vivo con las columnas de control", async () => {

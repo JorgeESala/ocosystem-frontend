@@ -426,8 +426,7 @@ const sameLocality = (
 const sameRowGroup = (
   left: RouteOrderDraftRow,
   right: RouteOrderDraftRow,
-): boolean =>
-  isInternalRow(left) === isInternalRow(right) && sameLocality(left, right);
+): boolean => sameLocality(left, right);
 
 export const canMoveDraftRow = (
   rows: RouteOrderDraftRow[],

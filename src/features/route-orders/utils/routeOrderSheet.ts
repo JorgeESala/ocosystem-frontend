@@ -1,8 +1,8 @@
 import { formatHumanDate, getDayName } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 import {
-  buildOrderSections,
   computeTotals,
+  rowHasOrderData,
   rowTotal,
   toNumber,
 } from "./routeOrderCalc";
@@ -179,25 +179,6 @@ const buildTable = (
     </table>`;
 };
 
-const buildSectionTotals = (
-  input: RouteOrderPrintInput,
-  title: string,
-  rows: RouteOrderPrintInput["draft"]["rows"],
-): string => {
-  const totals = computeTotals(rows, input.unitType);
-  const quantityTotals =
-    input.unitType === "EGG"
-      ? `${totals.totalQuantity} casilleros · ${totals.totalBoxes} cajas`
-      : `${totals.totalQuantity} pollos`;
-
-  return `<div class="section-totals">
-    <strong>Subtotal ${escapeHtml(title.toLowerCase())}:</strong>
-    ${totals.clientsWithOrder} con pedido · ${quantityTotals}${
-      input.unitType === "EGG" ? ` · ${formatMXN(totals.totalAmount)}` : ""
-    }
-  </div>`;
-};
-
 const buildOverallTotals = (
   input: RouteOrderPrintInput,
   rows: RouteOrderPrintInput["draft"]["rows"],
@@ -225,33 +206,14 @@ const buildOverallTotals = (
 };
 
 const buildSheetBody = (input: RouteOrderPrintInput): string => {
-  const sections = buildOrderSections(
-    input.draft.rows,
-    Boolean(input.hideEmptyRows),
-    input.unitType,
-  );
-  const allRows = sections.flatMap((section) => section.rows);
-  let rowNumber = 1;
-  const sectionsHtml = sections
-    .map((section) => {
-      const html = `
-        ${
-          section.title
-            ? `<h2 class="section-title">${escapeHtml(section.title)}</h2>`
-            : ""
-        }
-        ${buildTable(input, section.rows, rowNumber)}
-        ${
-          section.title
-            ? buildSectionTotals(input, section.title, section.rows)
-            : ""
-        }`;
-      rowNumber += section.rows.length;
-      return html;
-    })
-    .join("");
+  const rows = input.hideEmptyRows
+    ? input.draft.rows.filter((row) => rowHasOrderData(row, input.unitType))
+    : input.draft.rows;
 
-  return `${buildHeader(input)}${sectionsHtml}${buildOverallTotals(input, allRows)}`;
+  return `${buildHeader(input)}${buildTable(input, rows, 1)}${buildOverallTotals(
+    input,
+    rows,
+  )}`;
 };
 
 export const buildRouteOrdersPrintHtml = (
@@ -285,8 +247,6 @@ export const buildRouteOrdersPrintHtml = (
       tr { page-break-inside: avoid; }
       .num { text-align:right; white-space:nowrap; }
       .signature { height:30px; }
-      h2.section-title { font-size:12px; margin:12px 0 4px; text-transform:uppercase; background:#e5e7eb; padding:4px 6px; border:1px solid #999; }
-      .section-totals { margin:4px 0 10px; font-size:10px; }
       .totals { display:flex; flex-wrap:wrap; gap:16px; margin-top:8px; font-size:11px; }
       .notes { margin-top:6px; font-size:10px; }
       .sheet { page-break-after: always; }
