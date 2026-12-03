@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { EggAccountsPage } from "../pages/EggAccountsPage";
 
@@ -68,7 +68,41 @@ vi.mock("@/features/accounting/components/ClientReportDrawer", () => ({
   ClientReportDrawer: () => null,
 }));
 vi.mock("@/features/accounting/components/CreateAccountsPayableModal", () => ({
-  CreateAccountsPayableModal: () => null,
+  CreateAccountsPayableModal: ({
+    onCreated,
+  }: {
+    onCreated?: (account: {
+      id: number;
+      creditorId: number;
+      creditorName: string;
+      debtorId: number;
+      debtorName: string;
+      totalAmount: number;
+      balance: number;
+      date: string;
+      note: string;
+    }) => void;
+  }) =>
+    onCreated ? (
+      <button
+        type="button"
+        onClick={() =>
+          onCreated({
+            id: 999,
+            creditorId: 1,
+            creditorName: "Felipe",
+            debtorId: 7,
+            debtorName: "Express FCP",
+            totalAmount: 1500,
+            balance: 1500,
+            date: "2099-01-01",
+            note: "",
+          })
+        }
+      >
+        create-test-account
+      </button>
+    ) : null,
 }));
 vi.mock(
   "@/features/accounting/components/collections/CobranzaWorkbench",
@@ -123,5 +157,24 @@ describe("EggAccountsPage", () => {
 
     expect(screen.getByText("Contabilidad de Huevo")).toBeInTheDocument();
     expect(queries.useOpenAccounts).toHaveBeenCalled();
+  });
+
+  it("widens the visible range after creating an account", async () => {
+    render(
+      <MemoryRouter initialEntries={["/business/huevo/accounting"]}>
+        <EggAccountsPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "create-test-account" }),
+    );
+
+    const calls = queries.useOpenAccounts.mock.calls as unknown as Array<
+      [{ to?: string }]
+    >;
+    await waitFor(() =>
+      expect(calls.some(([params]) => params?.to === "2099-01-01")).toBe(true),
+    );
   });
 });

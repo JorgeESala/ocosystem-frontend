@@ -459,15 +459,20 @@ export const ClientCollectionPanel = ({ onSuccessToast }: Props) => {
                 {creditAvailable > 0 && (
                   <Button
                     size="xs"
-                    color="gray"
+                    color="warning"
                     className="mt-2"
                     disabled={!oldestSelectedDebt || applyCredits.isPending}
                     onClick={handleApplyCredit}
                   >
                     {applyCredits.isPending
                       ? "Aplicando..."
-                      : "Aplicar a deuda más antigua"}
+                      : "Aplicar saldo a favor"}
                   </Button>
+                )}
+                {creditAvailable > 0 && (
+                  <p className="mt-1 text-[11px] text-gray-500">
+                    No se descuenta automáticamente al registrar un cobro.
+                  </p>
                 )}
               </div>
             </div>

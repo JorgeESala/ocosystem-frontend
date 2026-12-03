@@ -51,6 +51,11 @@ import {
 } from "../components/EggAccountingHelpContent";
 import { toEggCedisOptions } from "../utils/eggCedisOptions";
 import { modeFromParam, type EggAccountingView } from "../utils/accountingMode";
+import {
+  currentAccountDateRange,
+  expandRangeToInclude,
+  resolveAccountDateRange,
+} from "../utils/accountDateRange";
 
 const PAGE_SIZE = 20;
 
@@ -140,19 +145,14 @@ export const EggAccountsPage = () => {
   const [isPaymentFirstOpen, setIsPaymentFirstOpen] = useState(false);
   const [isRecentOpen, setIsRecentOpen] = useState(false);
 
-  const defaultRange = useMemo(() => getLastDays(30), []);
-  const [dateRange, setDateRange] = useState<DateRange>(() => {
-    const from = searchParams.get("from");
-    const to = searchParams.get("to");
-    if (from && to) {
-      const start = new Date(`${from}T00:00:00`);
-      const end = new Date(`${to}T00:00:00`);
-      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
-        return { start, end };
-      }
-    }
-    return defaultRange;
-  });
+  const defaultRange = currentAccountDateRange();
+  const [dateRange, setDateRange] = useState<DateRange>(() =>
+    resolveAccountDateRange(
+      searchParams.get("from"),
+      searchParams.get("to"),
+      defaultRange,
+    ),
+  );
 
   const { data: clients = [] } = useClients();
   const { data: suppliers = [] } = useSuppliers();
@@ -261,6 +261,13 @@ export const EggAccountsPage = () => {
 
   const handlePay = (account: AccountsPayableResponse) => {
     setSelectedAccountForPay(account);
+  };
+
+  const handleAccountCreated = (account: AccountsPayableResponse) => {
+    const createdDate = new Date(`${account.date}T00:00:00`);
+    setDateRange((current) => expandRangeToInclude(current, createdDate));
+    setAccountStatus("OPEN");
+    setPage(0);
   };
 
   const openDetail = (account: AccountsPayableResponse) => {
@@ -841,6 +848,7 @@ export const EggAccountsPage = () => {
       <CreateAccountsPayableModal
         open={openCreateModal}
         onClose={() => setOpenCreateModal(false)}
+        onCreated={handleAccountCreated}
       />
 
       <RegisterPaymentModal

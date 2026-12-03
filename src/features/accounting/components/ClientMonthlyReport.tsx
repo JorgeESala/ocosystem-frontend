@@ -270,8 +270,8 @@ export const ClientMonthlyReport = ({
                   </p>
                 </div>
                 <p className="max-w-[260px] text-right text-[11px] text-amber-200/80">
-                  Estos pagos aún no reducen el saldo del cliente. Se aplican
-                  desde la cuenta que corresponda.
+                  Estos pagos aún no reducen el saldo del cliente. Para usarlos,
+                  abre la cuenta y elige “Aplicar saldo a favor”.
                 </p>
               </div>
               <ul className="mt-3 divide-y divide-amber-900/30">
