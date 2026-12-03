@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import { Button, Dropdown, DropdownHeader, DropdownItem } from "flowbite-react";
+import { useEffect, useRef, useState } from "react";
+import { Button, Dropdown, DropdownItem } from "flowbite-react";
 import { HiCheck, HiChevronLeft, HiChevronRight } from "react-icons/hi";
 import DateRangePicker from "@/components/DateRangePicker";
 import { formatDateRange } from "@/utils/date.utils";
@@ -60,10 +60,9 @@ export default function DateRangeControls({
     onChange(range);
   };
 
-  const menuGroups = DATE_RANGE_PRESET_GROUPS.map((group) => ({
-    label: group.label,
-    ids: group.ids.filter((id) => !pinnedPresets.includes(id)),
-  })).filter((group) => group.ids.length > 0);
+  const menuIds = DATE_RANGE_PRESET_GROUPS.flatMap((group) => group.ids).filter(
+    (id) => !pinnedPresets.includes(id),
+  );
 
   const selectPreset = (id: DateRangePresetId) => {
     setMode(id);
@@ -120,7 +119,7 @@ export default function DateRangeControls({
           </Button>
         ))}
 
-        {menuGroups.length > 0 && (
+        {menuIds.length > 0 && (
           <Dropdown
             label="Más rangos"
             size="xs"
@@ -128,27 +127,19 @@ export default function DateRangeControls({
             placement="bottom-start"
             dismissOnClick
           >
-            {menuGroups.map((group) => (
-              <Fragment key={group.label}>
-                <DropdownHeader>{group.label}</DropdownHeader>
-                {group.ids.map((id) => (
-                  <DropdownItem
-                    key={id}
-                    aria-current={activePreset === id ? "true" : undefined}
-                    onClick={() => selectPreset(id)}
-                  >
-                    <span className="flex w-full items-center justify-between gap-3">
-                      {DATE_RANGE_PRESET_LABELS[id]}
-                      {activePreset === id && (
-                        <HiCheck
-                          className="h-4 w-4 text-blue-400"
-                          aria-hidden
-                        />
-                      )}
-                    </span>
-                  </DropdownItem>
-                ))}
-              </Fragment>
+            {menuIds.map((id) => (
+              <DropdownItem
+                key={id}
+                aria-current={activePreset === id ? "true" : undefined}
+                onClick={() => selectPreset(id)}
+              >
+                <span className="flex w-full items-center justify-between gap-3">
+                  {DATE_RANGE_PRESET_LABELS[id]}
+                  {activePreset === id && (
+                    <HiCheck className="h-4 w-4 text-blue-400" aria-hidden />
+                  )}
+                </span>
+              </DropdownItem>
             ))}
           </Dropdown>
         )}
