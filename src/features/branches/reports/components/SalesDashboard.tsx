@@ -25,8 +25,8 @@ import { useSalesReport } from "../api/salesReportes.queries";
 import { useExpectedSalesReport } from "../api/expectedSales.queries";
 import { useAuthRole } from "@/hooks/useAuthRole";
 import { ProductSalesTable } from "./ProductSalesTable";
-import DateRangePicker from "@/components/DateRangePicker";
-import { DateRangePresets } from "./DateRangePresets";
+import DateRangeControls from "@/components/DateRangeControls";
+import { REPORT_DATE_PRESETS } from "@/utils/dateRangePresets";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { ExpectedSalesSection } from "./ExpectedSalesSection";
 import { ExpectedSalesKpiValue } from "./ExpectedSalesKpiValue";
@@ -127,12 +127,6 @@ export const SalesDashboard = ({
     dates.end,
     { limit: 15, excludeChicken: hideChicken, excludeEgg: hideEgg },
   );
-
-  const handleDateChange = (start: Date | null, end: Date | null) => {
-    if (start && end) {
-      onDatesChange(start, end);
-    }
-  };
 
   const processedData = useMemo(() => {
     if (!data) return null;
@@ -424,7 +418,7 @@ export const SalesDashboard = ({
 
   return (
     <div className="min-h-screen bg-gray-900 p-6 text-gray-100">
-      <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+      <div className="mb-8 flex flex-col gap-4">
         <div className="flex items-center gap-4">
           <Button color="gray" size="sm" onClick={onBack}>
             <HiArrowLeft className="mr-2 h-4 w-4" />
@@ -439,14 +433,11 @@ export const SalesDashboard = ({
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <DateRangePresets
-            onSelect={(start, end) => onDatesChange(start, end)}
-          />
-          <DateRangePicker
-            startDate={new Date(dates.start)}
-            endDate={new Date(dates.end)}
-            onChange={handleDateChange}
+        <div className="flex flex-wrap items-center gap-3">
+          <DateRangeControls
+            value={{ start: dates.start, end: dates.end }}
+            onChange={(range) => onDatesChange(range.start, range.end)}
+            pinnedPresets={REPORT_DATE_PRESETS}
           />
           <Button
             color="gray"

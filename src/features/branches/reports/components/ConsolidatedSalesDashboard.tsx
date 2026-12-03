@@ -45,8 +45,8 @@ import {
   formatWeekdayDayMonth,
   toLocalDateString,
 } from "@/utils/date.utils";
-import DateRangePicker from "@/components/DateRangePicker";
-import { DateRangePresets } from "./DateRangePresets";
+import DateRangeControls from "@/components/DateRangeControls";
+import { REPORT_DATE_PRESETS } from "@/utils/dateRangePresets";
 import ExcludedBranchesNote from "@/components/ExcludedBranchesNote";
 import { InfoTip } from "@/components/InfoTip";
 import { BranchScopeSelect } from "./BranchScopeSelect";
@@ -308,10 +308,6 @@ export const ConsolidatedSalesDashboard = ({
     (row) => row.daysWithReport > 0 && row.missingDays > 0,
   ).length;
 
-  const handleDateChange = (start: Date | null, end: Date | null) => {
-    if (start && end) onDatesChange(start, end);
-  };
-
   const handleExport = async () => {
     if (!data || !summary) return;
 
@@ -494,11 +490,10 @@ export const ConsolidatedSalesDashboard = ({
         onChange={onSelectedBranchIdsChange}
         disabled={branchesLoading}
       />
-      <DateRangePresets onSelect={(start, end) => onDatesChange(start, end)} />
-      <DateRangePicker
-        startDate={dates.start}
-        endDate={dates.end}
-        onChange={handleDateChange}
+      <DateRangeControls
+        value={{ start: dates.start, end: dates.end }}
+        onChange={(range) => onDatesChange(range.start, range.end)}
+        pinnedPresets={REPORT_DATE_PRESETS}
       />
       <Button
         color="gray"
@@ -520,7 +515,7 @@ export const ConsolidatedSalesDashboard = ({
 
   return (
     <div className="min-h-screen bg-gray-900 p-6 text-gray-100">
-      <div className="mb-8 flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+      <div className="mb-8 flex flex-col gap-4">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">
             Panel general: Sucursales

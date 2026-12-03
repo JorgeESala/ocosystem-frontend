@@ -181,4 +181,53 @@ test.describe("@smoke", () => {
       page.locator('a[href="/business/sucursales/reports"]').first(),
     ).toBeVisible();
   });
+
+  test("date presets update the visible range and the picker", async ({
+    page,
+  }) => {
+    await mockAuthenticatedApi(page, ["BRANCHES"]);
+    await page.goto("/business/sucursales");
+
+    const controls = page.getByTestId("date-range-presets");
+    const inputs = controls.getByRole("textbox");
+    const now = new Date();
+    const monthName = (offset: number) =>
+      new Intl.DateTimeFormat("es-MX", { month: "long" }).format(
+        new Date(now.getFullYear(), now.getMonth() + offset, 15),
+      );
+
+    await expect(controls.getByRole("button", { name: "7D" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await controls.getByRole("button", { name: "Mes pasado" }).click();
+
+    await expect(
+      controls.getByRole("button", { name: "Mes pasado" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(inputs.nth(0)).toHaveValue(new RegExp(monthName(-1), "i"));
+    await expect(inputs.nth(1)).toHaveValue(new RegExp(monthName(-1), "i"));
+    await expect(controls.getByTestId("date-range-summary")).toContainText(
+      "Mes pasado",
+    );
+
+    await controls.getByRole("button", { name: "Periodo anterior" }).click();
+
+    await expect(inputs.nth(0)).toHaveValue(new RegExp(monthName(-2), "i"));
+    await expect(inputs.nth(1)).toHaveValue(new RegExp(monthName(-2), "i"));
+    await expect(
+      controls.getByRole("button", { name: "Mes pasado" }),
+    ).toHaveAttribute("aria-pressed", "false");
+
+    await inputs.nth(0).click();
+    await controls.getByRole("button", { name: "Limpiar" }).click();
+
+    await expect(inputs.nth(0)).toHaveValue(new RegExp(monthName(-2), "i"));
+
+    await controls.getByRole("button", { name: "Mes pasado" }).click();
+
+    await expect(inputs.nth(0)).toHaveValue(new RegExp(monthName(-1), "i"));
+    await expect(inputs.nth(1)).toHaveValue(new RegExp(monthName(-1), "i"));
+  });
 });
