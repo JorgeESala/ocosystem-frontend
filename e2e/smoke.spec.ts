@@ -221,7 +221,7 @@ test.describe("@smoke", () => {
     ).toHaveAttribute("aria-pressed", "false");
 
     await inputs.nth(0).click();
-    await page.getByRole("button", { name: "Limpiar" }).click();
+    await controls.getByRole("button", { name: "Limpiar" }).click();
 
     await expect(inputs.nth(0)).toHaveValue(new RegExp(monthName(-2), "i"));
 

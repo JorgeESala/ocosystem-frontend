@@ -206,6 +206,9 @@ describe("DateRangeControls", () => {
 
     expect(screen.getByTestId("picker-start")).toHaveTextContent("2026-11-30");
     expect(screen.getByTestId("picker-end")).toHaveTextContent("2026-12-4");
+    expect(
+      screen.getByRole("button", { name: "Periodo siguiente" }),
+    ).toBeDisabled();
   });
 
   it("marks the active preset inside the more menu", () => {

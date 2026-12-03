@@ -23,6 +23,12 @@ vi.mock("../DateRangePicker", () => ({
       >
         cambiar
       </button>
+      <button
+        type="button"
+        onClick={() => onChange?.(null, new Date(2026, 5, 10))}
+      >
+        cambiar parcial
+      </button>
     </div>
   ),
 }));
@@ -48,6 +54,25 @@ describe("DateRangeFilter", () => {
       start: new Date(2026, 5, 10),
       end: new Date(2026, 5, 10),
     });
+  });
+
+  it("ignores partial picker changes", () => {
+    const onChange = vi.fn();
+
+    render(
+      <DateRangeFilter
+        value={{ start: new Date(2026, 4, 1), end: new Date(2026, 4, 31) }}
+        onChange={onChange}
+        defaultRange={{
+          start: new Date(2026, 4, 1),
+          end: new Date(2026, 4, 31),
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "cambiar parcial" }));
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("resets to the default range", () => {

@@ -162,6 +162,18 @@ describe("shiftRangeByLength", () => {
     );
     expect(shiftRangeByLength(future, 1, NOW)).toBeNull();
   });
+
+  it("allows moving forward when the shifted end is today with a time", () => {
+    const current = {
+      start: at(2026, 11, 27),
+      end: new Date(2026, 10, 29, 18, 0, 0, 0),
+    };
+    expectRange(
+      shiftRangeByLength(current, 1, NOW),
+      [2026, 11, 30],
+      [2026, 12, 2],
+    );
+  });
 });
 
 describe("findMatchingPreset", () => {
