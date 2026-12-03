@@ -97,4 +97,21 @@ describe("DateRangePicker controlled behavior", () => {
 
     expect(onChange).toHaveBeenCalledWith(new Date(2026, 4, 1), null);
   });
+
+  it("reports a cleared start without changing the other date", () => {
+    const onChange = vi.fn();
+    render(
+      <DateRangePicker
+        startDate={new Date(2026, 4, 1)}
+        endDate={new Date(2026, 4, 7)}
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.click(
+      within(pickers()[0]).getByRole("button", { name: "limpiar" }),
+    );
+
+    expect(onChange).toHaveBeenCalledWith(null, new Date(2026, 4, 7));
+  });
 });

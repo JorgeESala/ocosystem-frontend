@@ -152,6 +152,16 @@ describe("shiftRangeByLength", () => {
     const custom = { start: at(2026, 11, 20), end: at(2026, 12, 2) };
     expect(shiftRangeByLength(custom, 1, NOW)).toBeNull();
   });
+
+  it("still moves backward from a future-ending range", () => {
+    const future = { start: at(2026, 12, 5), end: at(2026, 12, 9) };
+    expectRange(
+      shiftRangeByLength(future, -1, NOW),
+      [2026, 11, 30],
+      [2026, 12, 4],
+    );
+    expect(shiftRangeByLength(future, 1, NOW)).toBeNull();
+  });
 });
 
 describe("findMatchingPreset", () => {

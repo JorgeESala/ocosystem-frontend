@@ -132,7 +132,7 @@ export const shiftRangeByLength = (
   const start = addDays(current.start, days * direction);
   const end = addDays(current.end, days * direction);
 
-  if (end > today) return null;
+  if (direction === 1 && end > today) return null;
   return asRange(start, end);
 };
 

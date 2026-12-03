@@ -219,5 +219,15 @@ test.describe("@smoke", () => {
     await expect(
       controls.getByRole("button", { name: "Mes pasado" }),
     ).toHaveAttribute("aria-pressed", "false");
+
+    await inputs.nth(0).click();
+    await page.getByRole("button", { name: "Limpiar" }).click();
+
+    await expect(inputs.nth(0)).toHaveValue(new RegExp(monthName(-2), "i"));
+
+    await controls.getByRole("button", { name: "Mes pasado" }).click();
+
+    await expect(inputs.nth(0)).toHaveValue(new RegExp(monthName(-1), "i"));
+    await expect(inputs.nth(1)).toHaveValue(new RegExp(monthName(-1), "i"));
   });
 });

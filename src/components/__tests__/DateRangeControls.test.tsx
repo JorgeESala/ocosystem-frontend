@@ -48,7 +48,22 @@ const Harness = ({
     () => initial ?? resolvePreset("last30", now),
   );
 
-  return <DateRangeControls value={value} onChange={setValue} now={now} />;
+  return (
+    <div>
+      <DateRangeControls value={value} onChange={setValue} now={now} />
+      <button
+        type="button"
+        onClick={() =>
+          setValue({
+            start: new Date(2026, 10, 5),
+            end: new Date(2026, 10, 9),
+          })
+        }
+      >
+        cambiar rango externo
+      </button>
+    </div>
+  );
 };
 
 describe("DateRangeControls", () => {
@@ -148,13 +163,62 @@ describe("DateRangeControls", () => {
     );
   });
 
-  it("keeps the range valid when the picker clears the end", () => {
+  it("ignores a partial picker change", () => {
     render(<Harness initial={resolvePreset("last30", NOW)} />);
 
     fireEvent.click(screen.getByRole("button", { name: "elegir inicio" }));
 
-    expect(screen.getByTestId("picker-start")).toHaveTextContent("2026-12-20");
-    expect(screen.getByTestId("picker-end")).toHaveTextContent("2026-12-20");
+    expect(screen.getByTestId("picker-start")).toHaveTextContent("2026-11-3");
+    expect(screen.getByTestId("picker-end")).toHaveTextContent("2026-12-2");
+  });
+
+  it("resets the stepping mode when the parent changes the range", () => {
+    render(<Harness initial={resolvePreset("lastMonth", NOW)} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Mes pasado" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "cambiar rango externo" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Periodo anterior" }));
+
+    expect(screen.getByTestId("picker-start")).toHaveTextContent("2026-10-31");
+    expect(screen.getByTestId("picker-end")).toHaveTextContent("2026-11-4");
+  });
+
+  it("moves backward from a future-ending range", () => {
+    render(
+      <Harness
+        initial={{
+          start: new Date(2026, 11, 5),
+          end: new Date(2026, 11, 9),
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Periodo anterior" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Periodo siguiente" }),
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Periodo anterior" }));
+
+    expect(screen.getByTestId("picker-start")).toHaveTextContent("2026-11-30");
+    expect(screen.getByTestId("picker-end")).toHaveTextContent("2026-12-4");
+  });
+
+  it("marks the active preset inside the more menu", () => {
+    render(<Harness />);
+
+    fireEvent.click(screen.getByRole("button", { name: /más rangos/i }));
+    fireEvent.click(screen.getByText("Esta semana"));
+    fireEvent.click(screen.getByRole("button", { name: /más rangos/i }));
+
+    expect(screen.getByRole("button", { name: "Esta semana" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
   });
 
   it("shows a custom range without an active preset", () => {

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Datepicker } from "flowbite-react";
 
 interface DateRangePickerProps {
@@ -11,8 +12,17 @@ export default function DateRangePicker({
   endDate = null,
   onChange,
 }: DateRangePickerProps) {
+  const [startVersion, setStartVersion] = useState(0);
+  const [endVersion, setEndVersion] = useState(0);
+
   const handleStartChange = (date: Date | null) => {
-    if (date && endDate && endDate < date) {
+    if (!date) {
+      setStartVersion((version) => version + 1);
+      onChange?.(null, endDate);
+      return;
+    }
+
+    if (endDate && endDate < date) {
       onChange?.(date, date);
     } else {
       onChange?.(date, endDate);
@@ -20,7 +30,13 @@ export default function DateRangePicker({
   };
 
   const handleEndChange = (date: Date | null) => {
-    if (date && startDate && date < startDate) {
+    if (!date) {
+      setEndVersion((version) => version + 1);
+      onChange?.(startDate, null);
+      return;
+    }
+
+    if (startDate && date < startDate) {
       onChange?.(startDate, startDate);
     } else {
       onChange?.(startDate, date);
@@ -30,6 +46,7 @@ export default function DateRangePicker({
   return (
     <div className="flex flex-wrap gap-4">
       <Datepicker
+        key={`start-${startVersion}-${startDate?.getTime() ?? "none"}`}
         language="es-MX"
         labelTodayButton="Hoy"
         labelClearButton="Limpiar"
@@ -38,6 +55,7 @@ export default function DateRangePicker({
       />
 
       <Datepicker
+        key={`end-${endVersion}-${endDate?.getTime() ?? "none"}`}
         language="es-MX"
         labelTodayButton="Hoy"
         labelClearButton="Limpiar"
