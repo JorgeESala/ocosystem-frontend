@@ -6,6 +6,7 @@ import {
   type AccountStatus,
 } from "./accounts-payable.api";
 import { accountsPayableKeys } from "./accounts-payable.keys";
+import { clientSummaryKeys } from "./client-summary.keys";
 import { useParams } from "react-router-dom";
 
 export const useCreateAccountsPayable = () => {
@@ -17,6 +18,10 @@ export const useCreateAccountsPayable = () => {
       queryClient.invalidateQueries({
         queryKey: accountsPayableKeys.all,
       });
+      queryClient.invalidateQueries({
+        queryKey: clientSummaryKeys.all,
+      });
+      queryClient.invalidateQueries({ queryKey: ["collections"] });
     },
   });
 };

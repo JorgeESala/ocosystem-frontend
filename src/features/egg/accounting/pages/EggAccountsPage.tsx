@@ -151,6 +151,8 @@ export const EggAccountsPage = () => {
       searchParams.get("from"),
       searchParams.get("to"),
       defaultRange,
+      new Date(),
+      searchParams.get("range") === "recent",
     ),
   );
 
@@ -220,8 +222,16 @@ export const EggAccountsPage = () => {
       next.set("client", selectedClients.join(","));
     if (selectedSuppliers.length > 0)
       next.set("supplier", selectedSuppliers.join(","));
-    next.set("from", formatDateToISO(dateRange.start));
-    next.set("to", formatDateToISO(dateRange.end));
+    const freshDefault = currentAccountDateRange();
+    const isDefaultRange =
+      isSameDay(dateRange.start, freshDefault.start) &&
+      isSameDay(dateRange.end, freshDefault.end);
+    if (isDefaultRange) {
+      next.set("range", "recent");
+    } else {
+      next.set("from", formatDateToISO(dateRange.start));
+      next.set("to", formatDateToISO(dateRange.end));
+    }
     if (accountStatus !== "OPEN") next.set("status", accountStatus);
     if (search.trim()) next.set("q", search.trim());
     if (reportRange) {

@@ -18,9 +18,11 @@ export const isStaleRollingRange = (
   end: Date,
   today = new Date(),
 ): boolean => {
+  const yesterday = startOfDay(today);
+  yesterday.setDate(yesterday.getDate() - 1);
   const expectedStart = new Date(end);
   expectedStart.setDate(expectedStart.getDate() - 30);
-  return isSameDay(start, expectedStart) && end < startOfDay(today);
+  return isSameDay(end, yesterday) && isSameDay(start, expectedStart);
 };
 
 export const resolveAccountDateRange = (
@@ -28,7 +30,9 @@ export const resolveAccountDateRange = (
   to: string | null,
   defaultRange: DateRangeLike,
   today = new Date(),
+  recentMarker = false,
 ): DateRangeLike => {
+  if (recentMarker) return defaultRange;
   if (!from || !to) return defaultRange;
 
   const start = new Date(`${from}T00:00:00`);
@@ -47,9 +51,18 @@ export const resolveAccountDateRange = (
 export const expandRangeToInclude = (
   range: DateRangeLike,
   date: Date,
-): DateRangeLike => ({
-  start: date < range.start ? date : range.start,
-  end: date > range.end ? date : range.end,
-});
+): DateRangeLike => {
+  if (Number.isNaN(date.getTime())) return range;
+  return {
+    start: date < range.start ? date : range.start,
+    end: date > range.end ? date : range.end,
+  };
+};
 
-export const currentAccountDateRange = (): DateRangeLike => getLastDays(30);
+export const currentAccountDateRange = (): DateRangeLike => {
+  const { start } = getLastDays(30);
+  const end = new Date();
+  start.setHours(0, 0, 0, 0);
+  end.setHours(0, 0, 0, 0);
+  return { start, end };
+};
