@@ -71,6 +71,31 @@ const dailyChecklist = {
   })),
 };
 
+const salesAnalyticsDto = {
+  startDate: "2026-09-01",
+  endDate: "2026-09-07",
+  dailySales: [
+    {
+      date: "2026-09-01",
+      chickenByBranch: { Norte: 130 },
+      eggsByBranch: {},
+      totalChicken: 130,
+      totalEggs: 0,
+    },
+  ],
+  weeklySummary: [],
+  branchGrowth: [],
+  summary: {
+    totalChicken: 130,
+    totalEggs: 0,
+    chickenGrowth: 0,
+    eggsGrowth: 0,
+    avgDailyChicken: 130,
+    avgDailyEggs: 0,
+    daysInRange: 1,
+  },
+};
+
 async function mockAuthenticatedApi(page: Page, allowedBusinesses: string[]) {
   await page.addInitScript((allowed) => {
     localStorage.setItem("token", "e2e-token");
@@ -100,6 +125,10 @@ async function mockAuthenticatedApi(page: Page, allowedBusinesses: string[]) {
     }
     if (url.includes("/notifications/summary")) {
       await route.fulfill({ json: { unreadCount: 0, recent: [] } });
+      return;
+    }
+    if (url.includes("/branches/sales-analytics")) {
+      await route.fulfill({ json: salesAnalyticsDto });
       return;
     }
     if (url.includes("/reports/branches/dashboard")) {
@@ -229,5 +258,45 @@ test.describe("@smoke", () => {
 
     await expect(inputs.nth(0)).toHaveValue(new RegExp(monthName(-1), "i"));
     await expect(inputs.nth(1)).toHaveValue(new RegExp(monthName(-1), "i"));
+  });
+
+  test("comparativas uses the shared control and refreshes the sales view", async ({
+    page,
+  }) => {
+    await mockAuthenticatedApi(page, ["BRANCHES"]);
+    await page.goto("/business/sucursales/reports?tab=comparativas");
+
+    const controls = page.getByTestId("date-range-presets");
+    await expect(controls).toBeVisible();
+    await expect(page.getByText("Total Pollo")).toBeVisible();
+
+    const now = new Date();
+    const previousStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const previousEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+    const iso = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const monthName = new Intl.DateTimeFormat("es-MX", {
+      month: "long",
+    }).format(previousStart);
+
+    const requestPromise = page.waitForRequest(
+      (request) =>
+        request.url().includes("/branches/sales-analytics") &&
+        request.url().includes("start="),
+    );
+
+    await controls.getByRole("button", { name: "Mes pasado" }).click();
+
+    const request = await requestPromise;
+    const requestUrl = new URL(request.url());
+    expect(requestUrl.searchParams.get("start")).toBe(iso(previousStart));
+    expect(requestUrl.searchParams.get("end")).toBe(iso(previousEnd));
+
+    const inputs = controls.getByRole("textbox");
+    await expect(inputs.nth(0)).toHaveValue(new RegExp(monthName, "i"));
+    await expect(inputs.nth(1)).toHaveValue(new RegExp(monthName, "i"));
+    await expect(controls.getByTestId("date-range-summary")).toContainText(
+      "Mes pasado",
+    );
   });
 });

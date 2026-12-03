@@ -33,8 +33,14 @@ import {
   fetchGraphData,
 } from "../services/api";
 import BranchMultiSelect from "./BranchMultiSelect";
+import DateRangeControls from "@/components/DateRangeControls";
 import MermaComparison from "@/features/batch/components/live-chicken/MermaComparison";
 import SalesAnalyticsContent from "@/features/sales-analytics/components/SalesAnalyticsContent";
+import {
+  COMPARISON_DATE_PRESETS,
+  resolvePreset,
+  type DateRange,
+} from "@/utils/dateRangePresets";
 import { useParams } from "react-router-dom";
 
 export default function ComparisonsGraphs() {
@@ -53,12 +59,11 @@ export default function ComparisonsGraphs() {
   const [selectedBranches, setSelectedBranches] = useState<number[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
 
-  const [startDate, setStartDate] = useState<Date>(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  });
-
-  const [endDate, setEndDate] = useState<Date | null>(new Date());
+  const [range, setRange] = useState<DateRange>(() =>
+    resolvePreset("thisMonth"),
+  );
+  const startDate = range.start;
+  const endDate = range.end;
 
   const [chartData, setChartData] = useState<Record<string, number | string>[]>(
     [],
@@ -229,6 +234,37 @@ export default function ComparisonsGraphs() {
     });
   }
 
+  const refreshVentas = (nextRange: DateRange) => {
+    if (!isBranches) return;
+
+    void generateChartData({
+      selectedBranches,
+      selectedCategories,
+      startDate: nextRange.start,
+      endDate: nextRange.end,
+      frequency,
+      isContinuous,
+      metric,
+      setChartData,
+      branches,
+      categories,
+    });
+  };
+
+  const handleRangeChange = (nextRange: DateRange) => {
+    setRange(nextRange);
+    if (activeTab === "ventas") {
+      refreshVentas(nextRange);
+    }
+  };
+
+  const selectTab = (tab: "pollo-huevo" | "ventas" | "merma") => {
+    setActiveTab(tab);
+    if (tab === "ventas" && isBranches) {
+      refreshVentas(range);
+    }
+  };
+
   useEffect(() => {
     if (chartData.length > 0) {
       const allKeys = new Set<string>();
@@ -266,7 +302,7 @@ export default function ComparisonsGraphs() {
       {isBranches && (
         <div className="mb-4 flex gap-2">
           <button
-            onClick={() => setActiveTab("pollo-huevo")}
+            onClick={() => selectTab("pollo-huevo")}
             className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
               activeTab === "pollo-huevo"
                 ? "bg-blue-600 text-white"
@@ -276,7 +312,7 @@ export default function ComparisonsGraphs() {
             Pollo y Huevo
           </button>
           <button
-            onClick={() => setActiveTab("ventas")}
+            onClick={() => selectTab("ventas")}
             className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
               activeTab === "ventas"
                 ? "bg-blue-600 text-white"
@@ -286,7 +322,7 @@ export default function ComparisonsGraphs() {
             Ventas
           </button>
           <button
-            onClick={() => setActiveTab("merma")}
+            onClick={() => selectTab("merma")}
             className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
               activeTab === "merma"
                 ? "bg-blue-600 text-white"
@@ -298,7 +334,24 @@ export default function ComparisonsGraphs() {
         </div>
       )}
 
-      {isBranches && activeTab === "pollo-huevo" && <SalesAnalyticsContent />}
+      {isBranches &&
+        (activeTab === "pollo-huevo" || activeTab === "ventas") && (
+          <div className="mb-4">
+            <DateRangeControls
+              value={range}
+              onChange={handleRangeChange}
+              pinnedPresets={COMPARISON_DATE_PRESETS}
+            />
+          </div>
+        )}
+
+      {isBranches && activeTab === "pollo-huevo" && (
+        <SalesAnalyticsContent
+          startDate={range.start}
+          endDate={range.end}
+          hideDateControls
+        />
+      )}
 
       {(!isBranches || activeTab === "ventas") && (
         <>
@@ -369,20 +422,28 @@ export default function ComparisonsGraphs() {
               <option value="quantity">Cantidad</option>
             </Select>
 
-            <Datepicker
-              language="es-MX"
-              value={startDate}
-              onChange={(date) => {
-                if (date) setStartDate(date);
-              }}
-            />
-            <Datepicker
-              language="es-MX"
-              value={endDate || undefined}
-              onChange={(date) => {
-                if (date) setEndDate(date);
-              }}
-            />
+            {!isBranches && (
+              <>
+                <Datepicker
+                  language="es-MX"
+                  value={startDate}
+                  onChange={(date) => {
+                    if (date) {
+                      setRange((current) => ({ ...current, start: date }));
+                    }
+                  }}
+                />
+                <Datepicker
+                  language="es-MX"
+                  value={endDate}
+                  onChange={(date) => {
+                    if (date) {
+                      setRange((current) => ({ ...current, end: date }));
+                    }
+                  }}
+                />
+              </>
+            )}
 
             <ToggleSwitch
               className="items-center"

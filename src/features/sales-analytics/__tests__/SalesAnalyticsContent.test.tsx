@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import SalesAnalyticsContent from "../components/SalesAnalyticsContent";
+import { useSalesAnalytics } from "../api/salesAnalytics.queries";
 import type { SalesAnalyticsDTO } from "../types";
 
 vi.mock("recharts", async () => {
@@ -89,5 +90,26 @@ describe("SalesAnalyticsContent - branch selection", () => {
         .queryAllByText("Saban")
         .some((el) => el.closest('[data-testid="flowbite-badge"]')),
     ).toBe(false);
+  });
+
+  it("uses the shared range and hides its own date controls", () => {
+    const start = new Date(2026, 10, 1);
+    const end = new Date(2026, 10, 30);
+
+    render(
+      <SalesAnalyticsContent
+        startDate={start}
+        endDate={end}
+        hideDateControls
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "7 dias" })).toBeNull();
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+    expect(vi.mocked(useSalesAnalytics)).toHaveBeenCalledWith(
+      [1, 2, 3],
+      start,
+      end,
+    );
   });
 });
