@@ -51,6 +51,11 @@ import {
 } from "../components/EggAccountingHelpContent";
 import { toEggCedisOptions } from "../utils/eggCedisOptions";
 import { modeFromParam, type EggAccountingView } from "../utils/accountingMode";
+import {
+  currentAccountDateRange,
+  expandRangeToInclude,
+  resolveAccountDateRange,
+} from "../utils/accountDateRange";
 
 const PAGE_SIZE = 20;
 
@@ -140,29 +145,16 @@ export const EggAccountsPage = () => {
   const [isPaymentFirstOpen, setIsPaymentFirstOpen] = useState(false);
   const [isRecentOpen, setIsRecentOpen] = useState(false);
 
-  const defaultRange = useMemo(() => getLastDays(30), []);
-  const defaultReportRange = useMemo(
-    () => ({
-      from: formatDateToISO(
-        new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-      ),
-      to: formatDateToISO(new Date()),
-    }),
-    [],
+  const defaultRange = currentAccountDateRange();
+  const [dateRange, setDateRange] = useState<DateRange>(() =>
+    resolveAccountDateRange(
+      searchParams.get("from"),
+      searchParams.get("to"),
+      defaultRange,
+      new Date(),
+      searchParams.get("range") === "recent",
+    ),
   );
-  const effectiveReportRange = reportRange ?? defaultReportRange;
-  const [dateRange, setDateRange] = useState<DateRange>(() => {
-    const from = searchParams.get("from");
-    const to = searchParams.get("to");
-    if (from && to) {
-      const start = new Date(`${from}T00:00:00`);
-      const end = new Date(`${to}T00:00:00`);
-      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
-        return { start, end };
-      }
-    }
-    return defaultRange;
-  });
 
   const { data: clients = [] } = useClients();
   const { data: suppliers = [] } = useSuppliers();
@@ -230,8 +222,16 @@ export const EggAccountsPage = () => {
       next.set("client", selectedClients.join(","));
     if (selectedSuppliers.length > 0)
       next.set("supplier", selectedSuppliers.join(","));
-    next.set("from", formatDateToISO(dateRange.start));
-    next.set("to", formatDateToISO(dateRange.end));
+    const freshDefault = currentAccountDateRange();
+    const isDefaultRange =
+      isSameDay(dateRange.start, freshDefault.start) &&
+      isSameDay(dateRange.end, freshDefault.end);
+    if (isDefaultRange) {
+      next.set("range", "recent");
+    } else {
+      next.set("from", formatDateToISO(dateRange.start));
+      next.set("to", formatDateToISO(dateRange.end));
+    }
     if (accountStatus !== "OPEN") next.set("status", accountStatus);
     if (search.trim()) next.set("q", search.trim());
     if (reportRange) {
@@ -271,6 +271,13 @@ export const EggAccountsPage = () => {
 
   const handlePay = (account: AccountsPayableResponse) => {
     setSelectedAccountForPay(account);
+  };
+
+  const handleAccountCreated = (account: AccountsPayableResponse) => {
+    const createdDate = new Date(`${account.date}T00:00:00`);
+    setDateRange((current) => expandRangeToInclude(current, createdDate));
+    setAccountStatus("OPEN");
+    setPage(0);
   };
 
   const openDetail = (account: AccountsPayableResponse) => {
@@ -851,6 +858,7 @@ export const EggAccountsPage = () => {
       <CreateAccountsPayableModal
         open={openCreateModal}
         onClose={() => setOpenCreateModal(false)}
+        onCreated={handleAccountCreated}
       />
 
       <RegisterPaymentModal
@@ -889,8 +897,8 @@ export const EggAccountsPage = () => {
         title={receivable ? "Reporte del cliente" : "Reporte del CEDIS"}
         debtorEntityId={selectedAccountForReport?.debtorId}
         debtorName={selectedAccountForReport?.debtorName}
-        from={effectiveReportRange.from}
-        to={effectiveReportRange.to}
+        from={reportRange?.from}
+        to={reportRange?.to}
         onRangeChange={(from, to) => setReportRange({ from, to })}
         onExportPdf={(input) => exportClientMonthlyPdf(input)}
         onSuccessToast={setToastMessage}

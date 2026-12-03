@@ -1,4 +1,5 @@
 import {
+  Alert,
   Modal,
   ModalHeader,
   ModalBody,
@@ -17,6 +18,8 @@ import { formatAccountingEntityLabel } from "@/features/live-chicken/accounting/
 import { formatDateToISO } from "@/utils/date.utils";
 import { useSolicitors } from "@/features/accounting/api/solicitor.queries";
 import type { AccountingEntityType } from "@/features/accounting/types/accounting-entity.types";
+import type { AccountsPayableResponse } from "@/features/live-chicken/accounting/accounts-payable/types";
+import { extractErrorMessage } from "../utils/errorMessage";
 
 interface Props {
   open: boolean;
@@ -25,6 +28,7 @@ interface Props {
   debtorTypeFilter?: AccountingEntityType;
   initialCreditorId?: number;
   initialDebtorId?: number;
+  onCreated?: (account: AccountsPayableResponse) => void;
 }
 
 export const CreateAccountsPayableModal = ({
@@ -34,6 +38,7 @@ export const CreateAccountsPayableModal = ({
   debtorTypeFilter,
   initialCreditorId,
   initialDebtorId,
+  onCreated,
 }: Props) => {
   const { data: entities, isLoading } = useAccountingEntities();
   const createMutation = useCreateAccountsPayable();
@@ -88,7 +93,8 @@ export const CreateAccountsPayableModal = ({
         date: formatDateToISO(debtDate),
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
+          onCreated?.(response.data);
           onClose();
         },
       },
@@ -105,6 +111,12 @@ export const CreateAccountsPayableModal = ({
 
       <ModalBody>
         <div className="space-y-4">
+          {createMutation.isError && (
+            <Alert color="failure">
+              {extractErrorMessage(createMutation.error)}
+            </Alert>
+          )}
+
           {/* Creditor */}
           <div>
             <Label>Entidad que otorga el crédito</Label>

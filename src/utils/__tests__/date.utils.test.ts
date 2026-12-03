@@ -22,6 +22,12 @@ describe("formatWeekdayDayMonth", () => {
 });
 
 describe("formatDateRange", () => {
+  it("shows a single date when start and end are the same day", () => {
+    expect(formatDateRange(new Date(2026, 4, 20), new Date(2026, 4, 20))).toBe(
+      "20 may 2026",
+    );
+  });
+
   it("collapses a range inside the same month", () => {
     expect(formatDateRange(new Date(2026, 5, 8), new Date(2026, 5, 14))).toBe(
       "8 – 14 jun 2026",

@@ -14,6 +14,19 @@ export interface ClientStatementMovement {
   paymentStatus?: "ACTIVE" | "CANCELLED" | null;
 }
 
+export interface ClientStatementPayment {
+  paymentId: number;
+  paymentDate: string;
+  amount: number;
+  paymentMethod: string;
+  folio?: string | null;
+  note?: string | null;
+  status: "ACTIVE" | "CANCELLED";
+  receiverEntityId?: number | null;
+  appliedAmount: number;
+  remainingAmount: number;
+}
+
 export interface ClientStatementSummary {
   debtorEntityId: number;
   from: string;
@@ -23,6 +36,7 @@ export interface ClientStatementSummary {
   totalPayments: number;
   closingBalance: number;
   movements: ClientStatementMovement[];
+  payments: ClientStatementPayment[];
 }
 
 export interface ClientMonthlyReportRow {
@@ -35,6 +49,17 @@ export interface ClientMonthlyReportRow {
   note?: string | null;
 }
 
+export interface ClientMonthlyReportPaymentRow {
+  paymentDate: string;
+  creditorName: string;
+  paymentMethod: string;
+  amount: number;
+  appliedAmount: number;
+  remainingAmount: number;
+  folio?: string | null;
+  status: "ACTIVE" | "CANCELLED";
+}
+
 export interface ClientMonthlyReportPdfInput {
   debtorName: string;
   from: string;
@@ -44,6 +69,7 @@ export interface ClientMonthlyReportPdfInput {
   totalPayments: number;
   closingBalance: number;
   movements: ClientMonthlyReportRow[];
+  payments: ClientMonthlyReportPaymentRow[];
 }
 
 export const fetchClientStatementSummary = async (params: {

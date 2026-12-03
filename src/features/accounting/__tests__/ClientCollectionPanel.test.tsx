@@ -212,8 +212,13 @@ describe("ClientCollectionPanel", () => {
 
     expect(await screen.findByText("Saldo a favor")).toBeInTheDocument();
     expect(screen.getByText("$100.00")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "No se descuenta automáticamente al registrar un cobro.",
+      ),
+    ).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "Aplicar a deuda más antigua" }),
+      screen.getByRole("button", { name: "Aplicar saldo a favor" }),
     );
 
     expect(mocks.applyCreditsMutate).toHaveBeenCalledWith(

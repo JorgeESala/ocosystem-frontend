@@ -1,7 +1,11 @@
 import { Badge, Button, Spinner } from "flowbite-react";
 import { useMemo, useState } from "react";
 import { formatMXN } from "@/utils/moneyNumbers";
-import { formatDateToISO, formatHumanDate } from "@/utils/date.utils";
+import {
+  formatDateToISO,
+  formatHumanDate,
+  getLastDays,
+} from "@/utils/date.utils";
 import DateRangePicker from "@/components/DateRangePicker";
 import { useClientStatementSummary } from "../api/client-summary.queries";
 import {
@@ -30,6 +34,15 @@ interface Props {
   onExportPdf?: (input: ClientMonthlyReportPdfInput) => void;
   onSuccessToast?: (message: string) => void;
 }
+
+const METHOD_LABELS: Record<string, string> = {
+  CASH: "Efectivo",
+  BANK_TRANSFER: "Transferencia",
+  DEPOSIT: "Depósito",
+  CHECK: "Cheque",
+  SPEI: "SPEI",
+  OTHER: "Otro",
+};
 
 const toDate = (iso: string): Date | null => {
   const date = new Date(`${iso}T00:00:00`);
@@ -69,6 +82,22 @@ export const ClientMonthlyReport = ({
       enabled: validRange,
     });
 
+  const unappliedPayments = useMemo(
+    () =>
+      (data?.payments ?? []).filter(
+        (payment) => payment.status === "ACTIVE" && payment.remainingAmount > 0,
+      ),
+    [data?.payments],
+  );
+  const unappliedTotal = useMemo(
+    () =>
+      unappliedPayments.reduce(
+        (sum, payment) => sum + payment.remainingAmount,
+        0,
+      ),
+    [unappliedPayments],
+  );
+
   const handlePickerChange = (nextStart: Date | null, nextEnd: Date | null) => {
     if (nextStart && nextEnd) {
       onRangeChange(formatDateToISO(nextStart), formatDateToISO(nextEnd));
@@ -78,6 +107,11 @@ export const ClientMonthlyReport = ({
   const applyPreset = (offset: number) => {
     const bounds = monthBounds(offset);
     onRangeChange(bounds.from, bounds.to);
+  };
+
+  const applyRecent = () => {
+    const range = getLastDays(30);
+    onRangeChange(formatDateToISO(range.start), formatDateToISO(range.end));
   };
 
   const handleCancel = (paymentId: number, folio?: string | null) => {
@@ -99,7 +133,10 @@ export const ClientMonthlyReport = ({
             endDate={end}
             onChange={handlePickerChange}
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button size="xs" color="gray" onClick={applyRecent}>
+              Últimos 30 días
+            </Button>
             <Button size="xs" color="gray" onClick={() => applyPreset(0)}>
               Este mes
             </Button>
@@ -137,6 +174,22 @@ export const ClientMonthlyReport = ({
                   balanceAfter: m.balanceAfter,
                   folio: m.folio,
                   note: m.note,
+                })),
+                payments: unappliedPayments.map((payment) => ({
+                  paymentDate: payment.paymentDate,
+                  creditorName:
+                    payment.receiverEntityId != null
+                      ? (creditorNames.get(payment.receiverEntityId) ??
+                        `Entidad ${payment.receiverEntityId}`)
+                      : "—",
+                  paymentMethod:
+                    METHOD_LABELS[payment.paymentMethod] ??
+                    payment.paymentMethod,
+                  amount: payment.amount,
+                  appliedAmount: payment.appliedAmount,
+                  remainingAmount: payment.remainingAmount,
+                  folio: payment.folio,
+                  status: payment.status,
                 })),
               })
             }
@@ -204,6 +257,69 @@ export const ClientMonthlyReport = ({
               </p>
             </div>
           </div>
+
+          {unappliedPayments.length > 0 && (
+            <div className="rounded-lg border border-amber-900/40 bg-amber-950/20 p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-semibold tracking-wider text-amber-300 uppercase">
+                    Pagos sin aplicar · Saldo a favor
+                  </p>
+                  <p className="text-lg font-bold text-white">
+                    {formatMXN(unappliedTotal)}
+                  </p>
+                </div>
+                <p className="max-w-[260px] text-right text-[11px] text-amber-200/80">
+                  Estos pagos aún no reducen el saldo del cliente. Para usarlos,
+                  abre la cuenta y elige “Aplicar saldo a favor”.
+                </p>
+              </div>
+              <ul className="mt-3 divide-y divide-amber-900/30">
+                {[...unappliedPayments].reverse().map((payment) => (
+                  <li key={payment.paymentId} className="py-2 text-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="font-semibold text-white">
+                            {formatMXN(payment.amount)}
+                          </span>
+                          <Badge color="warning">
+                            Saldo a favor {formatMXN(payment.remainingAmount)}
+                          </Badge>
+                        </div>
+                        <p className="mt-0.5 text-xs text-gray-400">
+                          {formatHumanDate(payment.paymentDate)}
+                          {" · "}
+                          {METHOD_LABELS[payment.paymentMethod] ??
+                            payment.paymentMethod}
+                          {" · "}
+                          {payment.folio
+                            ? `Folio ${payment.folio}`
+                            : "Sin folio"}
+                          {payment.receiverEntityId != null
+                            ? ` · ${
+                                creditorNames.get(payment.receiverEntityId) ??
+                                `Entidad ${payment.receiverEntityId}`
+                              }`
+                            : ""}
+                        </p>
+                        {payment.appliedAmount > 0 && (
+                          <p className="mt-0.5 text-[11px] text-gray-500">
+                            Aplicado {formatMXN(payment.appliedAmount)}
+                          </p>
+                        )}
+                        {payment.note && (
+                          <p className="mt-0.5 truncate text-[11px] text-gray-500">
+                            {payment.note}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {data.movements.length === 0 ? (
             <p className="text-sm text-gray-400">

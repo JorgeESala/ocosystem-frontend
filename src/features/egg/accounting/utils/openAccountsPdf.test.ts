@@ -84,11 +84,53 @@ describe("buildMonthlyHtml", () => {
         totalPayments: 400,
         closingBalance: 2700,
         movements: [],
+        payments: [],
       },
       "ahora",
     );
     expect(html).toContain(formatMXN(2700));
     expect(html).toContain(formatHumanDate("2026-06-01", "short"));
     expect(html).toContain(formatHumanDate("2026-06-30", "short"));
+  });
+
+  it("includes unapplied payments in a separate section", () => {
+    const html = buildMonthlyHtml(
+      {
+        debtorName: "Roneli",
+        from: "2026-11-01",
+        to: "2026-11-30",
+        openingBalance: 0,
+        totalCharges: 1000,
+        totalPayments: 0,
+        closingBalance: 1000,
+        movements: [],
+        payments: [
+          {
+            paymentDate: "2026-11-30",
+            creditorName: "Felipe Carrillo puerto",
+            paymentMethod: "Depósito",
+            amount: 1400,
+            appliedAmount: 0,
+            remainingAmount: 1400,
+            folio: "2417",
+            status: "ACTIVE",
+          },
+          {
+            paymentDate: "2026-11-29",
+            creditorName: "Felipe Carrillo puerto",
+            paymentMethod: "Efectivo",
+            amount: 800,
+            appliedAmount: 400,
+            remainingAmount: 400,
+            folio: null,
+            status: "ACTIVE",
+          },
+        ],
+      },
+      "ahora",
+    );
+    expect(html).toContain("Pagos sin aplicar");
+    expect(html).toContain("2417");
+    expect(html).toContain(formatMXN(1400));
   });
 });

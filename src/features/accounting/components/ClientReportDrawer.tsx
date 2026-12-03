@@ -2,6 +2,7 @@ import { Drawer, DrawerHeader, DrawerItems } from "flowbite-react";
 import { useMemo } from "react";
 import { useAccountingEntities } from "../api/accounting-entities.queries";
 import type { ClientMonthlyReportPdfInput } from "../api/client-summary.api";
+import { recentClientReportRange } from "../utils/clientReportRange";
 import { ClientMonthlyReport } from "./ClientMonthlyReport";
 
 interface Props {
@@ -10,8 +11,8 @@ interface Props {
   title: string;
   debtorEntityId?: number;
   debtorName?: string;
-  from: string;
-  to: string;
+  from?: string;
+  to?: string;
   onRangeChange: (from: string, to: string) => void;
   onExportPdf?: (input: ClientMonthlyReportPdfInput) => void;
   onSuccessToast?: (message: string) => void;
@@ -34,6 +35,9 @@ export const ClientReportDrawer = ({
     () => new Map(entities.map((e) => [e.id, e.name] as const)),
     [entities],
   );
+  const defaultRange = recentClientReportRange();
+  const effectiveFrom = from ?? defaultRange.from;
+  const effectiveTo = to ?? defaultRange.to;
 
   return (
     <Drawer
@@ -55,8 +59,8 @@ export const ClientReportDrawer = ({
           <ClientMonthlyReport
             debtorEntityId={debtorEntityId}
             debtorName={debtorName ?? ""}
-            from={from}
-            to={to}
+            from={effectiveFrom}
+            to={effectiveTo}
             onRangeChange={onRangeChange}
             creditorNames={creditorNames}
             onExportPdf={onExportPdf}

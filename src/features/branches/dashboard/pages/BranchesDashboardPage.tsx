@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { Button } from "flowbite-react";
 import { HiRefresh } from "react-icons/hi";
 import BranchMultiSelect from "@/components/BranchMultiSelect";
-import DateRangePicker from "@/components/DateRangePicker";
+import DateRangeControls from "@/components/DateRangeControls";
 import AttentionQueue from "../components/AttentionQueue";
 import BranchHealthTable from "../components/BranchHealthTable";
 import BusinessPulse from "../components/BusinessPulse";
@@ -20,15 +20,10 @@ import { expectedReportDays } from "@/features/branches/reports/utils/consolidat
 import { useReportBranches } from "@/features/branches/branch/reportBranches.queries";
 import { useDailyChecklist } from "@/features/branches/checklist/api/checklist.queries";
 import { toLocalDateString } from "@/utils/date.utils";
+import { DASHBOARD_DATE_PRESETS } from "@/utils/dateRangePresets";
 import PendingTasksWidget from "@/features/branches/checklist/components/PendingTasksWidget";
 import ChecklistDashboardWidget from "@/features/branches/checklist/components/ChecklistDashboardWidget";
 import OrderPredictionWidget from "@/features/order-prediction/components/OrderPredictionWidget";
-
-const PRESET_DAYS = [
-  { label: "Hoy", days: 1 },
-  { label: "7D", days: 7 },
-  { label: "30D", days: 30 },
-];
 
 const EMPTY_SUMMARY: BranchesDashboardSummaryDTO = {
   totalSales: 0,
@@ -114,18 +109,6 @@ export default function BranchesDashboardPage() {
     branchesWithChickenSales: 0,
   };
 
-  const handleDateChange = (start: Date | null, end: Date | null) => {
-    if (start && end) setDates({ start, end });
-  };
-
-  const applyPreset = (days: number) => {
-    const end = new Date();
-    const start = new Date();
-    start.setDate(end.getDate() - (days - 1));
-    start.setHours(0, 0, 0, 0);
-    setDates({ start, end });
-  };
-
   const refetchAll = () => {
     void dashboardQuery.refetch();
     void tasksQuery.refetch();
@@ -135,7 +118,7 @@ export default function BranchesDashboardPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6">
-      <header className="flex flex-col gap-4 border-b border-slate-800 pb-4 xl:flex-row xl:items-end xl:justify-between">
+      <header className="flex flex-col gap-4 border-b border-slate-800 pb-4">
         <div>
           <h1 className="text-2xl font-semibold text-white">Sucursales</h1>
           <p className="text-sm text-slate-400">
@@ -150,23 +133,10 @@ export default function BranchesDashboardPage() {
             selected={selectedBranchIds}
             onChange={setSelectedBranchIds}
           />
-          <div className="flex items-center gap-1">
-            {PRESET_DAYS.map((preset) => (
-              <Button
-                key={preset.days}
-                size="xs"
-                color="gray"
-                onClick={() => applyPreset(preset.days)}
-              >
-                {preset.label}
-              </Button>
-            ))}
-          </div>
-          <DateRangePicker
-            key={`${dates.start.getTime()}-${dates.end.getTime()}`}
-            startDate={dates.start}
-            endDate={dates.end}
-            onChange={handleDateChange}
+          <DateRangeControls
+            value={dates}
+            onChange={setDates}
+            pinnedPresets={DASHBOARD_DATE_PRESETS}
           />
           <Button color="gray" size="sm" onClick={refetchAll}>
             <HiRefresh className="mr-2 h-4 w-4" />
