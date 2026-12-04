@@ -41,11 +41,9 @@ import InventoryCountModal from "../components/InventoryCountModal";
 import InventoryDetailDrawer from "../components/InventoryDetailDrawer";
 import InventoryConfigModal from "../components/InventoryConfigModal";
 import {
-  InventoryCountedHelpContent,
-  InventoryDaysWithoutCountHelpContent,
   InventoryDifferenceHelpContent,
-  InventoryEstimatedHelpContent,
   InventoryLastCountHelpContent,
+  InventoryTableHelpContent,
 } from "../components/InventoryHelpContent";
 
 const defaultRange = () => {
@@ -302,8 +300,11 @@ export default function InventoryPage() {
         <Alert color="failure">No se pudo cargar el estimado de huevo.</Alert>
       ) : (
         <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="flex items-center gap-1 text-lg font-semibold text-white">
             Último conteo por sucursal
+            <InfoTip title="¿Cómo leer esta tabla?" align="left">
+              <InventoryTableHelpContent />
+            </InfoTip>
           </h2>
           <div className="overflow-x-auto">
             <Table>
@@ -311,44 +312,10 @@ export default function InventoryPage() {
                 <TableRow>
                   <TableHeadCell>Sucursal</TableHeadCell>
                   <TableHeadCell>Último conteo</TableHeadCell>
-                  <TableHeadCell>
-                    <span className="inline-flex items-center gap-1">
-                      Contado
-                      <InfoTip title="¿Qué se cuenta?" align="left">
-                        <InventoryCountedHelpContent />
-                      </InfoTip>
-                    </span>
-                  </TableHeadCell>
-                  <TableHeadCell>
-                    <span className="inline-flex items-center gap-1">
-                      Estimado actual
-                      <InfoTip
-                        title="¿Cómo se calcula el estimado?"
-                        align="left"
-                      >
-                        <InventoryEstimatedHelpContent />
-                      </InfoTip>
-                    </span>
-                  </TableHeadCell>
-                  <TableHeadCell>
-                    <span className="inline-flex items-center gap-1">
-                      Diferencia
-                      <InfoTip
-                        title="¿Cómo se calcula la diferencia?"
-                        align="left"
-                      >
-                        <InventoryDifferenceHelpContent />
-                      </InfoTip>
-                    </span>
-                  </TableHeadCell>
-                  <TableHeadCell>
-                    <span className="inline-flex items-center gap-1">
-                      Días sin conteo
-                      <InfoTip title="Alerta de conteo pendiente" align="left">
-                        <InventoryDaysWithoutCountHelpContent />
-                      </InfoTip>
-                    </span>
-                  </TableHeadCell>
+                  <TableHeadCell>Contado</TableHeadCell>
+                  <TableHeadCell>Estimado actual</TableHeadCell>
+                  <TableHeadCell>Diferencia</TableHeadCell>
+                  <TableHeadCell>Días sin conteo</TableHeadCell>
                   <TableHeadCell>Estado</TableHeadCell>
                   <TableHeadCell>Acciones</TableHeadCell>
                 </TableRow>

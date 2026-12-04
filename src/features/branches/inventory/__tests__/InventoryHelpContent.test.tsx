@@ -8,6 +8,7 @@ import {
   InventoryEstimatedHelpContent,
   InventoryLastCountHelpContent,
   InventoryMaxDaysHelpContent,
+  InventoryTableHelpContent,
   InventoryThresholdsHelpContent,
   InventoryUnrecordedPurchasesHelpContent,
 } from "../components/InventoryHelpContent";
@@ -35,6 +36,7 @@ describe("InventoryHelpContent", () => {
         <InventoryCountedHelpContent />
         <InventoryDaysWithoutCountHelpContent />
         <InventoryLastCountHelpContent />
+        <InventoryTableHelpContent />
       </>,
     );
 
@@ -43,6 +45,9 @@ describe("InventoryHelpContent", () => {
       screen.getByText(/al superar el límite configurado/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/conteo más reciente/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Contado: piezas del último conteo/i),
+    ).toBeInTheDocument();
   });
 
   it("explains the count form", () => {
@@ -69,7 +74,7 @@ describe("InventoryHelpContent", () => {
       </>,
     );
 
-    expect(screen.getByText(/mayor entre el porcentaje/i)).toBeInTheDocument();
+    expect(screen.getByText(/diferencia grave/i)).toBeInTheDocument();
     expect(screen.getByText(/alerta de conteo pendiente/i)).toBeInTheDocument();
   });
 });

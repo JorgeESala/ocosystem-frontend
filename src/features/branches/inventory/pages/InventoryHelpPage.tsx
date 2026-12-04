@@ -25,7 +25,7 @@ export default function InventoryHelpPage() {
               diferencias y alertas.
             </p>
           </div>
-          <Link to={`/business/${slug}/existencias`}>
+          <Link to={`/business/${slug ?? "sucursales"}/existencias`}>
             <Button color="light" size="sm">
               <HiArrowLeft aria-hidden className="mr-2 h-4 w-4" />
               Volver a existencias

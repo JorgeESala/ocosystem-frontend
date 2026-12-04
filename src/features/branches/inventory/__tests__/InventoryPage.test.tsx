@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter, useNavigate } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import InventoryPage from "../pages/InventoryPage";
 
@@ -240,16 +240,31 @@ describe("InventoryPage", () => {
     expect(screen.getByText("María López")).toBeInTheDocument();
   });
 
-  it("links to the help guide and shows column help", () => {
-    renderPage();
+  it("links to the help guide and shows table help", () => {
+    const qc = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/business/sucursales/existencias"]}>
+          <Routes>
+            <Route
+              path="/business/:slug/existencias"
+              element={<InventoryPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
 
     expect(screen.getByRole("link", { name: "Ayuda" })).toHaveAttribute(
       "href",
       "/business/sucursales/existencias/help",
     );
-    expect(
-      screen.getByLabelText("¿Cómo se calcula el estimado?"),
-    ).toBeInTheDocument();
+    expect(screen.getByLabelText("¿Cómo leer esta tabla?")).toBeInTheDocument();
     expect(
       screen.getByLabelText("¿Qué significa la diferencia?"),
     ).toBeInTheDocument();

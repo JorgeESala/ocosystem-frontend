@@ -54,10 +54,18 @@ export const InventoryUnrecordedPurchasesHelpContent = () => (
   </>
 );
 
+export const InventoryTableHelpContent = () => (
+  <>
+    Contado: piezas del último conteo en casilleros. Estimado actual: último
+    conteo + recepciones − ventas − merma. Diferencia: contado − estimado. Días
+    sin conteo: tiempo desde el último conteo.
+  </>
+);
+
 export const InventoryThresholdsHelpContent = () => (
   <>
-    Los umbrales se comparan contra el estimado. Se usa el mayor entre el
-    porcentaje y los casilleros configurados.
+    La advertencia marca una diferencia que conviene revisar; el crítico, una
+    diferencia grave. Ambos se comparan contra el estimado.
   </>
 );
 
