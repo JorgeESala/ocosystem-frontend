@@ -94,20 +94,20 @@ export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
 
           {/* KPI de Auditoría Operativa con Tooltip */}
           <AuditStatWithTooltip
-            label="Índice de Rotura"
+            label="Índice de Bajas"
             value={`${breakageIndex.toFixed(2)}%`}
             className={
               breakageIndex > 1.5
                 ? "font-semibold text-red-400"
                 : "text-gray-400"
             }
-            tooltipTitle="Control de Roturas en Almacén"
+            tooltipTitle="Control de Bajas en Almacén"
             tooltipDesc={
               <>
                 <p>
-                  Porcentaje de piezas que se han dado de baja por daño o rotura
-                  respecto al inventario inicial. Si supera el 1.5%, indica un
-                  problema de manejo en bodega.
+                  Porcentaje de piezas que se han dado de baja por daño, rotura
+                  o podredumbre respecto al inventario inicial. Si supera el
+                  1.5%, indica un problema de manejo en bodega.
                 </p>
                 <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
                 <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
@@ -144,7 +144,7 @@ export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
               </p>
               <p className="mb-1">
                 Resta el costo proporcional de las piezas ya despachadas (tanto
-                vendidas como rotas) al dinero total cobrado.
+                vendidas como dadas de baja) al dinero total cobrado.
               </p>
               <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
               <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">

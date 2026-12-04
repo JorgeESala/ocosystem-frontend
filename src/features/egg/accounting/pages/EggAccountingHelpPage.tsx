@@ -5,7 +5,7 @@ import { HiArrowLeft } from "react-icons/hi";
 const INTRO = {
   title: "Qué es la Contabilidad de Huevo",
   content:
-    "La Contabilidad de Huevo reúne en una sola página lo que los clientes internos le deben a cada CEDIS de huevo (Por cobrar), lo que cada CEDIS debe a sus proveedores (Por pagar), los cobros del día (Cobrar) y el resumen financiero con deuda, por cobrar, inventario y balance neto.",
+    "La Contabilidad de Huevo reúne en una sola página lo que los clientes internos le deben a cada CEDIS de huevo (Por cobrar), lo que cada CEDIS debe a sus proveedores (Por pagar), los cobros del día (Cobrar), el reporte N-C de huevo podrido y roto, y el resumen financiero con deuda, por cobrar, inventario y balance neto.",
 };
 
 const MODES = [
@@ -26,6 +26,12 @@ const MODES = [
     title: "Por pagar",
     description:
       "Deudas de los CEDIS de huevo con sus proveedores. Es la vista de pagos pendientes hacia afuera.",
+  },
+  {
+    icon: "🧾",
+    title: "N-C",
+    description:
+      "Notas de crédito por huevo podrido y roto. Agrupa las bajas por semana de la remesa, CEDIS y proveedor, separa piezas podridas y rotas, muestra el total combinado y calcula el monto al costo por pieza de cada remesa. Es solo un reporte de apoyo: no genera movimientos contables ni modifica la cuenta por pagar.",
   },
   {
     icon: "📊",
@@ -124,8 +130,16 @@ const FAQ = [
     a: "En Por cobrar se abre con el botón 'Reporte del cliente' (en el detalle de una cuenta o en cada fila de la tabla) y suma todas las deudas del cliente con todos los CEDIS. En Por pagar se abre igual como 'Reporte del CEDIS' y suma todas las deudas de ese CEDIS con sus proveedores. En ambos, cada pago muestra su botón 'Cancelar pago'.",
   },
   {
-    q: "¿Qué pasa si cancelo un pago?",
-    a: "Se reactivan las deudas donde estaba aplicado y el dinero vuelve a quedar disponible como saldo a favor. El folio se conserva en la nota del movimiento. Se cancela desde el botón 'Cancelar pago' de la fila del pago en el reporte, y antes de hacerlo el sistema dice cuántas deudas se reactivarán y por cuánto dinero.",
+    q: "¿Qué incluye el reporte N-C?",
+    a: "Incluye las bajas con motivo Huevo podrido y Huevo roto de remesas de huevo, agrupadas por la semana en que se recibió la remesa, el CEDIS y el proveedor. No incluye ventas marcadas como Huevos rotos, porque esa marca no captura cuántas piezas venían dañadas.",
+  },
+  {
+    q: "¿Cómo se calcula el monto del N-C?",
+    a: "Se multiplican las piezas podridas o rotas por el costo promedio por pieza de la remesa (total pagado entre piezas recibidas). Así el monto a reclamar corresponde a lo que costaron esas piezas.",
+  },
+  {
+    q: "¿Puedo registrar una baja de una remesa vieja o corregir un motivo?",
+    a: "Sí. La baja se puede fechar en el pasado y el reporte la atribuye a la semana de la remesa, no a la fecha en que se capturó. Si un registro quedó como Huevo roto y en realidad era podrido, edita la baja y cambia el motivo.",
   },
 ];
 

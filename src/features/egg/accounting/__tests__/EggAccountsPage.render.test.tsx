@@ -134,6 +134,23 @@ vi.mock("@/components/EntityMultiSelect", () => ({
 vi.mock("@/components/DateRangeFilter", () => ({
   default: () => null,
 }));
+vi.mock("@/components/DateRangePicker", () => ({
+  default: () => null,
+}));
+vi.mock("@/features/egg/accounting/quality/egg-quality.queries", () => ({
+  useWeeklyEggQuality: vi.fn(() => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })),
+  useEggQualityBatches: vi.fn(() => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+  })),
+}));
 vi.mock(
   "@/features/branches/accounting/components/CedisFinancialSummary",
   () => ({
@@ -176,5 +193,21 @@ describe("EggAccountsPage", () => {
     await waitFor(() =>
       expect(calls.some(([params]) => params?.to === "2099-01-01")).toBe(true),
     );
+  });
+
+  it("renders the N-C report when the mode is N_C", () => {
+    render(
+      <MemoryRouter initialEntries={["/business/huevo/accounting?mode=N_C"]}>
+        <EggAccountsPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("button", { name: "N-C" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Reporte N-C \(nota de crédito\)/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Crear cuenta" }),
+    ).not.toBeInTheDocument();
   });
 });
