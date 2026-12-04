@@ -42,6 +42,14 @@ describe("InventoryConfigModal", () => {
     vi.clearAllMocks();
   });
 
+  it("shows the configuration help next to the explanation", () => {
+    renderModal();
+
+    expect(
+      screen.getByLabelText("Cómo funcionan los umbrales y los días de alerta"),
+    ).toBeInTheDocument();
+  });
+
   it("submits the thresholds in cartons", () => {
     renderModal();
 

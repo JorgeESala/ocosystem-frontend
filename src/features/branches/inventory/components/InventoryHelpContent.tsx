@@ -65,13 +65,7 @@ export const InventoryTableHelpContent = () => (
 export const InventoryThresholdsHelpContent = () => (
   <>
     La advertencia marca una diferencia que conviene revisar; el crítico, una
-    diferencia grave. Ambos se comparan contra el estimado.
-  </>
-);
-
-export const InventoryMaxDaysHelpContent = () => (
-  <>
-    Si una sucursal pasa estos días sin contar, se genera una alerta de conteo
-    pendiente.
+    diferencia grave. Ambos se comparan contra el estimado. Si la sucursal pasa
+    los días configurados sin contar, se genera una alerta de conteo pendiente.
   </>
 );
