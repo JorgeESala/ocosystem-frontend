@@ -123,6 +123,7 @@ describe("ComparisonsGraphs branches date range", () => {
       "option",
     ) as HTMLOptionElement[];
 
+    expect(frequency.value).toBe("daily_custom");
     expect(options.map((option) => [option.textContent, option.value])).toEqual(
       [
         ["Anual por día", "daily_custom"],

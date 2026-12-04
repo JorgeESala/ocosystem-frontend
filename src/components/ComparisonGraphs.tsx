@@ -50,7 +50,7 @@ export default function ComparisonsGraphs() {
     "pollo-huevo" | "ventas" | "merma"
   >("pollo-huevo");
   const [metric, setMetric] = useState<"sales" | "quantity">("sales");
-  const [frequency, setFrequency] = useState<Frequency>("daily");
+  const [frequency, setFrequency] = useState<Frequency>("daily_custom");
   const [isContinuous, setIsContinuous] = useState(true);
   const [keys, setKeys] = useState<string[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
