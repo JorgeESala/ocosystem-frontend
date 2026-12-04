@@ -3,8 +3,9 @@ import type { BranchExpectedSalesDTO } from "../api/expectedSales.api";
 import { comparableExpectedMoney, isBelowMinimum } from "./expectedSales";
 
 export interface BranchRankingRow extends BranchSalesSummaryDTO {
-  share: number;
-  salesDelta: number | null;
+  chickenSales: number;
+  chickenShare: number;
+  chickenSalesDelta: number | null;
   missingDays: number;
   expectedKg: number | null;
   expectedReportedKg: number | null;
@@ -65,20 +66,23 @@ export const buildRankingRows = (
   const expectedById = new Map(
     (expectedBranches ?? []).map((branch) => [branch.branchId, branch]),
   );
-  const totalSales = branchSummary.reduce(
-    (acc, branch) => acc + branch.totalSales,
+  const totalChickenSales = branchSummary.reduce(
+    (acc, branch) => acc + (branch.chickenSales ?? 0),
     0,
   );
 
   return branchSummary
     .map((branch) => {
       const expected = expectedById.get(branch.branchId);
+      const chickenSales = branch.chickenSales ?? 0;
       return {
         ...branch,
-        share: totalSales > 0 ? (branch.totalSales / totalSales) * 100 : 0,
-        salesDelta: deltaPct(
-          branch.totalSales,
-          previousById.get(branch.branchId)?.totalSales,
+        chickenSales,
+        chickenShare:
+          totalChickenSales > 0 ? (chickenSales / totalChickenSales) * 100 : 0,
+        chickenSalesDelta: deltaPct(
+          chickenSales,
+          previousById.get(branch.branchId)?.chickenSales,
         ),
         missingDays: Math.max(0, expectedDays - branch.daysWithReport),
         expectedKg: expected?.expectedKg ?? null,
@@ -105,7 +109,7 @@ export const buildRankingRows = (
         referencePriceMissing: (expected?.priceMissingDays ?? 0) > 0,
       };
     })
-    .sort((a, b) => b.totalSales - a.totalSales);
+    .sort((a, b) => b.chickenSales - a.chickenSales);
 };
 
 export const reviewReasons = (row: BranchRankingRow): string[] => {
@@ -124,6 +128,18 @@ export const reviewReasons = (row: BranchRankingRow): string[] => {
     reasons.push(
       `${row.missingDays} ${row.missingDays === 1 ? "día" : "días"} sin reporte.`,
     );
+  }
+
+  const hasExpectedChickenActivity =
+    (row.expectedKg ?? 0) > 0 || (row.expectedReportedKg ?? 0) > 0;
+  if (row.expectedLoaded && hasExpectedChickenActivity) {
+    if (row.chickenSales < 0) {
+      reasons.push(
+        "Venta de pollo negativa en los reportes de ventas de sucursal.",
+      );
+    } else if (row.chickenSales === 0) {
+      reasons.push("Sin venta de pollo en los reportes de ventas de sucursal.");
+    }
   }
 
   if (

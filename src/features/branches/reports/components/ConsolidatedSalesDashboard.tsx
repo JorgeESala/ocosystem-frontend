@@ -119,7 +119,7 @@ export const ConsolidatedSalesDashboard = ({
   const [isExporting, setIsExporting] = useState(false);
   const [wasteOpen, setWasteOpen] = useState(false);
   const [rankingSort, setRankingSort] = useState<RankingSort>({
-    key: "totalSales",
+    key: "chickenSales",
     direction: "desc",
   });
   const { hideChicken, hideEgg, setHideChicken, setHideEgg } =
@@ -314,6 +314,10 @@ export const ConsolidatedSalesDashboard = ({
     setIsExporting(true);
     try {
       const wb = XLSX.utils.book_new();
+      const chickenSalesTotal = rankingRows.reduce(
+        (acc, row) => acc + row.chickenSales,
+        0,
+      );
 
       appendSheet(wb, {
         name: "Resumen",
@@ -324,6 +328,7 @@ export const ConsolidatedSalesDashboard = ({
           ["Sucursales incluidas", effectiveBranchIds.length],
           [""],
           ["Venta real", summary.totalSales],
+          ["Venta de pollo (reportes de sucursal)", chickenSalesTotal],
           ["Pollo beneficiado (pzas)", summary.totalSlaughtered],
           ["Ticket promedio", summary.avgTicket],
           ["Pérdida neta (merma)", summary.mermaLossQuantity],
@@ -348,10 +353,9 @@ export const ConsolidatedSalesDashboard = ({
         rows: [
           [
             "Sucursal",
-            "Venta real",
-            "Participación %",
-            "vs. anterior %",
-            "Ticket promedio",
+            "Venta de pollo",
+            "Participación de pollo %",
+            "Pollo vs. anterior %",
             "Pollo beneficiado",
             "Mínimo esperado ($)",
             "Venta total ($)",
@@ -369,10 +373,11 @@ export const ConsolidatedSalesDashboard = ({
           ],
           ...rankingRows.map((row) => [
             row.branchName,
-            row.totalSales,
-            Number(row.share.toFixed(2)),
-            row.salesDelta == null ? "" : Number(row.salesDelta.toFixed(2)),
-            row.avgTicket,
+            row.chickenSales,
+            Number(row.chickenShare.toFixed(2)),
+            row.chickenSalesDelta == null
+              ? ""
+              : Number(row.chickenSalesDelta.toFixed(2)),
             row.totalSlaughtered,
             ...expectedSalesRankingColumns({
               expectedKg: row.expectedKg,
@@ -393,10 +398,9 @@ export const ConsolidatedSalesDashboard = ({
         ],
         cols: [
           { wch: 22 },
-          { wch: 14 },
-          { wch: 15 },
-          { wch: 15 },
-          { wch: 15 },
+          { wch: 16 },
+          { wch: 20 },
+          { wch: 18 },
           { wch: 16 },
           { wch: 14 },
           { wch: 14 },
@@ -551,11 +555,6 @@ export const ConsolidatedSalesDashboard = ({
               color="blue"
               icon={HiCurrencyDollar}
               delta={deltas.totalSales}
-              onClick={() => {
-                setRankingSort({ key: "totalSales", direction: "desc" });
-                scrollToSection("ranking-section");
-              }}
-              actionHint="Ver ranking"
               info={
                 <InfoTip title="Venta Real">
                   Ventas al público del periodo. No incluye Merma ni Matados, y
@@ -611,11 +610,6 @@ export const ConsolidatedSalesDashboard = ({
               color="green"
               icon={HiTrendingUp}
               delta={deltas.avgTicket}
-              onClick={() => {
-                setRankingSort({ key: "avgTicket", direction: "desc" });
-                scrollToSection("ranking-section");
-              }}
-              actionHint="Ver ranking"
               info={
                 <InfoTip title="Ticket Promedio">
                   Venta Real dividida entre los tickets reales (tickets con al

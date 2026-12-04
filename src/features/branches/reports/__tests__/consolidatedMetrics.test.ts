@@ -17,6 +17,7 @@ const branch = (
   branchId,
   branchName: `Sucursal ${branchId}`,
   totalSales: 0,
+  chickenSales: 0,
   totalTickets: 0,
   realTickets: 0,
   avgTicket: 0,
@@ -64,42 +65,54 @@ describe("expectedReportDays", () => {
 
 describe("buildRankingRows", () => {
   const current = [
-    branch(1, { totalSales: 300, daysWithReport: 7 }),
-    branch(2, { totalSales: 700, daysWithReport: 5 }),
+    branch(1, { totalSales: 300, chickenSales: 250, daysWithReport: 7 }),
+    branch(2, { totalSales: 700, chickenSales: 100, daysWithReport: 5 }),
   ];
   const previous = [
-    branch(1, { totalSales: 250 }),
-    branch(2, { totalSales: 700 }),
+    branch(1, { totalSales: 250, chickenSales: 200 }),
+    branch(2, { totalSales: 700, chickenSales: 100 }),
   ];
 
-  it("sorts by sales, computes share and missing days", () => {
+  it("sorts by chicken sales, computes share and missing days", () => {
     const rows = buildRankingRows(current, previous, 7);
 
-    expect(rows.map((row) => row.branchId)).toEqual([2, 1]);
-    expect(rows[0].share).toBeCloseTo(70);
-    expect(rows[1].share).toBeCloseTo(30);
-    expect(rows[1].missingDays).toBe(0);
-    expect(rows[0].missingDays).toBe(2);
+    expect(rows.map((row) => row.branchId)).toEqual([1, 2]);
+    expect(rows[0].chickenShare).toBeCloseTo(71.43);
+    expect(rows[1].chickenShare).toBeCloseTo(28.57);
+    expect(rows[0].missingDays).toBe(0);
+    expect(rows[1].missingDays).toBe(2);
   });
 
-  it("matches the previous period per branch", () => {
+  it("matches the previous period per branch using chicken sales", () => {
     const rows = buildRankingRows(current, previous, 7);
 
     const branchOne = rows.find((row) => row.branchId === 1);
     const branchTwo = rows.find((row) => row.branchId === 2);
 
-    expect(branchOne?.salesDelta).toBeCloseTo(20);
-    expect(branchTwo?.salesDelta).toBeCloseTo(0);
+    expect(branchOne?.chickenSalesDelta).toBeCloseTo(25);
+    expect(branchTwo?.chickenSalesDelta).toBeCloseTo(0);
   });
 
   it("returns null deltas when there is no previous period", () => {
     const rows = buildRankingRows(current, [], 7);
-    expect(rows.every((row) => row.salesDelta === null)).toBe(true);
+    expect(rows.every((row) => row.chickenSalesDelta === null)).toBe(true);
   });
 
-  it("returns zero share when there are no sales", () => {
+  it("returns zero share when there are no chicken sales", () => {
     const rows = buildRankingRows([branch(1)], [], 7);
-    expect(rows[0].share).toBe(0);
+    expect(rows[0].chickenShare).toBe(0);
+  });
+
+  it("defaults missing chicken sales to zero", () => {
+    const rows = buildRankingRows(
+      [{ ...branch(1, { totalSales: 300 }), chickenSales: undefined }],
+      [],
+      7,
+    );
+
+    expect(rows[0].chickenSales).toBe(0);
+    expect(rows[0].chickenShare).toBe(0);
+    expect(rows[0].chickenSalesDelta).toBeNull();
   });
 
   it("merges expected sales by branch", () => {
@@ -203,9 +216,10 @@ describe("needsReview", () => {
   const rankingRow = (
     overrides: Partial<BranchRankingRow> = {},
   ): BranchRankingRow => ({
-    ...branch(1, { totalSales: 1000 }),
-    share: 100,
-    salesDelta: null,
+    ...branch(1, { totalSales: 1000, chickenSales: 1000 }),
+    chickenSales: 1000,
+    chickenShare: 100,
+    chickenSalesDelta: null,
     missingDays: 0,
     expectedKg: 1000,
     expectedReportedKg: 1000,
@@ -249,6 +263,42 @@ describe("needsReview", () => {
 
     expect(needsReview(row)).toBe(true);
     expect(reviewReasons(row)).toContain("3 días sin reporte.");
+  });
+
+  it("flags expected chicken activity without chicken sales", () => {
+    const row = rankingRow({ chickenSales: 0 });
+
+    expect(needsReview(row)).toBe(true);
+    expect(reviewReasons(row)).toContain(
+      "Sin venta de pollo en los reportes de ventas de sucursal.",
+    );
+  });
+
+  it("flags negative chicken sales", () => {
+    const row = rankingRow({ chickenSales: -50 });
+
+    expect(needsReview(row)).toBe(true);
+    expect(reviewReasons(row)).toContain(
+      "Venta de pollo negativa en los reportes de ventas de sucursal.",
+    );
+  });
+
+  it("does not flag missing chicken sales before expected data loads", () => {
+    const row = rankingRow({ chickenSales: 0, expectedLoaded: false });
+
+    expect(needsReview(row)).toBe(false);
+  });
+
+  it("does not flag missing chicken sales without expected activity", () => {
+    const row = rankingRow({
+      chickenSales: 0,
+      totalSales: 0,
+      expectedKg: null,
+      expectedReportedKg: null,
+      expectedVariancePct: null,
+    });
+
+    expect(needsReview(row)).toBe(false);
   });
 
   it("uses the singular for one missing report day", () => {
