@@ -22,14 +22,26 @@ function getGrowthArrow(growth: number): string {
   return "\u2192";
 }
 
-export default function SalesAnalyticsContent() {
+interface SalesAnalyticsContentProps {
+  startDate?: Date;
+  endDate?: Date;
+  hideDateControls?: boolean;
+}
+
+export default function SalesAnalyticsContent({
+  startDate: sharedStartDate,
+  endDate: sharedEndDate,
+  hideDateControls = false,
+}: SalesAnalyticsContentProps = {}) {
   const { data: branches = [] } = useBranches();
   const [selectedBranchIds, setSelectedBranchIds] = useState<number[]>([]);
-  const [startDate, setStartDate] = useState<Date>(() => {
+  const [internalStartDate, setInternalStartDate] = useState<Date>(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  const [endDate, setEndDate] = useState<Date>(new Date());
+  const [internalEndDate, setInternalEndDate] = useState<Date>(new Date());
+  const startDate = sharedStartDate ?? internalStartDate;
+  const endDate = sharedEndDate ?? internalEndDate;
   const [activeProduct, setActiveProduct] = useState<"chicken" | "eggs">(
     "chicken",
   );
@@ -70,8 +82,8 @@ export default function SalesAnalyticsContent() {
     const end = new Date();
     const start = new Date();
     start.setDate(start.getDate() - days);
-    setStartDate(start);
-    setEndDate(end);
+    setInternalStartDate(start);
+    setInternalEndDate(end);
   };
 
   const activeBranchNames = useMemo(() => {
@@ -211,29 +223,33 @@ export default function SalesAnalyticsContent() {
     <div className="space-y-6">
       {/* Controls */}
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex gap-1">
-          {presetRanges.map((preset) => (
-            <button
-              key={preset.days}
-              onClick={() => applyPreset(preset.days)}
-              className="rounded bg-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-600"
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
+        {!hideDateControls && (
+          <>
+            <div className="flex gap-1">
+              {presetRanges.map((preset) => (
+                <button
+                  key={preset.days}
+                  onClick={() => applyPreset(preset.days)}
+                  className="rounded bg-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-600"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
 
-        <Datepicker
-          language="es-MX"
-          value={startDate}
-          onChange={(d) => d && setStartDate(d)}
-        />
-        <span className="text-slate-500">a</span>
-        <Datepicker
-          language="es-MX"
-          value={endDate}
-          onChange={(d) => d && setEndDate(d)}
-        />
+            <Datepicker
+              language="es-MX"
+              value={startDate}
+              onChange={(d) => d && setInternalStartDate(d)}
+            />
+            <span className="text-slate-500">a</span>
+            <Datepicker
+              language="es-MX"
+              value={endDate}
+              onChange={(d) => d && setInternalEndDate(d)}
+            />
+          </>
+        )}
 
         <Button size="sm" onClick={() => refetch()}>
           Actualizar
