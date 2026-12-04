@@ -10,10 +10,15 @@ import {
   Spinner,
   TextInput,
 } from "flowbite-react";
+import { InfoTip } from "@/components/InfoTip";
 import {
   useInventoryConfig,
   useUpdateInventoryConfig,
 } from "../api/inventory.queries";
+import {
+  InventoryMaxDaysHelpContent,
+  InventoryThresholdsHelpContent,
+} from "./InventoryHelpContent";
 
 interface Props {
   open: boolean;
@@ -128,7 +133,12 @@ export default function InventoryConfigModal({ open, onClose }: Props) {
         </p>
         <div className="grid gap-3 md:grid-cols-2">
           <div>
-            <Label htmlFor="inventory-warning-pct">Advertencia (%)</Label>
+            <div className="flex items-center gap-1">
+              <Label htmlFor="inventory-warning-pct">Advertencia (%)</Label>
+              <InfoTip title="Cómo funcionan los umbrales">
+                <InventoryThresholdsHelpContent />
+              </InfoTip>
+            </div>
             <TextInput
               id="inventory-warning-pct"
               type="number"
@@ -176,7 +186,12 @@ export default function InventoryConfigModal({ open, onClose }: Props) {
             />
           </div>
           <div>
-            <Label htmlFor="inventory-max-days">Días sin conteo</Label>
+            <div className="flex items-center gap-1">
+              <Label htmlFor="inventory-max-days">Días sin conteo</Label>
+              <InfoTip title="Cuándo avisa el sistema">
+                <InventoryMaxDaysHelpContent />
+              </InfoTip>
+            </div>
             <TextInput
               id="inventory-max-days"
               type="number"

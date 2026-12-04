@@ -240,6 +240,21 @@ describe("InventoryPage", () => {
     expect(screen.getByText("María López")).toBeInTheDocument();
   });
 
+  it("links to the help guide and shows column help", () => {
+    renderPage();
+
+    expect(screen.getByRole("link", { name: "Ayuda" })).toHaveAttribute(
+      "href",
+      "/business/sucursales/existencias/help",
+    );
+    expect(
+      screen.getByLabelText("¿Cómo se calcula el estimado?"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("¿Qué significa la diferencia?"),
+    ).toBeInTheDocument();
+  });
+
   it("opens the count form from the header", () => {
     renderPage();
 
