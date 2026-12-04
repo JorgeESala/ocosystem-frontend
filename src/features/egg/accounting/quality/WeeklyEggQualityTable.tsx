@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   Button,
   Spinner,
@@ -512,7 +512,7 @@ export const WeeklyEggQualityTable = ({
             const key = rowKey(row);
             const isExpanded = expanded.has(key);
             return (
-              <>
+              <Fragment key={`${key}-${index}`}>
                 <TableRow
                   key={`row-${key}-${index}`}
                   className={`cursor-pointer ${
@@ -596,7 +596,7 @@ export const WeeklyEggQualityTable = ({
                     </TableCell>
                   </TableRow>
                 )}
-              </>
+              </Fragment>
             );
           })}
           <TableRow className="border-t-2 border-gray-600 bg-gray-900/80 font-semibold">
