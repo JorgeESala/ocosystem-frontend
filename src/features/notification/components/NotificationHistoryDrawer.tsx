@@ -25,6 +25,8 @@ const NAVIGATION_MAP: Partial<Record<AlertType, string>> = {
   LOW_BALANCE: "/business/sucursales/general-cash",
   NEGATIVE_BALANCE: "/business/sucursales/general-cash",
   NEGATIVE_FLOW: "/business/sucursales/general-cash",
+  INVENTORY_DIFFERENCE: "/business/sucursales/existencias",
+  INVENTORY_COUNT_MISSING: "/business/sucursales/existencias",
 };
 
 interface Props {

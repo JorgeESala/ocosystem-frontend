@@ -26,6 +26,7 @@ import { useCategories } from "../../product/api/categories.queries";
 import { useMeasurementUnits } from "../../product/api/measurementUnits.queries";
 import {
   categoryOptions,
+  isEggCartonCategory,
   isEggPiezaCategory,
 } from "../../product/utils/categoryOptions";
 import { EggQuantityDisplay } from "@/features/batch/components/egg/EggQuantityDisplay";
@@ -429,6 +430,13 @@ export default function ReceiptDetailModal({
       )
       .map((product) => product.barcode),
   );
+  const eggCartonBarcodes = new Set(
+    catalogProducts
+      .filter((product) =>
+        isEggCartonCategory(product.category?.id ?? null, categoriesById),
+      )
+      .map((product) => product.barcode),
+  );
 
   return (
     <Modal show onClose={onClose} size="4xl">
@@ -491,7 +499,13 @@ export default function ReceiptDetailModal({
                     )}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-400">
-                    {eggBarcodes.has(line.productBarcode ?? "") ? (
+                    {eggCartonBarcodes.has(line.productBarcode ?? "") ? (
+                      <>
+                        <span>Recibido:</span>
+                        <span>{line.quantity} casilleros</span>
+                        <EggQuantityDisplay totalPieces={line.quantity * 30} />
+                      </>
+                    ) : eggBarcodes.has(line.productBarcode ?? "") ? (
                       <>
                         <span>Recibido:</span>
                         <EggQuantityDisplay totalPieces={line.quantity} />
