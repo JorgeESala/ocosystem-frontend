@@ -374,20 +374,22 @@ export default function ComparisonsGraphs() {
                     | "weekly"
                     | "monthly"
                     | "daily_custom"
-                    | "weekly_custom",
+                    | "weekly_custom"
+                    | "monthly_custom",
                 )
               }
             >
-              <option value="hourly" disabled>
-                Por hora
-              </option>
+              <option value="daily_custom">Anual por día</option>
+              <option value="weekly_custom">Anual por semana</option>
+              <option value="monthly_custom">Anual por mes</option>
               <option disabled={!isContinuous} value="daily">
                 Diario
               </option>
               <option value="weekly">Semanal</option>
               <option value="monthly">Mensual</option>
-              <option value="weekly_custom">Anual por semana</option>
-              <option value="daily_custom">Anual por día</option>
+              <option value="hourly" disabled>
+                Por hora
+              </option>
             </Select>
 
             <div className="max-w-60">

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ComparisonsGraphs from "../ComparisonGraphs";
 import { resolvePreset } from "@/utils/dateRangePresets";
@@ -104,6 +110,37 @@ describe("ComparisonsGraphs branches date range", () => {
       previous.start.toDateString(),
       previous.end.toDateString(),
     ]);
+  });
+
+  it("puts the yearly options first and sends monthly_custom", async () => {
+    render(<ComparisonsGraphs />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
+    fireEvent.click(screen.getByRole("button", { name: "select branch" }));
+
+    const frequency = screen.getAllByRole("combobox")[0];
+    expect(
+      within(frequency)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "Anual por día",
+      "Anual por semana",
+      "Anual por mes",
+      "Diario",
+      "Semanal",
+      "Mensual",
+      "Por hora",
+    ]);
+
+    fireEvent.change(frequency, { target: { value: "monthly_custom" } });
+    fireEvent.click(screen.getByRole("button", { name: "Graficar" }));
+
+    await waitFor(() =>
+      expect(fetchGraphData).toHaveBeenCalledWith(
+        expect.objectContaining({ frequency: "monthly_custom" }),
+      ),
+    );
   });
 
   it("auto-refreshes the sales graph when the preset changes", async () => {

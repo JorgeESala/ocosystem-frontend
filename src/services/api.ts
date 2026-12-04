@@ -305,6 +305,7 @@ export type Frequency =
   | "weekly"
   | "weekly_custom"
   | "monthly"
+  | "monthly_custom"
   | "yearly";
 
 export interface WeeklyReport {
