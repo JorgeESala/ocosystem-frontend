@@ -10,6 +10,30 @@ vi.mock("recharts", async () => {
   return { ...actual, ResponsiveContainer: MockResponsiveContainer };
 });
 
+vi.mock("flowbite-react", async () => {
+  const actual =
+    await vi.importActual<typeof import("flowbite-react")>("flowbite-react");
+  return {
+    ...actual,
+    Datepicker: ({
+      value,
+      onChange,
+    }: {
+      value?: Date | null;
+      onChange?: (date: Date | null) => void;
+    }) => (
+      <div>
+        <span data-testid="datepicker-value">
+          {value?.toDateString() ?? "none"}
+        </span>
+        <button type="button" onClick={() => onChange?.(new Date(2026, 9, 15))}>
+          elegir fecha
+        </button>
+      </div>
+    ),
+  };
+});
+
 const state = vi.hoisted(() => ({ slug: "sucursales" }));
 
 vi.mock("react-router-dom", () => ({
@@ -31,8 +55,19 @@ vi.mock("../BranchMultiSelect", () => ({
 }));
 
 vi.mock("@/features/sales-analytics/components/SalesAnalyticsContent", () => ({
-  default: ({ startDate, endDate }: { startDate?: Date; endDate?: Date }) => (
-    <div data-testid="sales-analytics">
+  default: ({
+    startDate,
+    endDate,
+    hideDateControls,
+  }: {
+    startDate?: Date;
+    endDate?: Date;
+    hideDateControls?: boolean;
+  }) => (
+    <div
+      data-testid="sales-analytics"
+      data-hide-controls={String(hideDateControls)}
+    >
       {startDate?.toDateString() ?? "none"}|{endDate?.toDateString() ?? "none"}
     </div>
   ),
@@ -56,6 +91,10 @@ describe("ComparisonsGraphs branches date range", () => {
 
     const { start, end } = resolvePreset("thisMonth");
     expect(screen.getByTestId("date-range-presets")).toBeInTheDocument();
+    expect(screen.getByTestId("sales-analytics")).toHaveAttribute(
+      "data-hide-controls",
+      "true",
+    );
     expect(salesRange()).toEqual([start.toDateString(), end.toDateString()]);
 
     fireEvent.click(screen.getByRole("button", { name: "Mes pasado" }));
@@ -89,11 +128,58 @@ describe("ComparisonsGraphs branches date range", () => {
     ).toBeInTheDocument();
   });
 
+  it("covers the comparison sub-tabs", () => {
+    render(<ComparisonsGraphs />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Merma" }));
+    expect(screen.getByTestId("merma")).toBeInTheDocument();
+    expect(screen.queryByTestId("date-range-presets")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Pollo y Huevo" }));
+    expect(screen.getByTestId("sales-analytics")).toBeInTheDocument();
+    expect(screen.getByTestId("date-range-presets")).toBeInTheDocument();
+  });
+
+  it("redraws Ventas with the current range when returning to the tab", async () => {
+    render(<ComparisonsGraphs />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
+    fireEvent.click(screen.getByRole("button", { name: "select branch" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pollo y Huevo" }));
+    vi.mocked(fetchGraphData).mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
+
+    const { start, end } = resolvePreset("thisMonth");
+    await waitFor(() =>
+      expect(fetchGraphData).toHaveBeenCalledWith(
+        expect.objectContaining({
+          branchIds: [1],
+          startDate: start,
+          endDate: end,
+        }),
+      ),
+    );
+  });
+
   it("keeps the legacy pickers for other business units", () => {
     state.slug = "pollo-vivo";
     render(<ComparisonsGraphs />);
 
     expect(screen.queryByTestId("date-range-presets")).toBeNull();
-    expect(screen.getAllByRole("textbox")).toHaveLength(2);
+
+    const picks = screen.getAllByRole("button", { name: "elegir fecha" });
+    expect(picks).toHaveLength(2);
+
+    fireEvent.click(picks[0]);
+    fireEvent.click(picks[1]);
+
+    const expected = new Date(2026, 9, 15).toDateString();
+    expect(screen.getAllByTestId("datepicker-value")[0]).toHaveTextContent(
+      expected,
+    );
+    expect(screen.getAllByTestId("datepicker-value")[1]).toHaveTextContent(
+      expected,
+    );
   });
 });

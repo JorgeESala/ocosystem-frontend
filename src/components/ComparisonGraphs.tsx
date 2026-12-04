@@ -59,9 +59,15 @@ export default function ComparisonsGraphs() {
   const [selectedBranches, setSelectedBranches] = useState<number[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
 
-  const [range, setRange] = useState<DateRange>(() =>
-    resolvePreset("thisMonth"),
-  );
+  const [range, setRange] = useState<DateRange>(() => {
+    if (isBranches) return resolvePreset("thisMonth");
+
+    const now = new Date();
+    return {
+      start: new Date(now.getFullYear(), now.getMonth(), 1),
+      end: now,
+    };
+  });
   const startDate = range.start;
   const endDate = range.end;
 
