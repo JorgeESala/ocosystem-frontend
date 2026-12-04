@@ -118,20 +118,23 @@ describe("ComparisonsGraphs branches date range", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
     fireEvent.click(screen.getByRole("button", { name: "select branch" }));
 
-    const frequency = screen.getAllByRole("combobox")[0];
-    expect(
-      within(frequency)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual([
-      "Anual por día",
-      "Anual por semana",
-      "Anual por mes",
-      "Diario",
-      "Semanal",
-      "Mensual",
-      "Por hora",
-    ]);
+    const frequency = document.getElementById("periods") as HTMLSelectElement;
+    const options = within(frequency).getAllByRole(
+      "option",
+    ) as HTMLOptionElement[];
+
+    expect(options.map((option) => [option.textContent, option.value])).toEqual(
+      [
+        ["Anual por día", "daily_custom"],
+        ["Anual por semana", "weekly_custom"],
+        ["Anual por mes", "monthly_custom"],
+        ["Diario", "daily"],
+        ["Semanal", "weekly"],
+        ["Mensual", "monthly"],
+        ["Por hora", "hourly"],
+      ],
+    );
+    expect(options[options.length - 1]).toBeDisabled();
 
     fireEvent.change(frequency, { target: { value: "monthly_custom" } });
     fireEvent.click(screen.getByRole("button", { name: "Graficar" }));
@@ -139,6 +142,16 @@ describe("ComparisonsGraphs branches date range", () => {
     await waitFor(() =>
       expect(fetchGraphData).toHaveBeenCalledWith(
         expect.objectContaining({ frequency: "monthly_custom" }),
+      ),
+    );
+
+    vi.mocked(fetchGraphData).mockClear();
+    fireEvent.change(frequency, { target: { value: "weekly" } });
+    fireEvent.click(screen.getByRole("button", { name: "Graficar" }));
+
+    await waitFor(() =>
+      expect(fetchGraphData).toHaveBeenCalledWith(
+        expect.objectContaining({ frequency: "weekly" }),
       ),
     );
   });

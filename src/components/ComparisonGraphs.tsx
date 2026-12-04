@@ -366,18 +366,7 @@ export default function ComparisonsGraphs() {
               id="periods"
               className="bg-indigo"
               value={frequency}
-              onChange={(e) =>
-                setFrequency(
-                  e.target.value as
-                    | "hourly"
-                    | "daily"
-                    | "weekly"
-                    | "monthly"
-                    | "daily_custom"
-                    | "weekly_custom"
-                    | "monthly_custom",
-                )
-              }
+              onChange={(e) => setFrequency(e.target.value as Frequency)}
             >
               <option value="daily_custom">Anual por día</option>
               <option value="weekly_custom">Anual por semana</option>
