@@ -302,7 +302,7 @@ export default function InventoryPage() {
         <div className="space-y-3">
           <h2 className="flex items-center gap-1 text-lg font-semibold text-white">
             Último conteo por sucursal
-            <InfoTip title="¿Cómo leer esta tabla?" align="left">
+            <InfoTip title="¿Cómo leer esta tabla?" align="center">
               <InventoryTableHelpContent />
             </InfoTip>
           </h2>

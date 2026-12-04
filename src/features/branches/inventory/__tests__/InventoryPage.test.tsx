@@ -249,7 +249,7 @@ describe("InventoryPage", () => {
     });
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/business/sucursales/existencias"]}>
+        <MemoryRouter initialEntries={["/business/huevo/existencias"]}>
           <Routes>
             <Route
               path="/business/:slug/existencias"
@@ -262,9 +262,11 @@ describe("InventoryPage", () => {
 
     expect(screen.getByRole("link", { name: "Ayuda" })).toHaveAttribute(
       "href",
-      "/business/sucursales/existencias/help",
+      "/business/huevo/existencias/help",
     );
-    expect(screen.getByLabelText("¿Cómo leer esta tabla?")).toBeInTheDocument();
+    const tableHelp = screen.getByLabelText("¿Cómo leer esta tabla?");
+    expect(tableHelp).toBeInTheDocument();
+    expect(tableHelp.closest(".overflow-x-auto")).toBeNull();
     expect(
       screen.getByLabelText("¿Qué significa la diferencia?"),
     ).toBeInTheDocument();
