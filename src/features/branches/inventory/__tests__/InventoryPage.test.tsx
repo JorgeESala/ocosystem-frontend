@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import InventoryPage from "../pages/InventoryPage";
 
@@ -271,6 +271,41 @@ describe("InventoryPage", () => {
     renderPage(["/business/sucursales/existencias?branches=1"]);
 
     expect(lastSummaryBranchIds()).toEqual([1]);
+  });
+
+  it("re-applies the branch scope when the URL changes while mounted", async () => {
+    function PageWithNavigator() {
+      const navigate = useNavigate();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              navigate("/business/sucursales/existencias?branches=2")
+            }
+          >
+            go-branch-2
+          </button>
+          <InventoryPage />
+        </>
+      );
+    }
+    const qc = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/business/sucursales/existencias"]}>
+          <PageWithNavigator />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "go-branch-2" }));
+    await waitFor(() => expect(lastSummaryBranchIds()).toEqual([2]));
   });
 
   it("applies the date scope from the URL to the history", async () => {

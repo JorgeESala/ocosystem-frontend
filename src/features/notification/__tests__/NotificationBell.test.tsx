@@ -206,6 +206,55 @@ describe("NotificationBell", () => {
     );
   });
 
+  it("navigates to egg inventory from a missing count notification", () => {
+    mockUseNotificationSummary.mockReturnValue({
+      data: {
+        unreadCount: 1,
+        recent: [
+          {
+            id: 10,
+            branchId: 2,
+            branchName: "Sucursal B",
+            alertType: "INVENTORY_COUNT_MISSING",
+            severity: "warning",
+            message: "Conteo de huevo pendiente en Sucursal B",
+            read: false,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      },
+      isLoading: false,
+    } as ReturnType<typeof useNotificationSummary>);
+    const qc = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/business/sucursales"]}>
+          <Routes>
+            <Route path="*" element={<NotificationBell />} />
+            <Route
+              path="/business/sucursales/existencias"
+              element={<LocationDisplay />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getAllByRole("button")[0]);
+    fireEvent.click(
+      screen.getByText("Conteo de huevo pendiente en Sucursal B"),
+    );
+
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "/business/sucursales/existencias?branches=2",
+    );
+  });
+
   it("calls markAllRead on mark-all-read click", () => {
     const mutate = vi.fn();
     mockUseMarkAllNotificationsRead.mockReturnValue({

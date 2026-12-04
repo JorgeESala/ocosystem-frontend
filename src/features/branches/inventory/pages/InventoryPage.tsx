@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Badge,
@@ -89,6 +89,7 @@ const summaryCards = (rows: InventorySummaryRowDTO[]) => {
 export default function InventoryPage() {
   const { branches, isLoading: loadingBranches } = useReportBranches();
   const { user } = useAuth();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const initialScopeIds = useMemo(
     () => parseScopeBranchIds(searchParams.get("branches")),
@@ -122,7 +123,7 @@ export default function InventoryPage() {
     const end = parseScopeDate(searchParams.get("end"));
     if (start) setFrom(start);
     if (end) setTo(end);
-  }, [searchParams]);
+  }, [searchParams, location.key]);
 
   const knownBranchIds = branches.map((branch) => branch.id);
   const effectiveBranchIds =
