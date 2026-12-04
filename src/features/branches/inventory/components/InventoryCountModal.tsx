@@ -14,6 +14,7 @@ import {
   TextInput,
 } from "flowbite-react";
 import { useAuth } from "@/context/AuthContext";
+import { InfoTip } from "@/components/InfoTip";
 import { EggQuantityDisplay } from "@/features/batch/components/egg/EggQuantityDisplay";
 import { stringToDate, toLocalDateString } from "@/utils/date.utils";
 import type { Branch } from "../../branch/types";
@@ -23,6 +24,11 @@ import {
   formatCartons,
   parseIntegerInput,
 } from "../utils/inventory-format";
+import {
+  InventoryCountBaseHelpContent,
+  InventoryCountPhysicalHelpContent,
+  InventoryUnrecordedPurchasesHelpContent,
+} from "./InventoryHelpContent";
 import {
   useCreateInventoryCount,
   useInventoryPreview,
@@ -229,7 +235,12 @@ export default function InventoryCountModal({
         </div>
 
         <div>
-          <Label>Conteo físico</Label>
+          <div className="flex items-center gap-1">
+            <Label>Conteo físico</Label>
+            <InfoTip title="¿Qué debo contar?">
+              <InventoryCountPhysicalHelpContent />
+            </InfoTip>
+          </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
               <Label htmlFor="inventory-boxes">Cajas</Label>
@@ -274,9 +285,12 @@ export default function InventoryCountModal({
         {preview && (
           <div className="space-y-2 rounded border border-slate-700 p-3 text-sm text-slate-300">
             {!preview.hasPreviousCount ? (
-              <p>
+              <p className="flex items-center gap-1">
                 Este será el conteo base. La diferencia se calculará a partir
                 del siguiente conteo.
+                <InfoTip title="Conteo base" align="left">
+                  <InventoryCountBaseHelpContent />
+                </InfoTip>
               </p>
             ) : (
               <>
@@ -320,7 +334,12 @@ export default function InventoryCountModal({
         </label>
 
         <div>
-          <Label>Compras no registradas</Label>
+          <div className="flex items-center gap-1">
+            <Label>Compras no registradas</Label>
+            <InfoTip title="¿Qué son las compras no registradas?" align="left">
+              <InventoryUnrecordedPurchasesHelpContent />
+            </InfoTip>
+          </div>
           <p className="mb-2 text-xs text-slate-400">
             Compras del periodo que no quedaron en Recepción. Se suman al conteo
             anterior para calcular la diferencia.

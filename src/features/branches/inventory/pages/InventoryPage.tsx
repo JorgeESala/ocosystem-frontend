@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import { HiQuestionMarkCircle } from "react-icons/hi";
 import {
   Alert,
   Badge,
@@ -17,6 +23,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { EggQuantityDisplay } from "@/features/batch/components/egg/EggQuantityDisplay";
 import BranchMultiSelect from "@/components/BranchMultiSelect";
+import { InfoTip } from "@/components/InfoTip";
 import { useReportBranches } from "../../branch/reportBranches.queries";
 import type {
   InventoryCountDTO,
@@ -33,6 +40,11 @@ import InventoryStatusBadge from "../components/InventoryStatusBadge";
 import InventoryCountModal from "../components/InventoryCountModal";
 import InventoryDetailDrawer from "../components/InventoryDetailDrawer";
 import InventoryConfigModal from "../components/InventoryConfigModal";
+import {
+  InventoryDifferenceHelpContent,
+  InventoryLastCountHelpContent,
+  InventoryTableHelpContent,
+} from "../components/InventoryHelpContent";
 
 const defaultRange = () => {
   const to = new Date();
@@ -89,6 +101,7 @@ const summaryCards = (rows: InventorySummaryRowDTO[]) => {
 export default function InventoryPage() {
   const { branches, isLoading: loadingBranches } = useReportBranches();
   const { user } = useAuth();
+  const { slug } = useParams();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const initialScopeIds = useMemo(
@@ -189,13 +202,19 @@ export default function InventoryPage() {
             ventas.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {user?.role === "ADMIN" && (
             <Button color="light" onClick={() => setConfigOpen(true)}>
               Configuración
             </Button>
           )}
           <Button onClick={() => openCreate()}>Registrar conteo</Button>
+          <Link to={`/business/${slug ?? "sucursales"}/existencias/help`}>
+            <Button color="light">
+              <HiQuestionMarkCircle aria-hidden className="mr-2 h-4 w-4" />
+              Ayuda
+            </Button>
+          </Link>
         </div>
       </header>
 
@@ -250,13 +269,23 @@ export default function InventoryPage() {
           </p>
         </div>
         <div className="rounded border border-slate-800 p-4">
-          <p className="text-xs text-slate-400">Con diferencia</p>
+          <p className="flex items-center gap-1 text-xs text-slate-400">
+            Con diferencia
+            <InfoTip title="¿Qué significa la diferencia?" align="left">
+              <InventoryDifferenceHelpContent />
+            </InfoTip>
+          </p>
           <p className="text-2xl font-semibold text-white">
             {cards.withDifference}
           </p>
         </div>
         <div className="rounded border border-slate-800 p-4">
-          <p className="text-xs text-slate-400">Último conteo</p>
+          <p className="flex items-center gap-1 text-xs text-slate-400">
+            Último conteo
+            <InfoTip title="¿Qué es el último conteo?" align="left">
+              <InventoryLastCountHelpContent />
+            </InfoTip>
+          </p>
           <p className="text-sm font-semibold text-white">
             {cards.lastDate ? formatHumanDate(cards.lastDate) : "Sin conteos"}
           </p>
@@ -271,8 +300,11 @@ export default function InventoryPage() {
         <Alert color="failure">No se pudo cargar el estimado de huevo.</Alert>
       ) : (
         <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="flex items-center gap-1 text-lg font-semibold text-white">
             Último conteo por sucursal
+            <InfoTip title="¿Cómo leer esta tabla?" align="center">
+              <InventoryTableHelpContent />
+            </InfoTip>
           </h2>
           <div className="overflow-x-auto">
             <Table>
