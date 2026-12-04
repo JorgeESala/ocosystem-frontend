@@ -69,6 +69,14 @@ export const DASHBOARD_DATE_PRESETS: DateRangePresetId[] = [
   "lastMonth",
 ];
 
+export const COMPARISON_DATE_PRESETS: DateRangePresetId[] = [
+  "today",
+  "last7",
+  "last30",
+  "thisMonth",
+  "lastMonth",
+];
+
 const asRange = (start: Date, end: Date): DateRange => ({
   start: startOfDay(start),
   end: startOfDay(end),
