@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NotificationBell from "../components/NotificationBell";
 
@@ -62,6 +62,16 @@ function renderBell(summary: {
         <NotificationBell />
       </MemoryRouter>
     </QueryClientProvider>,
+  );
+}
+
+function LocationDisplay() {
+  const location = useLocation();
+  return (
+    <div data-testid="location">
+      {location.pathname}
+      {location.search}
+    </div>
   );
 }
 
@@ -147,6 +157,102 @@ describe("NotificationBell", () => {
     const buttons = screen.getAllByRole("button");
     fireEvent.click(buttons[0]);
     expect(screen.getByText(/Marcar todo/)).toBeInTheDocument();
+  });
+
+  it("navigates to egg inventory from an inventory notification", () => {
+    mockUseNotificationSummary.mockReturnValue({
+      data: {
+        unreadCount: 1,
+        recent: [
+          {
+            id: 9,
+            branchId: 1,
+            branchName: "Sucursal A",
+            alertType: "INVENTORY_DIFFERENCE",
+            severity: "warning",
+            message: "Diferencia de huevo en Sucursal A",
+            read: false,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      },
+      isLoading: false,
+    } as ReturnType<typeof useNotificationSummary>);
+    const qc = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/business/sucursales"]}>
+          <Routes>
+            <Route path="*" element={<NotificationBell />} />
+            <Route
+              path="/business/sucursales/existencias"
+              element={<LocationDisplay />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getAllByRole("button")[0]);
+    fireEvent.click(screen.getByText("Diferencia de huevo en Sucursal A"));
+
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "/business/sucursales/existencias?branches=1",
+    );
+  });
+
+  it("navigates to egg inventory from a missing count notification", () => {
+    mockUseNotificationSummary.mockReturnValue({
+      data: {
+        unreadCount: 1,
+        recent: [
+          {
+            id: 10,
+            branchId: 2,
+            branchName: "Sucursal B",
+            alertType: "INVENTORY_COUNT_MISSING",
+            severity: "warning",
+            message: "Conteo de huevo pendiente en Sucursal B",
+            read: false,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      },
+      isLoading: false,
+    } as ReturnType<typeof useNotificationSummary>);
+    const qc = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/business/sucursales"]}>
+          <Routes>
+            <Route path="*" element={<NotificationBell />} />
+            <Route
+              path="/business/sucursales/existencias"
+              element={<LocationDisplay />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getAllByRole("button")[0]);
+    fireEvent.click(
+      screen.getByText("Conteo de huevo pendiente en Sucursal B"),
+    );
+
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "/business/sucursales/existencias?branches=2",
+    );
   });
 
   it("calls markAllRead on mark-all-read click", () => {

@@ -71,6 +71,20 @@ const detail = {
       latestCost: null,
       costHistory: [],
     },
+    {
+      id: 105,
+      lineNumber: 5,
+      productBarcode: "H2",
+      productName: "Casillero de huevo",
+      sourceBarcode: "H2",
+      observedName: null,
+      quantity: 204,
+      unitName: "piezas",
+      unitId: 2,
+      toProductUnitFactor: 1,
+      latestCost: null,
+      costHistory: [],
+    },
   ],
 };
 
@@ -106,6 +120,12 @@ vi.mock("../api/product-receipts.queries", () => ({
         status: "ACTIVE",
         category: { id: 7, name: "Piezas de huevo", parentId: 9 },
       },
+      {
+        barcode: "H2",
+        name: "Casillero de huevo",
+        status: "ACTIVE",
+        category: { id: 8, name: "Casillero de huevo", parentId: 9 },
+      },
     ],
   })),
 }));
@@ -115,6 +135,7 @@ vi.mock("../../product/api/categories.queries", () => ({
     data: [
       { id: 10, name: "Verduras" },
       { id: 7, name: "Piezas de huevo", parentId: 9 },
+      { id: 8, name: "Casillero de huevo", parentId: 9 },
       { id: 9, name: "Huevo", parentId: null },
     ],
   })),
@@ -247,11 +268,18 @@ describe("ReceiptDetailModal", () => {
   it("decomposes egg quantities into cajas, casilleros and piezas", () => {
     renderModal();
 
-    expect(screen.getByTitle("Cajas")).toHaveTextContent("2");
-    expect(screen.getByTitle("Casilleros")).toHaveTextContent("3");
-    expect(screen.getByTitle("Piezas")).toHaveTextContent("5");
+    expect(screen.getAllByTitle("Cajas")[0]).toHaveTextContent("2");
+    expect(screen.getAllByTitle("Casilleros")[0]).toHaveTextContent("3");
+    expect(screen.getAllByTitle("Piezas")[0]).toHaveTextContent("5");
     expect(screen.getByText("Huevo piezas")).toBeInTheDocument();
     expect(screen.queryByText("Recibido: 815 piezas")).not.toBeInTheDocument();
+  });
+
+  it("shows carton egg receipts as casilleros", () => {
+    renderModal();
+
+    expect(screen.getByText("204 casilleros")).toBeInTheDocument();
+    expect(screen.queryByText("Recibido: 204 piezas")).not.toBeInTheDocument();
   });
 
   it("searches the catalog and links the selected product", () => {

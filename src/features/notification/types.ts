@@ -5,7 +5,9 @@ export type AlertType =
   | "HIGH_WASTE"
   | "OVERDUE_TASKS"
   | "DELIVERY_NOT_RECEIVED"
-  | "PRODUCT_APPROVAL_PENDING";
+  | "PRODUCT_APPROVAL_PENDING"
+  | "INVENTORY_DIFFERENCE"
+  | "INVENTORY_COUNT_MISSING";
 
 export type AlertSeverity = "critical" | "warning";
 
@@ -99,6 +101,8 @@ export const ALERT_TYPE_LABELS: Record<AlertType, string> = {
   OVERDUE_TASKS: "Tareas pendientes",
   DELIVERY_NOT_RECEIVED: "Entrega no recibida",
   PRODUCT_APPROVAL_PENDING: "Producto por aprobar",
+  INVENTORY_DIFFERENCE: "Diferencia de existencias",
+  INVENTORY_COUNT_MISSING: "Conteo de existencias pendiente",
 };
 
 export const ALERT_TYPE_ICONS: Record<AlertType, string> = {
@@ -109,6 +113,8 @@ export const ALERT_TYPE_ICONS: Record<AlertType, string> = {
   OVERDUE_TASKS: "📋",
   DELIVERY_NOT_RECEIVED: "🚚",
   PRODUCT_APPROVAL_PENDING: "📦",
+  INVENTORY_DIFFERENCE: "🥚",
+  INVENTORY_COUNT_MISSING: "⏳",
 };
 
 export const DETAIL_ALERT_TYPES = new Set<AlertType>([
