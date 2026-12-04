@@ -21,7 +21,9 @@ interface Props {
 }
 
 const numberValue = (value: string): number | null => {
-  const parsed = Number(value);
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  const parsed = Number(trimmed);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 };
 
@@ -79,10 +81,12 @@ export default function InventoryConfigModal({ open, onClose }: Props) {
       criticalCartonsValue === null ||
       maxDaysValue === null ||
       !Number.isInteger(maxDaysValue) ||
-      maxDaysValue < 1
+      maxDaysValue < 1 ||
+      warningPctValue > 100 ||
+      criticalPctValue > 100
     ) {
       setError(
-        "Revisa los valores. Los días deben ser un entero mayor a cero.",
+        "Revisa los valores. Los porcentajes deben estar entre 0 y 100 y los días deben ser un entero mayor a cero.",
       );
       return;
     }
@@ -97,8 +101,17 @@ export default function InventoryConfigModal({ open, onClose }: Props) {
       },
       {
         onSuccess: onClose,
-        onError: () =>
-          setError("No se pudo guardar la configuración. Intenta de nuevo."),
+        onError: (mutationError: unknown) => {
+          const serverMessage = (
+            mutationError as {
+              response?: { data?: { message?: string } };
+            }
+          )?.response?.data?.message;
+          setError(
+            serverMessage ??
+              "No se pudo guardar la configuración. Intenta de nuevo.",
+          );
+        },
       },
     );
   };

@@ -89,7 +89,7 @@ describe("InventoryConfigModal", () => {
 
     expect(
       screen.getByText(
-        "Revisa los valores. Los días deben ser un entero mayor a cero.",
+        "Revisa los valores. Los porcentajes deben estar entre 0 y 100 y los días deben ser un entero mayor a cero.",
       ),
     ).toBeInTheDocument();
     expect(updateMutate).not.toHaveBeenCalled();

@@ -77,6 +77,8 @@ function renderModal(initial?: InventoryCountDTO) {
 describe("InventoryCountModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    createMutate.mockReset();
+    updateMutate.mockReset();
     useInventoryPreview.mockReturnValue({
       data: {
         hasPreviousCount: true,
@@ -117,6 +119,9 @@ describe("InventoryCountModal", () => {
     fireEvent.change(screen.getByLabelText("Quién contó"), {
       target: { value: "María López" },
     });
+    fireEvent.change(screen.getByLabelText("Notas"), {
+      target: { value: "Conteo semanal" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Guardar conteo" }));
 
     expect(createMutate).toHaveBeenCalledWith(
@@ -124,6 +129,7 @@ describe("InventoryCountModal", () => {
         scope: "EGG",
         branchId: 1,
         countedBy: "María López",
+        notes: "Conteo semanal",
         lines: [
           expect.objectContaining({
             inputBreakdown: { boxes: 9, cartons: 7, pieces: 1 },
@@ -132,6 +138,67 @@ describe("InventoryCountModal", () => {
       }),
       expect.anything(),
     );
+  });
+
+  it("shows the baseline message when there is no previous count", () => {
+    useInventoryPreview.mockReturnValue({
+      data: {
+        hasPreviousCount: false,
+        previousCountDate: null,
+        openingPieces: null,
+        recordedReceiptPieces: 0,
+        soldPieces: 0,
+        mermaPieces: 0,
+        expectedBeforeAdjustmentPieces: null,
+        dataComplete: true,
+        missingReportDays: [],
+        hasPurchases: false,
+      },
+      isLoading: false,
+    });
+    renderModal();
+
+    expect(screen.getByText(/Este será el conteo base/)).toBeInTheDocument();
+  });
+
+  it("warns about missing reports and unregistered purchases", () => {
+    useInventoryPreview.mockReturnValue({
+      data: {
+        hasPreviousCount: true,
+        previousCountDate: "2026-12-01",
+        openingPieces: 3000,
+        recordedReceiptPieces: 0,
+        soldPieces: 150,
+        mermaPieces: 0,
+        expectedBeforeAdjustmentPieces: 2850,
+        dataComplete: false,
+        missingReportDays: ["2026-12-02"],
+        hasPurchases: false,
+      },
+      isLoading: false,
+    });
+    renderModal();
+
+    expect(
+      screen.getByText(/No hay recepciones registradas/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Faltan reportes de ventas/)).toBeInTheDocument();
+  });
+
+  it("rejects decimal quantities", () => {
+    renderModal();
+
+    fireEvent.change(screen.getByLabelText("Cajas"), {
+      target: { value: "1.5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar conteo" }));
+
+    expect(
+      screen.getByText(
+        "Las cantidades deben ser números enteros mayores o iguales a cero",
+      ),
+    ).toBeInTheDocument();
+    expect(createMutate).not.toHaveBeenCalled();
   });
 
   it("requires explicit confirmation when everything is zero", () => {
@@ -169,5 +236,26 @@ describe("InventoryCountModal", () => {
       }),
       expect.anything(),
     );
+  });
+
+  it("shows the server error when the count cannot be saved", () => {
+    createMutate.mockImplementation(
+      (_payload: unknown, options?: { onError?: (error: unknown) => void }) => {
+        options?.onError?.({
+          response: {
+            data: { message: "Ya existe un conteo para esa sucursal y fecha" },
+          },
+        });
+      },
+    );
+    renderModal();
+    fireEvent.change(screen.getByLabelText("Cajas"), {
+      target: { value: "1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar conteo" }));
+
+    expect(
+      screen.getByText("Ya existe un conteo para esa sucursal y fecha"),
+    ).toBeInTheDocument();
   });
 });

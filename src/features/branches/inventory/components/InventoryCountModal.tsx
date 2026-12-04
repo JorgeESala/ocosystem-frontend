@@ -14,6 +14,7 @@ import {
   TextInput,
 } from "flowbite-react";
 import { useAuth } from "@/context/AuthContext";
+import { EggQuantityDisplay } from "@/features/batch/components/egg/EggQuantityDisplay";
 import { stringToDate, toLocalDateString } from "@/utils/date.utils";
 import type { Branch } from "../../branch/types";
 import type { InventoryCountDTO, InventoryCountPayload } from "../types";
@@ -166,9 +167,15 @@ export default function InventoryCountModal({
       onSaved(data);
       onClose();
     };
-    const onError = () => {
+    const onError = (mutationError: unknown) => {
+      const serverMessage = (
+        mutationError as {
+          response?: { data?: { message?: string } };
+        }
+      )?.response?.data?.message;
       setError(
-        "No se pudo guardar el conteo. Revisa los datos e intenta de nuevo.",
+        serverMessage ??
+          "No se pudo guardar el conteo. Revisa los datos e intenta de nuevo.",
       );
     };
 
@@ -255,9 +262,13 @@ export default function InventoryCountModal({
               />
             </div>
           </div>
-          <p className="mt-2 text-sm text-slate-400">
-            Total contado: <span>{formatCartons(totalPieces)}</span> casilleros
-          </p>
+          <div className="mt-2 space-y-1 text-sm text-slate-400">
+            <p>
+              Total contado: <span>{formatCartons(totalPieces)}</span>{" "}
+              casilleros
+            </p>
+            <EggQuantityDisplay totalPieces={totalPieces} />
+          </div>
         </div>
 
         {preview && (

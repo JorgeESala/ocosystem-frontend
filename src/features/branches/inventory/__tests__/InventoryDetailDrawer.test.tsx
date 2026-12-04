@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import InventoryDetailDrawer from "../components/InventoryDetailDrawer";
 
@@ -83,13 +83,13 @@ const detail = {
   ],
 };
 
-function renderDrawer() {
+function renderDrawer(onEdit = vi.fn()) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={qc}>
-      <InventoryDetailDrawer countId={11} onClose={vi.fn()} onEdit={vi.fn()} />
+      <InventoryDetailDrawer countId={11} onClose={vi.fn()} onEdit={onEdit} />
     </QueryClientProvider>,
   );
 }
@@ -121,5 +121,96 @@ describe("InventoryDetailDrawer", () => {
 
     expect(screen.getByText("Historial de cambios")).toBeInTheDocument();
     expect(screen.getByText("Corrección física")).toBeInTheDocument();
+  });
+
+  it("shows loading and error states", () => {
+    useInventoryCountDetail.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+    });
+    const { rerender } = renderDrawer();
+    expect(screen.getByText("Conteo de huevo")).toBeInTheDocument();
+
+    useInventoryCountDetail.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+    });
+    rerender(
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: {
+              queries: { retry: false },
+              mutations: { retry: false },
+            },
+          })
+        }
+      >
+        <InventoryDetailDrawer
+          countId={11}
+          onClose={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.getByText("No se pudo cargar el conteo."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows empty movements, no corrections and notes", () => {
+    useInventoryCountDetail.mockReturnValue({
+      data: {
+        ...detail,
+        receipts: [],
+        sales: [],
+        merma: [],
+        revisions: [],
+        count: { ...detail.count, notes: "Conteo semanal" },
+      },
+      isLoading: false,
+      isError: false,
+    });
+    renderDrawer();
+
+    expect(screen.getAllByText("Sin movimientos.").length).toBeGreaterThan(0);
+    expect(screen.getByText("Sin correcciones.")).toBeInTheDocument();
+    expect(screen.getByText("Conteo semanal")).toBeInTheDocument();
+  });
+
+  it("opens the edit form from the drawer", () => {
+    const onEdit = vi.fn();
+    renderDrawer(onEdit);
+
+    fireEvent.click(screen.getByRole("button", { name: "Editar conteo" }));
+
+    expect(onEdit).toHaveBeenCalledWith(detail.count);
+  });
+
+  it("shows a baseline without expected or difference", () => {
+    useInventoryCountDetail.mockReturnValue({
+      data: {
+        ...detail,
+        openingPieces: null,
+        count: {
+          ...detail.count,
+          status: "BASELINE",
+          lines: [
+            {
+              ...detail.count.lines[0],
+              expectedBaseQuantity: null,
+              differenceBaseQuantity: null,
+            },
+          ],
+        },
+      },
+      isLoading: false,
+      isError: false,
+    });
+    renderDrawer();
+
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 });

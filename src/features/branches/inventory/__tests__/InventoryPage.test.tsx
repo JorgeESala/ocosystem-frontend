@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import InventoryPage from "../pages/InventoryPage";
@@ -88,14 +88,25 @@ vi.mock("../components/InventoryDetailDrawer", () => ({
 }));
 
 vi.mock("../components/InventoryConfigModal", () => ({
-  default: () => null,
+  default: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="config-modal">Config</div> : null,
 }));
 
 vi.mock("@/context/AuthContext", () => ({
-  useAuth: () => ({
+  useAuth: vi.fn(() => ({
     user: { id: 1, name: "Admin", role: "ADMIN", allowedBusinesses: [] },
-  }),
+  })),
 }));
+
+import { useAuth } from "@/context/AuthContext";
+
+const mockUseAuth = vi.mocked(useAuth);
+const adminUser = {
+  id: 1,
+  name: "Admin",
+  role: "ADMIN",
+  allowedBusinesses: [],
+};
 
 vi.mock("@/components/BranchMultiSelect", () => ({
   default: () => <div data-testid="branch-select" />,
@@ -171,22 +182,35 @@ const counts = [
   },
 ];
 
-function renderPage() {
+function renderPage(initialEntries: string[] = ["/"]) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={initialEntries}>
         <InventoryPage />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
+const lastSummaryBranchIds = () => {
+  const calls = useInventorySummary.mock.calls;
+  return calls[calls.length - 1][0];
+};
+
+const lastCountsFilters = () => {
+  const calls = useInventoryCounts.mock.calls;
+  return calls[calls.length - 1][0];
+};
+
 describe("InventoryPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseAuth.mockReturnValue({
+      user: adminUser,
+    } as unknown as ReturnType<typeof useAuth>);
     useInventorySummary.mockReturnValue({
       data: rows,
       isLoading: false,
@@ -241,5 +265,62 @@ describe("InventoryPage", () => {
     expect(
       screen.getByText("Conteo guardado. Diferencia: -5.0 casilleros."),
     ).toBeInTheDocument();
+  });
+
+  it("applies the branch scope from the URL to the summary", () => {
+    renderPage(["/business/sucursales/existencias?branches=1"]);
+
+    expect(lastSummaryBranchIds()).toEqual([1]);
+  });
+
+  it("applies the date scope from the URL to the history", async () => {
+    renderPage([
+      "/business/sucursales/existencias?branches=1&start=2026-11-01&end=2026-11-30",
+    ]);
+
+    await waitFor(() =>
+      expect(lastCountsFilters()).toEqual(
+        expect.objectContaining({
+          branchIds: [1],
+          from: "2026-11-01",
+          to: "2026-11-30",
+        }),
+      ),
+    );
+  });
+
+  it("shows the empty history and clears filters", () => {
+    useInventoryCounts.mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+    });
+    renderPage();
+
+    expect(
+      screen.getByText("No hay conteos en el rango seleccionado."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar" }));
+    expect(screen.getByTestId("branch-select")).toBeInTheDocument();
+  });
+
+  it("opens the config modal and the row count form", () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+    expect(screen.getByTestId("config-modal")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Registrar" })[0]);
+    expect(screen.getByTestId("count-modal")).toBeInTheDocument();
+  });
+
+  it("hides the config button for non-admins", () => {
+    mockUseAuth.mockReturnValue({
+      user: { ...adminUser, role: "USER" },
+    } as unknown as ReturnType<typeof useAuth>);
+    renderPage();
+
+    expect(
+      screen.queryByRole("button", { name: "Configuración" }),
+    ).not.toBeInTheDocument();
   });
 });

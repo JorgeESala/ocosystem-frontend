@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "flowbite-react";
 import { useAuth } from "@/context/AuthContext";
+import { EggQuantityDisplay } from "@/features/batch/components/egg/EggQuantityDisplay";
 import BranchMultiSelect from "@/components/BranchMultiSelect";
 import { useReportBranches } from "../../branch/reportBranches.queries";
 import type {
@@ -74,8 +75,13 @@ const summaryCards = (rows: InventorySummaryRowDTO[]) => {
   return {
     withCount: rows.filter((row) => row.hasCount).length,
     withoutCount: rows.filter((row) => !row.hasCount).length,
-    withDifference: rows.filter((row) => row.lastStatus === "DIFFERENCE")
-      .length,
+    withDifference: rows.filter(
+      (row) =>
+        row.lastStatus === "DIFFERENCE" ||
+        (row.lastStatus === "NO_PURCHASES" &&
+          row.lastSeverity !== null &&
+          row.lastSeverity !== "OK"),
+    ).length,
     lastDate: dates.length > 0 ? dates[dates.length - 1] : undefined,
   };
 };
@@ -111,19 +117,16 @@ export default function InventoryPage() {
   } | null>(null);
 
   useEffect(() => {
-    if (selectedBranchIds.length === 0 || branches.length === 0) return;
-    const known = new Set(branches.map((branch) => branch.id));
-    const filtered = selectedBranchIds.filter((id) => known.has(id));
-    if (filtered.length !== selectedBranchIds.length) {
-      setSelectedBranchIds(filtered);
-    }
-  }, [branches, selectedBranchIds]);
+    setSelectedBranchIds(parseScopeBranchIds(searchParams.get("branches")));
+    const start = parseScopeDate(searchParams.get("start"));
+    const end = parseScopeDate(searchParams.get("end"));
+    if (start) setFrom(start);
+    if (end) setTo(end);
+  }, [searchParams]);
 
   const knownBranchIds = branches.map((branch) => branch.id);
   const effectiveBranchIds =
-    selectedBranchIds.length > 0
-      ? selectedBranchIds.filter((id) => knownBranchIds.includes(id))
-      : knownBranchIds;
+    selectedBranchIds.length > 0 ? selectedBranchIds : knownBranchIds;
 
   const today = toLocalDateString(new Date());
   const summaryQuery = useInventorySummary(effectiveBranchIds, today);
@@ -155,16 +158,21 @@ export default function InventoryPage() {
     const line = count.lines[0];
     const difference = line?.differenceBaseQuantity ?? 0;
     const isDifference = count.status === "DIFFERENCE";
+    const isIncomplete =
+      count.status === "INCOMPLETE" || count.status === "NO_PURCHASES";
     setNotice({
-      tone:
-        count.status === "DIFFERENCE"
-          ? count.severity === "CRITICAL"
-            ? "failure"
-            : "warning"
+      tone: isDifference
+        ? count.severity === "CRITICAL"
+          ? "failure"
+          : "warning"
+        : isIncomplete
+          ? "warning"
           : "success",
       text: isDifference
         ? `Conteo guardado. Diferencia: ${difference > 0 ? "+" : ""}${formatCartons(difference)} casilleros.`
-        : `Conteo guardado en ${count.branchName}.`,
+        : isIncomplete
+          ? `Conteo guardado en ${count.branchName}. Revisa los datos incompletos o las compras no registradas.`
+          : `Conteo guardado en ${count.branchName}.`,
     });
   };
 
@@ -292,10 +300,15 @@ export default function InventoryPage() {
                     </TableCell>
                     <TableCell>
                       {row.lastCountedPieces != null ? (
-                        <span className="text-slate-300">
-                          <span>{formatCartons(row.lastCountedPieces)}</span>{" "}
-                          casilleros
-                        </span>
+                        <div className="space-y-1">
+                          <span className="text-slate-300">
+                            <span>{formatCartons(row.lastCountedPieces)}</span>{" "}
+                            casilleros
+                          </span>
+                          <EggQuantityDisplay
+                            totalPieces={row.lastCountedPieces}
+                          />
+                        </div>
                       ) : (
                         "—"
                       )}
@@ -309,6 +322,9 @@ export default function InventoryPage() {
                             </span>{" "}
                             casilleros
                           </span>
+                          <EggQuantityDisplay
+                            totalPieces={row.estimatedCurrentPieces}
+                          />
                           {!row.estimateComplete && (
                             <Badge color="warning">Datos incompletos</Badge>
                           )}
@@ -318,11 +334,18 @@ export default function InventoryPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <span
-                        className={differenceClass(row.lastDifferencePieces)}
-                      >
-                        {differenceText(row.lastDifferencePieces)}
-                      </span>
+                      <div className="space-y-1">
+                        <span
+                          className={differenceClass(row.lastDifferencePieces)}
+                        >
+                          {differenceText(row.lastDifferencePieces)}
+                        </span>
+                        {row.lastDifferencePieces != null && (
+                          <EggQuantityDisplay
+                            totalPieces={Math.abs(row.lastDifferencePieces)}
+                          />
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {row.hasCount ? `${row.daysSinceCount}` : "—"}
@@ -398,28 +421,63 @@ export default function InventoryPage() {
                       <TableCell>{formatHumanDate(count.countDate)}</TableCell>
                       <TableCell>{count.branchName}</TableCell>
                       <TableCell>
-                        {formatCartons(line?.countedBaseQuantity ?? 0)}{" "}
-                        casilleros
+                        <div className="space-y-1">
+                          <span>
+                            {formatCartons(line?.countedBaseQuantity ?? 0)}{" "}
+                            casilleros
+                          </span>
+                          <EggQuantityDisplay
+                            totalPieces={line?.countedBaseQuantity ?? 0}
+                          />
+                        </div>
                       </TableCell>
                       <TableCell>
-                        {line?.expectedBaseQuantity != null
-                          ? `${formatCartons(line.expectedBaseQuantity)} casilleros`
-                          : "—"}
+                        {line?.expectedBaseQuantity != null ? (
+                          <div className="space-y-1">
+                            <span>
+                              {formatCartons(line.expectedBaseQuantity)}{" "}
+                              casilleros
+                            </span>
+                            <EggQuantityDisplay
+                              totalPieces={line.expectedBaseQuantity}
+                            />
+                          </div>
+                        ) : (
+                          "—"
+                        )}
                       </TableCell>
                       <TableCell>
-                        <span
-                          className={differenceClass(
-                            line?.differenceBaseQuantity,
+                        <div className="space-y-1">
+                          <span
+                            className={differenceClass(
+                              line?.differenceBaseQuantity,
+                            )}
+                          >
+                            {differenceText(line?.differenceBaseQuantity)}
+                          </span>
+                          {line?.differenceBaseQuantity != null && (
+                            <EggQuantityDisplay
+                              totalPieces={Math.abs(
+                                line.differenceBaseQuantity,
+                              )}
+                            />
                           )}
-                        >
-                          {differenceText(line?.differenceBaseQuantity)}
-                        </span>
+                        </div>
                       </TableCell>
                       <TableCell>
-                        {formatCartons(
-                          line?.purchaseAdjustmentBaseQuantity ?? 0,
-                        )}{" "}
-                        casilleros
+                        <div className="space-y-1">
+                          <span>
+                            {formatCartons(
+                              line?.purchaseAdjustmentBaseQuantity ?? 0,
+                            )}{" "}
+                            casilleros
+                          </span>
+                          <EggQuantityDisplay
+                            totalPieces={
+                              line?.purchaseAdjustmentBaseQuantity ?? 0
+                            }
+                          />
+                        </div>
                       </TableCell>
                       <TableCell>
                         <InventoryStatusBadge
