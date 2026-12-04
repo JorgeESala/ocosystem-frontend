@@ -7,7 +7,6 @@ import {
   InventoryDifferenceHelpContent,
   InventoryEstimatedHelpContent,
   InventoryLastCountHelpContent,
-  InventoryMaxDaysHelpContent,
   InventoryTableHelpContent,
   InventoryThresholdsHelpContent,
   InventoryUnrecordedPurchasesHelpContent,
@@ -67,12 +66,7 @@ describe("InventoryHelpContent", () => {
   });
 
   it("explains the configuration fields", () => {
-    render(
-      <>
-        <InventoryThresholdsHelpContent />
-        <InventoryMaxDaysHelpContent />
-      </>,
-    );
+    render(<InventoryThresholdsHelpContent />);
 
     expect(screen.getByText(/diferencia grave/i)).toBeInTheDocument();
     expect(screen.getByText(/alerta de conteo pendiente/i)).toBeInTheDocument();

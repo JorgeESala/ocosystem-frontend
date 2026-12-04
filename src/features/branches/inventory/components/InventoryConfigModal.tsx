@@ -15,10 +15,7 @@ import {
   useInventoryConfig,
   useUpdateInventoryConfig,
 } from "../api/inventory.queries";
-import {
-  InventoryMaxDaysHelpContent,
-  InventoryThresholdsHelpContent,
-} from "./InventoryHelpContent";
+import { InventoryThresholdsHelpContent } from "./InventoryHelpContent";
 
 interface Props {
   open: boolean;
@@ -127,18 +124,21 @@ export default function InventoryConfigModal({ open, onClose }: Props) {
       <ModalBody className="space-y-4">
         {isLoading && <Spinner />}
         {error && <Alert color="failure">{error}</Alert>}
-        <p className="text-sm text-slate-400">
-          Los umbrales se comparan contra el estimado. Se usa el mayor entre el
-          porcentaje y los casilleros configurados.
-        </p>
+        <div className="flex items-start gap-1">
+          <InfoTip
+            title="Cómo funcionan los umbrales y los días de alerta"
+            align="left"
+          >
+            <InventoryThresholdsHelpContent />
+          </InfoTip>
+          <p className="text-sm text-slate-400">
+            Los umbrales se comparan contra el estimado. Se usa el mayor entre
+            el porcentaje y los casilleros configurados.
+          </p>
+        </div>
         <div className="grid gap-3 md:grid-cols-2">
           <div>
-            <div className="flex items-center gap-1">
-              <Label htmlFor="inventory-warning-pct">Advertencia (%)</Label>
-              <InfoTip title="Cómo funcionan los umbrales">
-                <InventoryThresholdsHelpContent />
-              </InfoTip>
-            </div>
+            <Label htmlFor="inventory-warning-pct">Advertencia (%)</Label>
             <TextInput
               id="inventory-warning-pct"
               type="number"
@@ -186,12 +186,7 @@ export default function InventoryConfigModal({ open, onClose }: Props) {
             />
           </div>
           <div>
-            <div className="flex items-center gap-1">
-              <Label htmlFor="inventory-max-days">Días sin conteo</Label>
-              <InfoTip title="Cuándo avisa el sistema">
-                <InventoryMaxDaysHelpContent />
-              </InfoTip>
-            </div>
+            <Label htmlFor="inventory-max-days">Días sin conteo</Label>
             <TextInput
               id="inventory-max-days"
               type="number"

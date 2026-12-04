@@ -42,6 +42,23 @@ describe("InventoryConfigModal", () => {
     vi.clearAllMocks();
   });
 
+  it("shows the configuration help next to the explanation", () => {
+    renderModal();
+
+    expect(
+      screen.getByLabelText("Cómo funcionan los umbrales y los días de alerta"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      /alerta de conteo pendiente/i,
+    );
+    expect(
+      screen.queryByLabelText("Cuándo avisa el sistema"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Cómo funcionan los umbrales"),
+    ).not.toBeInTheDocument();
+  });
+
   it("submits the thresholds in cartons", () => {
     renderModal();
 
