@@ -21,5 +21,6 @@ describe("BranchReportsHelpPage", () => {
     ).toBeTruthy();
     expect(screen.getByText("Preguntas frecuentes")).toBeTruthy();
     expect(screen.getByText("Venta Real")).toBeTruthy();
+    expect(screen.getByText("Ranking de sucursales (solo pollo)")).toBeTruthy();
   });
 });

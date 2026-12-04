@@ -12,6 +12,7 @@ const row = (
   branchId,
   branchName,
   totalSales: 1000,
+  chickenSales: 800,
   totalTickets: 10,
   realTickets: 8,
   avgTicket: 125,
@@ -21,8 +22,8 @@ const row = (
   ticketsWithComplements: 3,
   attachRate: 50,
   daysWithReport: 7,
-  share: 60,
-  salesDelta: 10,
+  chickenShare: 60,
+  chickenSalesDelta: 10,
   missingDays: 0,
   expectedKg: null,
   expectedReportedKg: null,
@@ -45,7 +46,7 @@ const row = (
   ...overrides,
 });
 
-const defaultSort = { key: "totalSales", direction: "desc" } as const;
+const defaultSort = { key: "chickenSales", direction: "desc" } as const;
 
 const table = () => within(screen.getByTestId("ranking-table"));
 const cards = () => within(screen.getByTestId("ranking-cards"));
@@ -80,9 +81,28 @@ describe("BranchRankingTable", () => {
     expect(table().getByText("Sucursal Centro")).toBeTruthy();
     expect(table().getByText("Sucursal Norte")).toBeTruthy();
     expect(table().getByText("4/7 días")).toBeTruthy();
+    expect(
+      table().getByRole("columnheader", { name: /Venta de pollo/ }),
+    ).toBeTruthy();
     expect(table().getByText(/Pollo benef\. \(pzas\)/)).toBeTruthy();
     expect(table().getByText(/Cumplimiento kg/)).toBeTruthy();
     expect(table().getByText(/Merma total \(kg\)/)).toBeTruthy();
+    expect(table().queryByText(/Ticket promedio/)).toBeNull();
+    expect(cards().queryByText(/Ticket promedio/)).toBeNull();
+  });
+
+  it("shows chicken sales instead of total sales", () => {
+    renderTable([
+      row(1, "Sucursal Centro", { totalSales: 1000, chickenSales: 800 }),
+    ]);
+
+    expect(table().getByText("$800.00")).toBeTruthy();
+    expect(table().queryByText("$1,000.00")).toBeNull();
+    expect(
+      table().queryByRole("columnheader", { name: /Venta real/ }),
+    ).toBeNull();
+    expect(cards().getByText("$800.00")).toBeTruthy();
+    expect(cards().queryByText("$1,000.00")).toBeNull();
   });
 
   it("calls onSelectBranch when a table row is clicked", () => {
@@ -94,27 +114,23 @@ describe("BranchRankingTable", () => {
     expect(onSelectBranch).toHaveBeenCalledWith(7, "Sucursal Centro");
   });
 
-  it("notifies sort changes when a sortable header is clicked", () => {
+  it("notifies sort changes when the chicken sales header is clicked", () => {
     const onSortChange = vi.fn();
     renderTable([row(1, "Sucursal Centro")], { onSortChange });
 
-    fireEvent.click(table().getByText(/Ticket promedio/));
+    fireEvent.click(
+      table().getByRole("columnheader", { name: /Venta de pollo/ }),
+    );
 
     expect(onSortChange).toHaveBeenCalledWith({
-      key: "avgTicket",
-      direction: "desc",
+      key: "chickenSales",
+      direction: "asc",
     });
   });
 
   it("notifies sort changes for the remaining sortable headers", () => {
     const onSortChange = vi.fn();
     renderTable([row(1, "Sucursal Centro")], { onSortChange });
-
-    fireEvent.click(table().getByText(/Venta real/));
-    expect(onSortChange).toHaveBeenCalledWith({
-      key: "totalSales",
-      direction: "asc",
-    });
 
     fireEvent.click(table().getByText(/Pollo benef\. \(pzas\)/));
     expect(onSortChange).toHaveBeenCalledWith({
@@ -281,7 +297,7 @@ describe("BranchRankingTable", () => {
 
     fireEvent.click(screen.getByText("Mayor a menor"));
     expect(onSortChange).toHaveBeenCalledWith({
-      key: "totalSales",
+      key: "chickenSales",
       direction: "asc",
     });
   });
@@ -290,13 +306,13 @@ describe("BranchRankingTable", () => {
     const onSortChange = vi.fn();
     renderTable([row(1, "Sucursal Centro")], {
       onSortChange,
-      sort: { key: "totalSales", direction: "asc" },
+      sort: { key: "chickenSales", direction: "asc" },
     });
 
     fireEvent.click(screen.getByText("Menor a mayor"));
 
     expect(onSortChange).toHaveBeenCalledWith({
-      key: "totalSales",
+      key: "chickenSales",
       direction: "desc",
     });
   });
