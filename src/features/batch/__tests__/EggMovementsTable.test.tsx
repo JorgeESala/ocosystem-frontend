@@ -95,7 +95,19 @@ describe("EggMovementsTable - Broken Egg Badge", () => {
 
   it("shows adjustment reason for ADJUSTMENT type", () => {
     renderTable([adjustment]);
-    expect(screen.getByText(/ROTURA/)).toBeInTheDocument();
+    expect(screen.getByText(/Huevo roto/)).toBeInTheDocument();
+  });
+
+  it("shows podrido label for a PODRIDO adjustment", () => {
+    renderTable([
+      {
+        ...adjustment,
+        id: 4,
+        reason: "PODRIDO",
+        concept: "Baja: PODRIDO",
+      },
+    ]);
+    expect(screen.getByText(/Huevo podrido/)).toBeInTheDocument();
   });
 
   it("renders empty state when no movements", () => {
@@ -120,7 +132,7 @@ describe("EggMovementsTable - Broken Egg Badge", () => {
   it("renders multiple movements with different types", () => {
     renderTable([regularSale, brokenEggSale, adjustment]);
     expect(screen.getByText("🥚 Roto")).toBeInTheDocument();
-    expect(screen.getByText(/ROTURA/)).toBeInTheDocument();
+    expect(screen.getByText(/Huevo roto/)).toBeInTheDocument();
     expect(screen.getAllByText("Editar").length).toBeGreaterThanOrEqual(2);
   });
 });
