@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fireEvent,
@@ -179,14 +180,82 @@ describe("EggQualitySection", () => {
     expect(onCedisChange).toHaveBeenCalledWith([2]);
   });
 
-  it("vuelve a consultar si cambia el CEDIS", async () => {
-    const onCedisChange = vi.fn();
-    renderSection(onCedisChange);
+  it("consulta el rango por defecto en semanas completas", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-02T12:00:00-06:00"));
+    try {
+      renderSection();
+      const calls = queryMocks.useWeeklyEggQuality.mock.calls;
+      expect(calls[calls.length - 1]).toEqual([
+        "2026-11-02",
+        "2026-12-06",
+        [1],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
+  it("limpia el proveedor cuando desaparece del nuevo rango", async () => {
+    const { rerender } = renderSection();
+
+    fireEvent.change(screen.getByLabelText("Proveedor del reporte N-C"), {
+      target: { value: "20" },
+    });
+    expect(screen.getAllByText("Proveedor Beta").length).toBeGreaterThan(0);
+
+    queryMocks.useWeeklyEggQuality.mockReturnValue({
+      data: [rows[0]],
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    rerender(
+      <EggQualitySection
+        cedisOptions={[
+          { id: 1, name: "CEDIS Norte" },
+          { id: 2, name: "CEDIS Sur" },
+        ]}
+        selectedCedis={[1]}
+        onCedisChange={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        (
+          screen.getByLabelText(
+            "Proveedor del reporte N-C",
+          ) as HTMLSelectElement
+        ).value,
+      ).toBe("ALL");
+    });
+    expect(screen.getAllByText("Proveedor Alfa").length).toBeGreaterThan(0);
+  });
+
+  it("vuelve a consultar cuando el CEDIS seleccionado cambia", async () => {
+    const Harness = () => {
+      const [selected, setSelected] = useState([1]);
+      return (
+        <EggQualitySection
+          cedisOptions={[
+            { id: 1, name: "CEDIS Norte" },
+            { id: 2, name: "CEDIS Sur" },
+          ]}
+          selectedCedis={selected}
+          onCedisChange={setSelected}
+        />
+      );
+    };
+
+    render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: "CEDIS de huevo" }));
 
-    await waitFor(() =>
-      expect(queryMocks.useWeeklyEggQuality).toHaveBeenCalled(),
-    );
+    await waitFor(() => {
+      const calls = queryMocks.useWeeklyEggQuality.mock.calls;
+      expect(calls[calls.length - 1][2]).toEqual([2]);
+    });
   });
 });

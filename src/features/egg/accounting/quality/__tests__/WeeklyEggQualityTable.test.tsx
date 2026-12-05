@@ -74,7 +74,6 @@ function renderTable(rowsToRender: WeeklyEggQualityRow[]) {
       rows={rowsToRender}
       selectedStart="2026-11-02"
       selectedEnd="2026-11-08"
-      cedisIds={[1]}
     />,
   );
 }
@@ -129,11 +128,47 @@ describe("WeeklyEggQualityTable", () => {
         rows={rows}
         selectedStart="2026-11-04"
         selectedEnd="2026-11-08"
-        cedisIds={[1]}
       />,
     );
 
     expect(screen.getAllByText("Datos parciales").length).toBeGreaterThan(0);
+  });
+
+  it("limita el detalle de la fila a su propio CEDIS", () => {
+    const cedisSur = {
+      ...rows[0],
+      cedisId: 2,
+      cedisName: "CEDIS Sur",
+      supplierId: 30,
+      supplierName: "Proveedor Gamma",
+    };
+    renderTable([...rows, cedisSur]);
+
+    fireEvent.click(screen.getByRole("row", { name: /CEDIS Sur/ }));
+
+    expect(queryMocks.useEggQualityBatches).toHaveBeenCalledWith(
+      "2026-11-02",
+      30,
+      [2],
+      true,
+    );
+  });
+
+  it("explica cuando el filtro de proveedor deja la tabla vacia", () => {
+    render(
+      <WeeklyEggQualityTable
+        rows={[]}
+        selectedStart="2026-11-02"
+        selectedEnd="2026-11-08"
+        hasSupplierFilter
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "No hay bajas de huevo podrido o roto para el proveedor seleccionado en este rango.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("ordena por podrido y luego invierte el orden", () => {

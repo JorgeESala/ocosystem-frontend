@@ -50,7 +50,7 @@ interface Props {
   rows: WeeklyEggQualityRow[];
   selectedStart?: string;
   selectedEnd?: string;
-  cedisIds: number[];
+  hasSupplierFilter?: boolean;
 }
 
 const formatPct = (value: number) =>
@@ -116,9 +116,11 @@ const BatchSubTable = ({
     true,
   );
   const [exporting, setExporting] = useState<"pdf" | "xlsx" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const handleExport = async (kind: "pdf" | "xlsx") => {
     setExporting(kind);
+    setExportError(null);
     try {
       const start = weekStart;
       const end = formatDateToISO(addDays(parseISO(weekStart), 6));
@@ -128,6 +130,8 @@ const BatchSubTable = ({
           : await downloadEggQualityExcel(start, end, supplierId, cedisIds);
       const supplierPart = supplierId == null ? "" : `-prov-${supplierId}`;
       triggerDownload(blob, `nc-huevo-${start}_${end}${supplierPart}.${kind}`);
+    } catch {
+      setExportError("No se pudo exportar esta semana. Intenta de nuevo.");
     } finally {
       setExporting(null);
     }
@@ -171,6 +175,7 @@ const BatchSubTable = ({
             disabled={
               exporting !== null || isLoading || !data || data.length === 0
             }
+            title="Resumen de la semana en PDF"
           >
             {exporting === "pdf" ? (
               <Spinner size="sm" className="mr-1" />
@@ -186,6 +191,7 @@ const BatchSubTable = ({
             disabled={
               exporting !== null || isLoading || !data || data.length === 0
             }
+            title="Detalle de remesas en Excel"
           >
             {exporting === "xlsx" ? (
               <Spinner size="sm" className="mr-1" />
@@ -196,6 +202,12 @@ const BatchSubTable = ({
           </Button>
         </div>
       </div>
+
+      {exportError && (
+        <p role="alert" className="mb-2 text-xs text-red-400">
+          {exportError}
+        </p>
+      )}
 
       {isLoading ? (
         <div className="flex items-center gap-2 p-4 text-xs text-gray-400">
@@ -299,7 +311,7 @@ export const WeeklyEggQualityTable = ({
   rows,
   selectedStart,
   selectedEnd,
-  cedisIds,
+  hasSupplierFilter = false,
 }: Props) => {
   const [sortKey, setSortKey] = useState<SortKey>("supplierName");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
@@ -410,7 +422,9 @@ export const WeeklyEggQualityTable = ({
   if (rows.length === 0) {
     return (
       <p className="p-6 text-center text-sm text-gray-400">
-        No hay bajas de huevo podrido o roto en el rango seleccionado.
+        {hasSupplierFilter
+          ? "No hay bajas de huevo podrido o roto para el proveedor seleccionado en este rango."
+          : "No hay bajas de huevo podrido o roto en el rango seleccionado."}
       </p>
     );
   }
@@ -523,11 +537,24 @@ export const WeeklyEggQualityTable = ({
                   onClick={() => toggleExpanded(row)}
                 >
                   <TableCell className="w-8 text-gray-400">
-                    {isExpanded ? (
-                      <HiChevronDown className="h-4 w-4" />
-                    ) : (
-                      <HiChevronRight className="h-4 w-4" />
-                    )}
+                    <button
+                      type="button"
+                      aria-label={
+                        isExpanded ? "Ocultar remesas" : "Ver remesas"
+                      }
+                      aria-expanded={isExpanded}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        toggleExpanded(row);
+                      }}
+                      className="rounded p-1 hover:bg-gray-700"
+                    >
+                      {isExpanded ? (
+                        <HiChevronDown className="h-4 w-4" />
+                      ) : (
+                        <HiChevronRight className="h-4 w-4" />
+                      )}
+                    </button>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-gray-200">
                     {row.weekStart
@@ -591,7 +618,7 @@ export const WeeklyEggQualityTable = ({
                       <BatchSubTable
                         weekStart={row.weekStart}
                         supplierId={row.supplierId}
-                        cedisIds={cedisIds}
+                        cedisIds={[row.cedisId]}
                       />
                     </TableCell>
                   </TableRow>

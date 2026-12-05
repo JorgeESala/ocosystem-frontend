@@ -26,6 +26,7 @@ export const EggQualityToolbar = ({
   onSupplierChange,
 }: Props) => {
   const [busyAction, setBusyAction] = useState<"pdf" | "xlsx" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const suppliers = useMemo(() => {
     const map = new Map<number, string>();
@@ -49,6 +50,7 @@ export const EggQualityToolbar = ({
 
   const handleExportPdf = async () => {
     setBusyAction("pdf");
+    setExportError(null);
     try {
       const blob = await downloadEggQualityPdf(
         startDate,
@@ -57,6 +59,8 @@ export const EggQualityToolbar = ({
         cedisIds,
       );
       triggerDownload(blob, filename("pdf"));
+    } catch {
+      setExportError("No se pudo exportar el PDF. Intenta de nuevo.");
     } finally {
       setBusyAction(null);
     }
@@ -64,6 +68,7 @@ export const EggQualityToolbar = ({
 
   const handleExportExcel = async () => {
     setBusyAction("xlsx");
+    setExportError(null);
     try {
       const blob = await downloadEggQualityExcel(
         startDate,
@@ -72,6 +77,8 @@ export const EggQualityToolbar = ({
         cedisIds,
       );
       triggerDownload(blob, filename("xlsx"));
+    } catch {
+      setExportError("No se pudo exportar el Excel. Intenta de nuevo.");
     } finally {
       setBusyAction(null);
     }
@@ -134,6 +141,12 @@ export const EggQualityToolbar = ({
           Monto al costo por pieza de cada remesa
         </span>
       </Tooltip>
+
+      {exportError && (
+        <p role="alert" className="w-full text-xs text-red-400">
+          {exportError}
+        </p>
+      )}
     </div>
   );
 };

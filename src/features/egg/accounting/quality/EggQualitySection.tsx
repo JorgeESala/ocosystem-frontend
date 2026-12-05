@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { endOfISOWeek, startOfISOWeek, subDays } from "date-fns";
+import { useEffect, useMemo, useState } from "react";
+import { endOfISOWeek, startOfDay, startOfISOWeek, subDays } from "date-fns";
 import DateRangePicker from "@/components/DateRangePicker";
 import { EntityMultiSelect } from "@/components/EntityMultiSelect";
 import { AccountingErrorAlert } from "@/features/accounting/components/AccountingErrorAlert";
@@ -18,7 +18,7 @@ interface Props {
 }
 
 const snapToFullWeeks = (): DateRange => {
-  const end = endOfISOWeek(new Date());
+  const end = startOfDay(endOfISOWeek(new Date()));
   const start = startOfISOWeek(subDays(end, 30));
   return { start, end };
 };
@@ -34,9 +34,7 @@ export const EggQualitySection = ({
   onCedisChange,
 }: Props) => {
   const defaultRange = useMemo(() => snapToFullWeeks(), []);
-  const [dateRange, setDateRange] = useState<DateRange>(() =>
-    snapToFullWeeks(),
-  );
+  const [dateRange, setDateRange] = useState<DateRange>(defaultRange);
   const [supplierId, setSupplierId] = useState<number | null>(null);
 
   const startIso = formatDateToISO(dateRange.start);
@@ -49,6 +47,15 @@ export const EggQualitySection = ({
     error,
     refetch,
   } = useWeeklyEggQuality(startIso, endIso, selectedCedis);
+
+  useEffect(() => {
+    if (
+      supplierId != null &&
+      !data.some((row) => row.supplierId === supplierId)
+    ) {
+      setSupplierId(null);
+    }
+  }, [data, supplierId]);
 
   const filteredRows =
     supplierId == null
@@ -94,7 +101,7 @@ export const EggQualitySection = ({
               onClick={() => setDateRange(snapToFullWeeks())}
               className="mb-2 text-xs text-blue-400 hover:underline"
             >
-              Restablecer (ultimas 5 semanas)
+              Restablecer (últimas 5 semanas)
             </button>
           )}
         </div>
@@ -112,7 +119,8 @@ export const EggQualitySection = ({
       <p className="text-xs text-gray-500 italic">
         Reporte N-C (nota de crédito) por huevo podrido y roto. Agrupado por
         semana de la remesa, CEDIS y proveedor. El monto se calcula al costo por
-        pieza de cada remesa y no genera movimientos contables.
+        pieza de cada remesa y no genera movimientos contables. El porcentaje
+        total se calcula sobre las piezas recibidas de las remesas mostradas.
       </p>
 
       {isLoading ? (
@@ -133,7 +141,7 @@ export const EggQualitySection = ({
               rows={filteredRows}
               selectedStart={startIso}
               selectedEnd={endIso}
-              cedisIds={selectedCedis}
+              hasSupplierFilter={supplierId != null}
             />
           </div>
         </>

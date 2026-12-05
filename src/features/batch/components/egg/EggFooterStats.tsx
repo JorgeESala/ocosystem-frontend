@@ -105,9 +105,10 @@ export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
             tooltipDesc={
               <>
                 <p>
-                  Porcentaje de piezas que se han dado de baja por daño, rotura
-                  o podredumbre respecto al inventario inicial. Si supera el
-                  1.5%, indica un problema de manejo en bodega.
+                  Porcentaje de piezas que se han dado de baja por cualquier
+                  motivo (daño, rotura, podredumbre, merma o consumo) respecto
+                  al inventario inicial. Si supera el 1.5%, indica un problema
+                  de manejo en bodega.
                 </p>
                 <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
                 <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">

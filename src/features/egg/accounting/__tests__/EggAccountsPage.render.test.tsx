@@ -196,6 +196,7 @@ describe("EggAccountsPage", () => {
   });
 
   it("renders the N-C report when the mode is N_C", () => {
+    queries.useOpenAccounts.mockClear();
     render(
       <MemoryRouter initialEntries={["/business/huevo/accounting?mode=N_C"]}>
         <EggAccountsPage />
@@ -209,5 +210,10 @@ describe("EggAccountsPage", () => {
     expect(
       screen.queryByRole("button", { name: "Crear cuenta" }),
     ).not.toBeInTheDocument();
+    const calls = queries.useOpenAccounts.mock.calls as unknown as Array<
+      [unknown, boolean]
+    >;
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every(([, enabled]) => enabled === false)).toBe(true);
   });
 });

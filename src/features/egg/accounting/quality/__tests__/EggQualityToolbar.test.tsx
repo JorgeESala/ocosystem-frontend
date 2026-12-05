@@ -122,4 +122,17 @@ describe("EggQualityToolbar", () => {
       screen.getByRole("button", { name: /Exportar Excel/ }),
     ).toBeDisabled();
   });
+
+  it("muestra un error si falla la exportacion", async () => {
+    apiMocks.downloadEggQualityPdf.mockRejectedValue(new Error("network"));
+    renderToolbar();
+
+    fireEvent.click(screen.getByRole("button", { name: /Exportar PDF/ }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "No se pudo exportar el PDF. Intenta de nuevo.",
+      ),
+    );
+  });
 });
