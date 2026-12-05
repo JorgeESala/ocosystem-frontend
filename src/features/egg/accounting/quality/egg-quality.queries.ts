@@ -11,6 +11,7 @@ export const useWeeklyEggQuality = (
   useQuery<WeeklyEggQualityRow[]>({
     queryKey: eggQualityKeys.weekly(startDate, endDate, cedisIds),
     queryFn: () => getWeeklyEggQuality(startDate, endDate, cedisIds),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useEggQualityBatches = (

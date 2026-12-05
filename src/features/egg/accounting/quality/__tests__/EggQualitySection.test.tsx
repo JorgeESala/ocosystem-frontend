@@ -196,6 +196,38 @@ describe("EggQualitySection", () => {
     }
   });
 
+  it("mantiene el proveedor mientras recarga", () => {
+    const { rerender } = renderSection();
+
+    fireEvent.change(screen.getByLabelText("Proveedor del reporte N-C"), {
+      target: { value: "20" },
+    });
+
+    queryMocks.useWeeklyEggQuality.mockReturnValue({
+      data: rows,
+      isLoading: true,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    rerender(
+      <EggQualitySection
+        cedisOptions={[
+          { id: 1, name: "CEDIS Norte" },
+          { id: 2, name: "CEDIS Sur" },
+        ]}
+        selectedCedis={[1]}
+        onCedisChange={vi.fn()}
+      />,
+    );
+
+    expect(
+      (screen.getByLabelText("Proveedor del reporte N-C") as HTMLSelectElement)
+        .value,
+    ).toBe("20");
+  });
+
   it("limpia el proveedor cuando desaparece del nuevo rango", async () => {
     const { rerender } = renderSection();
 

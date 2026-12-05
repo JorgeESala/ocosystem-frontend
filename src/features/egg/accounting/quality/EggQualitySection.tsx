@@ -51,11 +51,13 @@ export const EggQualitySection = ({
   useEffect(() => {
     if (
       supplierId != null &&
+      !isLoading &&
+      !isError &&
       !data.some((row) => row.supplierId === supplierId)
     ) {
       setSupplierId(null);
     }
-  }, [data, supplierId]);
+  }, [data, supplierId, isLoading, isError]);
 
   const filteredRows =
     supplierId == null
