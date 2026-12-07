@@ -19,6 +19,11 @@ const batchMocks = vi.hoisted(() => ({
   updateSaleMutate: vi.fn(),
 }));
 
+const adjustmentMocks = vi.hoisted(() => ({
+  createAdjustmentMutate: vi.fn(),
+  updateAdjustmentMutate: vi.fn(),
+}));
+
 const clientMocks = vi.hoisted(() => ({
   useClients: vi.fn(),
   useCreateClient: vi.fn(),
@@ -61,8 +66,12 @@ vi.mock("../api/batch.queries", () => ({
 }));
 
 vi.mock("../api/batch.adjustments.queries", () => ({
-  useCreateAdjustment: vi.fn(() => ({ mutate: vi.fn() })),
-  useUpdateBatchAdjustment: vi.fn(() => ({ mutate: vi.fn() })),
+  useCreateAdjustment: vi.fn(() => ({
+    mutate: adjustmentMocks.createAdjustmentMutate,
+  })),
+  useUpdateBatchAdjustment: vi.fn(() => ({
+    mutate: adjustmentMocks.updateAdjustmentMutate,
+  })),
 }));
 
 beforeEach(() => {
@@ -590,7 +599,10 @@ describe("BatchMovementModal - ventas vacías", () => {
 
   it("no guarda una venta de huevo sin cajas, casilleros ni piezas", async () => {
     const qc = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
     render(
       <QueryClientProvider client={qc}>
@@ -624,7 +636,10 @@ describe("BatchMovementModal - ventas vacías", () => {
 
   it("no guarda una venta de pollo sin cantidad ni monto", async () => {
     const qc = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
     render(
       <QueryClientProvider client={qc}>
@@ -656,5 +671,70 @@ describe("BatchMovementModal - ventas vacías", () => {
       ).toBeInTheDocument(),
     );
     expect(batchMocks.updateSaleMutate).not.toHaveBeenCalled();
+  });
+});
+
+describe("BatchMovementModal - Motivo huevo podrido", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("muestra huevo podrido en las bajas de huevo", () => {
+    renderModal(eggBatch);
+    fireEvent.click(screen.getByLabelText("Baja / Ajuste"));
+    expect(screen.getByText("Huevo podrido")).toBeInTheDocument();
+    expect(screen.getByText("Huevo roto / Daño")).toBeInTheDocument();
+  });
+
+  it("no muestra huevo podrido en las bajas de pollo vivo", () => {
+    renderModal(chickenBatch);
+    fireEvent.click(screen.getByLabelText("Baja / Ajuste"));
+    expect(screen.queryByText("Huevo podrido")).not.toBeInTheDocument();
+  });
+
+  it("envía el motivo PODRIDO al registrar la baja", async () => {
+    renderModal(eggBatch);
+    fireEvent.click(screen.getByLabelText("Baja / Ajuste"));
+
+    const reasonOption = screen.getByText("Huevo podrido");
+    const reasonSelect = reasonOption.closest("select");
+    expect(reasonSelect).not.toBeNull();
+    fireEvent.change(reasonSelect as HTMLSelectElement, {
+      target: { value: "PODRIDO" },
+    });
+
+    const quantityInput = document.querySelector(
+      'input[name="quantity"]',
+    ) as HTMLInputElement | null;
+    expect(quantityInput).not.toBeNull();
+    fireEvent.change(quantityInput as HTMLInputElement, {
+      target: { value: "10" },
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirmar Movimiento" }),
+    );
+
+    await waitFor(() =>
+      expect(adjustmentMocks.createAdjustmentMutate).toHaveBeenCalledTimes(1),
+    );
+    expect(adjustmentMocks.createAdjustmentMutate.mock.calls[0][0].reason).toBe(
+      "PODRIDO",
+    );
+  });
+
+  it("preselecciona PODRIDO al editar una baja existente", () => {
+    renderEditModal({
+      id: 12,
+      type: "ADJUSTMENT",
+      date: "2026-01-15",
+      quantity: "10",
+      weight: 0,
+      reason: "PODRIDO",
+      metadata: {},
+    });
+
+    const option = screen.getByText("Huevo podrido") as HTMLOptionElement;
+    expect(option.selected).toBe(true);
   });
 });

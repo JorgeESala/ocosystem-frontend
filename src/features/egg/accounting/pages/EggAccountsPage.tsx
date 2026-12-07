@@ -56,6 +56,7 @@ import {
   expandRangeToInclude,
   resolveAccountDateRange,
 } from "../utils/accountDateRange";
+import { EggQualitySection } from "../quality/EggQualitySection";
 
 const PAGE_SIZE = 20;
 
@@ -63,6 +64,7 @@ const VIEW_DESCRIPTIONS: Record<EggAccountingView, string> = {
   RECEIVABLE: "Consulta quién te debe y desde cuándo.",
   COLLECTIONS: "Registra los cobros del día, por cliente o por ruta.",
   PAYABLE: "Consulta a quién le debes y qué está pendiente.",
+  N_C: "Notas de crédito por huevo podrido y roto, por CEDIS, proveedor y semana.",
   FINANCIAL:
     "Foto financiera por CEDIS. Es una vista de solo lectura; para pagar o crear cuentas usa Por cobrar o Por pagar.",
 };
@@ -255,6 +257,7 @@ export const EggAccountsPage = () => {
   const payable = viewMode === "PAYABLE";
   const isCollections = viewMode === "COLLECTIONS";
   const isFinancial = viewMode === "FINANCIAL";
+  const isQuality = viewMode === "N_C";
   const [showFinancialDates, setShowFinancialDates] = useState(false);
 
   const handleSetViewMode = (next: EggAccountingView) => {
@@ -266,6 +269,11 @@ export const EggAccountsPage = () => {
       setSelectedSuppliers([]);
     } else if (next === "PAYABLE") {
       setSelectedClients([]);
+    } else if (next === "N_C") {
+      setSelectedClients([]);
+      setSelectedSuppliers([]);
+      setSearch("");
+      setAccountStatus("OPEN");
     }
   };
 
@@ -325,7 +333,7 @@ export const EggAccountsPage = () => {
     isError: accountsError,
     error: accountsErrorDetail,
     refetch: refetchAccounts,
-  } = useOpenAccounts(queryParams, !isCollections);
+  } = useOpenAccounts(queryParams, !isCollections && !isQuality);
 
   const paymentFirstPrimaryParams = receivable
     ? {
@@ -350,11 +358,14 @@ export const EggAccountsPage = () => {
   const {
     data: paymentFirstPrimary = [],
     isLoading: paymentFirstPrimaryLoading,
-  } = useOpenAccounts(paymentFirstPrimaryParams, !isCollections);
+  } = useOpenAccounts(paymentFirstPrimaryParams, !isCollections && !isQuality);
   const {
     data: paymentFirstSecondary = [],
     isLoading: paymentFirstSecondaryLoading,
-  } = useOpenAccounts(paymentFirstSecondaryParams, !isCollections);
+  } = useOpenAccounts(
+    paymentFirstSecondaryParams,
+    !isCollections && !isQuality,
+  );
 
   const filtered = useMemo(
     () =>
@@ -455,7 +466,8 @@ export const EggAccountsPage = () => {
             Contabilidad de Huevo
           </h1>
           <p className="text-sm text-slate-400">
-            Cuentas por cobrar, cobros del día y pagos de los CEDIS de huevo
+            Cuentas por cobrar, cobros del día, pagos y notas de crédito de los
+            CEDIS de huevo
           </p>
         </div>
 
@@ -519,6 +531,7 @@ export const EggAccountsPage = () => {
         {tabButton("RECEIVABLE", "Por cobrar")}
         {tabButton("COLLECTIONS", "Cobrar")}
         {tabButton("PAYABLE", "Por pagar")}
+        {tabButton("N_C", "N-C")}
         {tabButton("FINANCIAL", "Resumen")}
       </div>
 
@@ -552,6 +565,12 @@ export const EggAccountsPage = () => {
 
       {isCollections ? (
         <CobranzaWorkbench onSuccessToast={setToastMessage} />
+      ) : isQuality ? (
+        <EggQualitySection
+          cedisOptions={eggCedisOptions}
+          selectedCedis={selectedCedis}
+          onCedisChange={setSelectedCedis}
+        />
       ) : isFinancial ? (
         <CedisFinancialSummary
           cedisIds={selectedCedis.length > 0 ? selectedCedis : undefined}

@@ -949,7 +949,14 @@ export const BatchMovementModal: React.FC<{
                 <option value="">Seleccione motivo...</option>
                 <option value="MERMA">Merma por Peso (Deshidratación)</option>
                 <option value="MUERTE">Muerte / Descarte</option>
-                <option value="ROTURA">Rotura / Daño</option>
+                {batch.type === "EGG" ? (
+                  <>
+                    <option value="ROTURA">Huevo roto / Daño</option>
+                    <option value="PODRIDO">Huevo podrido</option>
+                  </>
+                ) : (
+                  <option value="ROTURA">Rotura / Daño</option>
+                )}
                 <option value="CONSUMO">Consumo Interno</option>
               </Select>
             </div>
