@@ -101,7 +101,7 @@ export const BranchesAccountingSummary = ({
             <span
               key={m.branchId}
               className="inline-flex items-center gap-1 rounded-full bg-gray-800 px-2.5 py-1 text-[11px] text-gray-300"
-              title={`Deuda: ${formatMXN(m.debt)} · Por recibir: ${formatMXN(m.pendingAmount)} · Inventario: ${formatMXN(m.inventoryValue)}`}
+              title={`Deuda: ${formatMXN(m.debt)} · Ventas sin entrega: ${formatMXN(m.pendingAmount)} · Inventario: ${formatMXN(m.inventoryValue)}`}
             >
               <span className="font-medium text-white">{m.branchName}</span>
               <span
@@ -138,13 +138,13 @@ export const BranchesAccountingSummary = ({
 
         <div className="rounded-lg border border-yellow-900/40 bg-yellow-950/20 p-5">
           <p className="text-[10px] font-medium tracking-wider text-yellow-300 uppercase">
-            Por recibir
+            Ventas sin entrega
           </p>
           <p className="mt-2 text-3xl font-bold text-white">
             {formatMXN(totalPending)}
           </p>
           <p className="text-[11px] text-gray-400">
-            Ventas sin recibir en oficina
+            Ventas sin recepción de efectivo
           </p>
         </div>
 
@@ -186,7 +186,7 @@ export const BranchesAccountingSummary = ({
           <TableHead>
             <TableHeadCell>Sucursal</TableHeadCell>
             <TableHeadCell>Deuda</TableHeadCell>
-            <TableHeadCell>Por recibir</TableHeadCell>
+            <TableHeadCell>Ventas sin entrega</TableHeadCell>
             <TableHeadCell>Inventario</TableHeadCell>
             <TableHeadCell>Balance neto</TableHeadCell>
           </TableHead>

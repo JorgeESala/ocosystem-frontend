@@ -175,6 +175,7 @@ interface BatchSaleItemApi {
   saleTotal: string;
   date: string;
   officeReceived: boolean;
+  cashReceiptId?: number | null;
 }
 
 export interface BranchesBatchSale {
@@ -191,6 +192,7 @@ export interface BranchesBatchSale {
   saleTotal: number;
   date: string;
   officeReceived: boolean;
+  cashReceiptId: number | null;
 }
 
 export const mapBranchSale = (raw: BatchSaleItemApi): BranchesBatchSale => ({
@@ -207,6 +209,7 @@ export const mapBranchSale = (raw: BatchSaleItemApi): BranchesBatchSale => ({
   saleTotal: toNumber(raw.saleTotal),
   date: raw.date,
   officeReceived: Boolean(raw.officeReceived),
+  cashReceiptId: raw.cashReceiptId ?? null,
 });
 
 export interface BatchSaleCreateRequest {
@@ -305,7 +308,6 @@ export type Frequency =
   | "weekly"
   | "weekly_custom"
   | "monthly"
-  | "monthly_custom"
   | "yearly";
 
 export interface WeeklyReport {

@@ -17,6 +17,7 @@ interface BranchSaleItemApi {
   saleTotal: string;
   date: string;
   officeReceived: boolean;
+  cashReceiptId?: number | null;
 }
 
 interface BranchSaleResponseApi {
@@ -35,6 +36,7 @@ interface BranchSaleResponseApi {
   kgTotal?: string;
   kgGut?: string;
   officeReceived?: boolean;
+  cashReceiptId?: number | null;
 }
 
 const toNumber = (v: string | number | null | undefined): number => {
@@ -57,6 +59,7 @@ const mapItem = (raw: BranchSaleItemApi): BranchesBatchSale => ({
   saleTotal: toNumber(raw.saleTotal),
   date: raw.date,
   officeReceived: Boolean(raw.officeReceived),
+  cashReceiptId: raw.cashReceiptId ?? null,
 });
 
 const mapResponse = (raw: BranchSaleResponseApi): BranchesBatchSale => ({
@@ -73,6 +76,7 @@ const mapResponse = (raw: BranchSaleResponseApi): BranchesBatchSale => ({
   saleTotal: toNumber(raw.saleTotal),
   date: raw.saleDate,
   officeReceived: Boolean(raw.officeReceived),
+  cashReceiptId: raw.cashReceiptId ?? null,
 });
 
 export const salesApi = {

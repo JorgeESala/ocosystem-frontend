@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { Spinner, Alert, Tooltip } from "flowbite-react";
 import {
   HiArrowUp,
@@ -8,7 +9,6 @@ import {
 } from "react-icons/hi";
 import { GiFeather } from "react-icons/gi";
 import type { Batch, Branch, BranchesBatchSale } from "@/services/api";
-import { useMarkCuentasReceived } from "./api/sales.queries";
 import { getCuentaKey, type PendingCuenta } from "./utils/cuenta";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { formatHumanDate } from "@/utils/date.utils";
@@ -235,7 +235,7 @@ export const BranchGlobalSummary: React.FC<BranchGlobalSummaryProps> = ({
               : "bg-gray-900 text-gray-400 hover:bg-gray-700 hover:text-white"
           }`}
         >
-          Cuentas pendientes
+          Ventas sin entrega
         </button>
         <button
           onClick={() => setActiveTab("available")}
@@ -332,7 +332,7 @@ const PendingTab: React.FC<PendingTabProps> = ({
         <div className="flex flex-wrap items-end gap-4">
           <div>
             <p className="text-[10px] font-medium tracking-wider text-red-300 uppercase">
-              Cuentas sin recibir
+              Ventas sin entrega
             </p>
             <p className="text-2xl font-bold text-white">
               {count.toLocaleString("es-MX")}
@@ -341,10 +341,12 @@ const PendingTab: React.FC<PendingTabProps> = ({
           </div>
           <div className="border-l border-gray-700 pl-4">
             <p className="text-[10px] font-medium tracking-wider text-red-300 uppercase">
-              Monto pendiente
+              Monto sin entrega
             </p>
             <p className="text-2xl font-bold text-white">{formatMXN(amount)}</p>
-            <p className="text-[11px] text-gray-400">por cobrar en oficina</p>
+            <p className="text-[11px] text-gray-400">
+              ventas sin recepción de efectivo
+            </p>
           </div>
         </div>
 
@@ -372,7 +374,8 @@ const PendingTab: React.FC<PendingTabProps> = ({
 
       {!isLoading && totalSalesLoaded > 0 && cuentas.length === 0 && (
         <p className="rounded-md border border-green-900/40 bg-green-950/20 p-3 text-center text-sm text-green-300">
-          Todas las ventas de este periodo ya fueron recibidas en oficina.
+          Todas las ventas de este periodo tienen una recepción de efectivo
+          registrada.
         </p>
       )}
 
@@ -404,22 +407,13 @@ const PendingCuentaRow: React.FC<PendingCuentaRowProps> = ({
   onSelectSale,
 }) => {
   const [expanded, setExpanded] = useState(false);
-  const { mutateAsync: markReceived, isPending } = useMarkCuentasReceived();
+  const { slug } = useParams();
 
   const total = cuenta.sales.reduce((sum, s) => sum + s.sale.saleTotal, 0);
   const isMerged = cuenta.sales.length > 1;
   const firstBatchId = cuenta.sales[0].batchId;
   const branchName = resolveBranchName(branches, cuenta.branchId);
   const uniqueBranchCount = new Set(cuenta.sales.map((s) => s.batchId)).size;
-
-  const handleMarkReceived = async () => {
-    await markReceived(
-      cuenta.sales.map((s) => ({
-        saleId: s.sale.id,
-        batchId: s.batchId,
-      })),
-    );
-  };
 
   return (
     <li className="px-3 py-2 text-sm transition-colors hover:bg-gray-700/40">
@@ -468,13 +462,12 @@ const PendingCuentaRow: React.FC<PendingCuentaRowProps> = ({
             <span>Ir a la venta</span>
             <HiArrowUp size={12} />
           </button>
-          <button
-            onClick={handleMarkReceived}
-            disabled={isPending}
-            className="flex items-center gap-1 rounded-md bg-green-600 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+          <Link
+            to={`/business/${slug}/cobranza?branch=${cuenta.branchId ?? ""}`}
+            className="flex items-center gap-1 rounded-md bg-green-600 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-green-700"
           >
-            {isPending ? "Guardando..." : "Marcar recibida"}
-          </button>
+            Registrar en Cobranza
+          </Link>
         </div>
       </div>
 

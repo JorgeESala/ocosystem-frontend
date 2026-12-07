@@ -9,10 +9,7 @@ import { type Batch, type Branch } from "../../../services/api";
 import { BatchSalesTable } from "./BatchSalesTable";
 import SaleEntryForm from "../../../components/SaleEntryForm";
 import BatchEntryForm from "./BatchEntryForm";
-import {
-  useSalesByBatch,
-  useUpdateSaleOfficeStatus,
-} from "./api/sales.queries";
+import { useSalesByBatch } from "./api/sales.queries";
 import { salesKeys } from "./api/sales.keys";
 import { useBatchAdjustments } from "../api/batch.queries";
 import { batchKeys } from "../api/batch.keys";
@@ -77,19 +74,6 @@ export const BatchRow: React.FC<BatchRowProps> = ({
       color: `hsl(${hue}, 80%, 45%)`,
     };
   }
-  const { mutateAsync: updateOfficeStatus } = useUpdateSaleOfficeStatus(
-    batch.id,
-  );
-
-  const handleToggleOfficeStatus = async (
-    saleId: number,
-    currentStatus: boolean,
-  ) => {
-    await updateOfficeStatus({
-      saleId: Number(saleId),
-      officeReceived: !currentStatus,
-    });
-  };
   const handleSaleCreated = async () => {
     await queryClient.invalidateQueries({
       queryKey: salesKeys.list(slug, batch.id),
@@ -230,7 +214,6 @@ export const BatchRow: React.FC<BatchRowProps> = ({
               sales={sales}
               adjustments={adjustments}
               cuentaCounts={cuentaCounts}
-              onToggleOfficeStatus={handleToggleOfficeStatus}
             />
           )}
         </div>
