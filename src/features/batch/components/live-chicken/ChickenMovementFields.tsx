@@ -70,8 +70,11 @@ export const ChickenMovementFields: React.FC<ChickenFieldsProps> = ({
     <>
       {/* 1. Cabezas (Aves) */}
       <div className="col-span-2 sm:col-span-1">
-        <Label className="mb-2 block">Cabezas (Aves)</Label>
+        <Label className="mb-2 block" htmlFor="chicken-quantity">
+          Cabezas (Aves)
+        </Label>
         <TextInput
+          id="chicken-quantity"
           type="number"
           {...register("quantity", { required: true })}
         />

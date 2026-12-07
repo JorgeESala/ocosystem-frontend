@@ -190,10 +190,60 @@ describe("TripInlineRow - ventas del viaje", () => {
     );
 
     expect(await screen.findByText("Ventas viaje")).toBeInTheDocument();
-    expect(screen.getByText("$300.00")).toBeInTheDocument();
+    expect(screen.getAllByText("$300.00").length).toBeGreaterThan(0);
     expect(await screen.findByText("RONELI")).toBeInTheDocument();
     expect(
       await screen.findByText("Esperanza (otra remesa)"),
     ).toBeInTheDocument();
+  });
+
+  it("muestra el total de aves en el encabezado y en el subtotal del viaje", async () => {
+    mocks.tripSales = [currentMovement, otherBatchSale];
+
+    render(
+      <TripInlineRow
+        unitType="LIVE_CHICKEN"
+        currentBatchId={130}
+        group={group}
+        tripId={76}
+        renderSaleColumns={(movement) => <span>{movement.clientName}</span>}
+        renderHeaderColumns={() => <span>Encabezado</span>}
+      />,
+    );
+
+    expect(await screen.findAllByText("Aves")).toHaveLength(2);
+    expect(screen.getAllByText("20")).toHaveLength(2);
+  });
+
+  it("muestra el total de aves en la recogida en CEDIS", () => {
+    mocks.tripSales = [];
+
+    const pickupGroup: TripGroup = {
+      ...group,
+      key: "__pickup__",
+      tripId: null,
+      trip: null,
+      movements: [currentMovement],
+      totals: {
+        kgSold: 15,
+        kgSent: 15.5,
+        totalPieces: 10,
+        saleTotal: 100,
+        salesCount: 1,
+      },
+    };
+
+    render(
+      <TripInlineRow
+        unitType="LIVE_CHICKEN"
+        currentBatchId={130}
+        group={pickupGroup}
+        renderSaleColumns={(movement) => <span>{movement.clientName}</span>}
+        renderHeaderColumns={() => <span>Encabezado</span>}
+      />,
+    );
+
+    expect(screen.getByText("Aves")).toBeInTheDocument();
+    expect(screen.getByText("10")).toBeInTheDocument();
   });
 });

@@ -123,6 +123,16 @@ export const BatchMovementModal: React.FC<{
   const watchIsPickup = watch("isPickup") === true;
   const watchRouteId = watch("routeId");
   const watchSaleDate = watch("saleDate");
+  const watchQuantity = Number(watch("quantity") || 0);
+  const availableAves =
+    Number(batch.remainingQuantity || 0) +
+    (isEditing && initialData?.type === "SALE"
+      ? Number(initialData.quantity || 0)
+      : 0);
+  const exceedsAvailableAves =
+    batch.type === "LIVE_CHICKEN" &&
+    watchMovementType === "SALE" &&
+    watchQuantity > availableAves;
   const { data: orderSheet } = useRouteOrderSheet(
     Number(watchRouteId) || null,
     watchSaleDate || null,
@@ -979,6 +989,21 @@ export const BatchMovementModal: React.FC<{
               batch={batch}
             />
           </div>
+
+          {batch.type === "LIVE_CHICKEN" && watchMovementType === "SALE" && (
+            <div className="col-span-2 rounded-lg border border-gray-700 bg-gray-900/40 px-3 py-2 text-xs text-gray-300">
+              <p>
+                Disponible en remesa: {availableAves.toLocaleString("es-MX")}{" "}
+                aves
+              </p>
+              {exceedsAvailableAves && (
+                <p className="mt-1 font-medium text-amber-300">
+                  La venta supera las aves disponibles en la remesa (
+                  {availableAves.toLocaleString("es-MX")} aves).
+                </p>
+              )}
+            </div>
+          )}
 
           {/* 6. Total de Venta */}
           {watchMovementType === "SALE" && (

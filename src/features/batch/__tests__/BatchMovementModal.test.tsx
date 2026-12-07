@@ -586,6 +586,82 @@ describe("BatchMovementModal - Recogida en CEDIS", () => {
   });
 });
 
+describe("BatchMovementModal - disponibilidad de aves", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("muestra las aves disponibles en la remesa", () => {
+    renderModal(chickenBatch);
+
+    expect(
+      screen.getByText(/Disponible en remesa: 692 aves/),
+    ).toBeInTheDocument();
+  });
+
+  it("avisa cuando la venta supera las aves disponibles", () => {
+    renderModal(chickenBatch);
+
+    fireEvent.change(screen.getByLabelText("Cabezas (Aves)"), {
+      target: { value: "700" },
+    });
+
+    expect(
+      screen.getByText(/supera las aves disponibles en la remesa/i),
+    ).toBeInTheDocument();
+  });
+
+  it("no muestra la disponibilidad de aves en remesas de huevo", () => {
+    renderModal(eggBatch);
+
+    expect(screen.queryByText(/Disponible en remesa/)).not.toBeInTheDocument();
+  });
+
+  it("suma la venta actual a la disponibilidad al editar", () => {
+    const qc = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <BatchMovementModal
+          batch={chickenBatch}
+          onClose={vi.fn()}
+          initialData={{
+            id: 10,
+            type: "SALE",
+            date: "2026-01-15",
+            quantity: "100",
+            weight: "200",
+            kgSent: "200",
+            saleTotal: "4000",
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      screen.getByText(/Disponible en remesa: 792 aves/),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Cabezas (Aves)"), {
+      target: { value: "800" },
+    });
+    expect(
+      screen.getByText(/supera las aves disponibles en la remesa/i),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Cabezas (Aves)"), {
+      target: { value: "750" },
+    });
+    expect(
+      screen.queryByText(/supera las aves disponibles en la remesa/i),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("BatchMovementModal - ventas vacías", () => {
   beforeEach(() => {
     vi.clearAllMocks();

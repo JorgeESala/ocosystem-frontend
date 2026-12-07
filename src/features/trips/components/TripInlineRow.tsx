@@ -450,9 +450,19 @@ export default function TripInlineRow({
               {formatMXN(headerTotals.saleTotal)}
             </p>
           </div>
+          {!isEgg && (
+            <div>
+              <p className="text-[10px] tracking-wider text-slate-500 uppercase">
+                Aves
+              </p>
+              <p className="font-mono font-semibold text-white">
+                {Math.round(headerTotals.totalPieces).toLocaleString("es-MX")}
+              </p>
+            </div>
+          )}
           <div>
             <p className="text-[10px] tracking-wider text-slate-500 uppercase">
-              {isEgg ? "Piezas" : "Vendido"}
+              {isEgg ? "Piezas" : "Kg vendidos"}
             </p>
             {isEgg ? (
               <EggQuantityDisplay totalPieces={headerTotals.totalPieces} />
@@ -553,7 +563,7 @@ export default function TripInlineRow({
                     label="Total"
                     totals={headerTotals}
                     isEgg={isEgg}
-                    className="border-t border-slate-700/60 bg-slate-950/50"
+                    className="border-t border-slate-700/60 bg-slate-950/50 px-3 py-2"
                   />
                 </div>
               ) : (
@@ -593,6 +603,12 @@ export default function TripInlineRow({
                       </div>
                     </div>
                   )}
+                  <SubtotalBar
+                    label="Total"
+                    totals={headerTotals}
+                    isEgg={isEgg}
+                    className="border-t border-slate-700/60 bg-slate-950/50 px-3 py-2"
+                  />
                 </div>
               )}
             </>
@@ -689,9 +705,19 @@ function SubtotalBar({
           {formatMXN(totals.saleTotal)}
         </p>
       </div>
+      {!isEgg && (
+        <div>
+          <p className="text-[10px] tracking-wider text-slate-500 uppercase">
+            Aves
+          </p>
+          <p className="font-mono font-semibold text-white">
+            {Math.round(totals.totalPieces).toLocaleString("es-MX")}
+          </p>
+        </div>
+      )}
       <div>
         <p className="text-[10px] tracking-wider text-slate-500 uppercase">
-          {isEgg ? "Piezas" : "Vendido"}
+          {isEgg ? "Piezas" : "Kg vendidos"}
         </p>
         {isEgg ? (
           <EggQuantityDisplay totalPieces={totals.totalPieces} />
@@ -952,9 +978,19 @@ function PickupSalesSection({
               {formatMXN(group.totals.saleTotal)}
             </p>
           </div>
+          {!isEgg && (
+            <div>
+              <p className="text-[10px] tracking-wider text-slate-500 uppercase">
+                Aves
+              </p>
+              <p className="font-mono font-semibold text-white">
+                {Math.round(group.totals.totalPieces).toLocaleString("es-MX")}
+              </p>
+            </div>
+          )}
           <div>
             <p className="text-[10px] tracking-wider text-slate-500 uppercase">
-              {isEgg ? "Piezas" : "Vendido"}
+              {isEgg ? "Piezas" : "Kg vendidos"}
             </p>
             {isEgg ? (
               <EggQuantityDisplay totalPieces={group.totals.totalPieces} />
