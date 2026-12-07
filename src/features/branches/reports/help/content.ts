@@ -27,7 +27,18 @@ export const REPORTS_METRICS: HelpMetric[] = [
       "Suma de las ventas al público del periodo. No incluye Merma ni Matados.",
     details: [
       "Las cancelaciones se restan del total.",
-      "Es la base del ticket promedio y de la participación por sucursal.",
+      "Incluye los complementos que se venden junto con el pollo.",
+    ],
+  },
+  {
+    id: "ranking-pollo",
+    title: "Ranking de sucursales (solo pollo)",
+    description:
+      "Ordena las sucursales por la venta de pollo de los reportes de ventas de sucursal. La participación y la comparación contra el periodo anterior también se calculan solo con pollo.",
+    details: [
+      "No incluye complementos, Merma ni Matados.",
+      "Pollo beneficiado, cumplimiento de kilos, merma y cobertura siguen siendo indicadores de pollo.",
+      "La venta de Entradas y ventas se usa en la comparación de la venta esperada, no en este ranking.",
     ],
   },
   {
@@ -87,7 +98,7 @@ export const REPORTS_SECTIONS: HelpSection[] = [
     id: "flujo",
     title: "Cómo moverse en el reporte",
     content:
-      "Empieza con los indicadores generales y la tendencia. Después revisa el ranking para ver qué sucursal aporta más y cuál se movió respecto al periodo anterior. Haz clic en una sucursal para abrir su detalle, y en cualquier producto del catálogo para ver cómo se vende en cada sucursal.",
+      "Empieza con los indicadores generales y la tendencia. Después revisa el ranking para ver qué sucursal vende más pollo y cuál se movió respecto al periodo anterior. Haz clic en una sucursal para abrir su detalle, y en cualquier producto del catálogo para ver cómo se vende en cada sucursal.",
   },
   {
     id: "cobertura",
@@ -147,6 +158,10 @@ export const REPORTS_FAQ: HelpFaqItem[] = [
   {
     q: "¿Por qué no encuentro un producto en el top?",
     a: "Los tops excluyen Merma y Matados, y puedes estar ocultando pollo o huevo. Usa la búsqueda o el catálogo para localizarlo.",
+  },
+  {
+    q: "¿Por qué la venta de pollo del ranking no coincide con la de Sucursales?",
+    a: "El ranking usa los reportes de ventas de sucursal. La tarjeta Venta de pollo de la página Sucursales usa Entradas y ventas. La sección de venta esperada compara ambas fuentes.",
   },
   {
     q: "¿De dónde salen los datos?",

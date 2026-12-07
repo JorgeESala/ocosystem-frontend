@@ -6,23 +6,39 @@ export interface CatalogCategoryNode {
 }
 
 export const EGG_PIEZA_CATEGORY_NAME = "piezas de huevo";
+export const EGG_CARTON_CATEGORY_NAME = "casillero de huevo";
 
-export function isEggPiezaCategory(
+const isUnderCategory = (
   categoryId: number | null,
   categoriesById: Map<number, CatalogCategoryNode>,
-): boolean {
+  name: string,
+): boolean => {
   let currentId = categoryId;
   const visited = new Set<number>();
   while (currentId != null && !visited.has(currentId)) {
     visited.add(currentId);
     const category = categoriesById.get(currentId);
     if (!category) return false;
-    if (category.name.trim().toLowerCase() === EGG_PIEZA_CATEGORY_NAME) {
+    if (category.name.trim().toLowerCase() === name) {
       return true;
     }
     currentId = category.parentId ?? null;
   }
   return false;
+};
+
+export function isEggPiezaCategory(
+  categoryId: number | null,
+  categoriesById: Map<number, CatalogCategoryNode>,
+): boolean {
+  return isUnderCategory(categoryId, categoriesById, EGG_PIEZA_CATEGORY_NAME);
+}
+
+export function isEggCartonCategory(
+  categoryId: number | null,
+  categoriesById: Map<number, CatalogCategoryNode>,
+): boolean {
+  return isUnderCategory(categoryId, categoriesById, EGG_CARTON_CATEGORY_NAME);
 }
 
 export interface CategoryOptionLike {

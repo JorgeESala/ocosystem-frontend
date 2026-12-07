@@ -77,6 +77,12 @@ describe("GlobalAvailabilitySummary", () => {
     );
   });
 
+  it("muestra la unidad de aves en el resumen de disponibilidad", () => {
+    renderSummary("LIVE_CHICKEN", [batch({ remainingQuantity: "10" })]);
+
+    expect(screen.getByText(/10 aves en 1 remesa/)).toBeInTheDocument();
+  });
+
   it("abre la auditoría desde los pedidos pendientes", () => {
     renderSummary("LIVE_CHICKEN", [batch({ remainingQuantity: "10" })]);
 

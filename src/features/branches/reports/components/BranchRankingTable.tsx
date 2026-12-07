@@ -29,8 +29,7 @@ import {
 } from "../utils/expectedSales";
 
 export type RankingSortKey =
-  | "totalSales"
-  | "avgTicket"
+  | "chickenSales"
   | "totalSlaughtered"
   | "mermaQuantity"
   | "daysWithReport"
@@ -51,8 +50,7 @@ interface Props {
 }
 
 const SORT_OPTIONS: { value: RankingSortKey; label: string }[] = [
-  { value: "totalSales", label: "Venta real" },
-  { value: "avgTicket", label: "Ticket promedio" },
+  { value: "chickenSales", label: "Venta de pollo" },
   { value: "totalSlaughtered", label: "Pollo beneficiado" },
   { value: "expectedVariancePct", label: "Cumplimiento" },
   { value: "mermaQuantity", label: "Merma total" },
@@ -131,7 +129,9 @@ const ShareBar = ({
         style={{ width: `${Math.min(100, share)}%` }}
       />
     </div>
-    <span className="text-xs text-gray-400">{share.toFixed(1)}% del total</span>
+    <span className="text-xs text-gray-400">
+      {share.toFixed(1)}% del total de pollo
+    </span>
   </div>
 );
 
@@ -271,6 +271,10 @@ const CoverageCell = ({
 const legend = (
   <div className="mt-3 space-y-1 text-xs text-gray-500">
     <p>
+      Venta de pollo y merma: reportes de ventas de sucursal. Cumplimiento y
+      venta mínima: Entradas y ventas.
+    </p>
+    <p>
       Venta mínima = kg esperados × el último precio de venta del producto de
       referencia de cada día. Comp. es la venta registrada en los días con
       precio; el total incluye todos los días. Se permite 0.5% de tolerancia por
@@ -345,7 +349,7 @@ export const BranchRankingTable = ({
     <Card className="border-none bg-gray-800 shadow-xl">
       <div className="mb-3 flex flex-col justify-between gap-1 sm:flex-row sm:items-center">
         <h3 className="text-lg font-semibold text-gray-200">
-          Ranking de sucursales
+          Ranking de sucursales (solo pollo)
         </h3>
         <span className="text-xs text-gray-500">
           Haz clic en una sucursal para ver el detalle
@@ -396,15 +400,9 @@ export const BranchRankingTable = ({
               </TableHeadCell>
               <TableHeadCell
                 className="cursor-pointer hover:bg-gray-700"
-                onClick={() => requestSort("totalSales")}
+                onClick={() => requestSort("chickenSales")}
               >
-                Venta real {sortIcon("totalSales")}
-              </TableHeadCell>
-              <TableHeadCell
-                className="cursor-pointer text-right hover:bg-gray-700"
-                onClick={() => requestSort("avgTicket")}
-              >
-                Ticket promedio {sortIcon("avgTicket")}
+                Venta de pollo {sortIcon("chickenSales")}
               </TableHeadCell>
               <TableHeadCell
                 className="cursor-pointer text-right hover:bg-gray-700"
@@ -459,18 +457,15 @@ export const BranchRankingTable = ({
                   <div className="flex flex-col gap-1">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="font-semibold text-white">
-                        {formatMXN(row.totalSales)}
+                        {formatMXN(row.chickenSales)}
                       </span>
                       <DeltaBadge
-                        value={row.salesDelta}
+                        value={row.chickenSalesDelta}
                         suffix="vs. anterior"
                       />
                     </div>
-                    <ShareBar share={row.share} />
+                    <ShareBar share={row.chickenShare} />
                   </div>
-                </TableCell>
-                <TableCell className="text-right text-white tabular-nums">
-                  {formatMXN(row.avgTicket)}
                 </TableCell>
                 <TableCell className="text-right text-white tabular-nums">
                   {formatPieces(row.totalSlaughtered)}
@@ -521,23 +516,17 @@ export const BranchRankingTable = ({
               <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
                 <div>
                   <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
-                    Venta real
+                    Venta de pollo
                   </p>
                   <p className="font-semibold text-white">
-                    {formatMXN(row.totalSales)}
+                    {formatMXN(row.chickenSales)}
                   </p>
                   <DeltaBadge
-                    value={row.salesDelta}
+                    value={row.chickenSalesDelta}
                     suffix="vs. anterior"
                     className="mt-1"
                   />
-                  <ShareBar share={row.share} className="mt-1" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
-                    Ticket promedio
-                  </p>
-                  <p className="text-white">{formatMXN(row.avgTicket)}</p>
+                  <ShareBar share={row.chickenShare} className="mt-1" />
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">

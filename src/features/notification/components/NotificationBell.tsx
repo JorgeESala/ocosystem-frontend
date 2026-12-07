@@ -83,6 +83,11 @@ export default function NotificationBell() {
       navigate("/business/sucursales/general-cash");
     } else if (n.alertType === "PRODUCT_APPROVAL_PENDING") {
       navigate("/business/sucursales/aprobaciones");
+    } else if (
+      n.alertType === "INVENTORY_DIFFERENCE" ||
+      n.alertType === "INVENTORY_COUNT_MISSING"
+    ) {
+      navigate(`/business/sucursales/existencias?branches=${n.branchId}`);
     }
   };
 

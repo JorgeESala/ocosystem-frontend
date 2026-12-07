@@ -104,7 +104,11 @@ export const GlobalAvailabilitySummary: React.FC<
                 className="text-xs"
               />
             ) : (
-              <>{totalRemaining}</>
+              <>
+                {unitType === "LIVE_CHICKEN"
+                  ? `${totalRemaining.toLocaleString("es-MX")} aves`
+                  : totalRemaining}
+              </>
             )}{" "}
             en {visibleBatches.length} remesa
             {visibleBatches.length > 1 ? "s" : ""}
@@ -173,13 +177,13 @@ export const GlobalAvailabilitySummary: React.FC<
             {!pendingOrdersUnknown &&
               availableAfterOrders < 0 &&
               unitType === "EGG" && (
-              <span className="flex items-center gap-1 text-red-300">
-                Faltan
-                <EggQuantityDisplay
-                  totalPieces={Math.abs(availableAfterOrders)}
-                />
-              </span>
-            )}
+                <span className="flex items-center gap-1 text-red-300">
+                  Faltan
+                  <EggQuantityDisplay
+                    totalPieces={Math.abs(availableAfterOrders)}
+                  />
+                </span>
+              )}
           </div>
         </div>
       )}

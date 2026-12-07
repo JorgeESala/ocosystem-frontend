@@ -16,6 +16,9 @@ describe("notification types", () => {
         "HIGH_WASTE",
         "OVERDUE_TASKS",
         "DELIVERY_NOT_RECEIVED",
+        "PRODUCT_APPROVAL_PENDING",
+        "INVENTORY_DIFFERENCE",
+        "INVENTORY_COUNT_MISSING",
       ];
 
       for (const type of allTypes) {
@@ -28,6 +31,9 @@ describe("notification types", () => {
       expect(ALERT_TYPE_LABELS.LOW_BALANCE).toBe("Saldo bajo");
       expect(ALERT_TYPE_LABELS.HIGH_WASTE).toBe("Merma elevada");
       expect(ALERT_TYPE_LABELS.OVERDUE_TASKS).toBe("Tareas pendientes");
+      expect(ALERT_TYPE_LABELS.INVENTORY_DIFFERENCE).toBe(
+        "Diferencia de existencias",
+      );
     });
   });
 
@@ -40,6 +46,9 @@ describe("notification types", () => {
         "HIGH_WASTE",
         "OVERDUE_TASKS",
         "DELIVERY_NOT_RECEIVED",
+        "PRODUCT_APPROVAL_PENDING",
+        "INVENTORY_DIFFERENCE",
+        "INVENTORY_COUNT_MISSING",
       ];
 
       for (const type of allTypes) {

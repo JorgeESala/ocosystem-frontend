@@ -68,6 +68,7 @@ const report: ConsolidatedSalesReportDTO = {
       branchId: 1,
       branchName: "Centro",
       totalSales: 1000,
+      chickenSales: 800,
       totalTickets: 5,
       realTickets: 4,
       avgTicket: 250,
@@ -203,6 +204,7 @@ describe("ConsolidatedSalesDashboard category costs", () => {
   beforeEach(() => {
     expectedSalesState.isError = false;
     expectedSalesState.refetch.mockClear();
+    vi.mocked(XLSX.utils.aoa_to_sheet).mockClear();
   });
 
   it("renders the sales and costs category cards in the consolidated report", () => {
@@ -244,6 +246,26 @@ describe("ConsolidatedSalesDashboard category costs", () => {
     fireEvent.click(screen.getByText(/Exportar Excel/));
 
     await waitFor(() => expect(writeFile).toHaveBeenCalled());
+
+    const exportedRows = vi
+      .mocked(XLSX.utils.aoa_to_sheet)
+      .mock.calls.map(([rows]) => rows as (string | number)[][]);
+    const summarySheet = exportedRows.find(
+      (rows) => rows[0]?.[0] === "Reporte consolidado de sucursales",
+    );
+    const branchSheet = exportedRows.find(
+      (rows) => rows[0]?.[0] === "Sucursal",
+    );
+
+    expect(summarySheet).toContainEqual([
+      "Venta de pollo (reportes de sucursal)",
+      800,
+    ]);
+    expect(branchSheet?.[0]).toContain("Venta de pollo");
+    expect(branchSheet?.[0]).not.toContain("Ticket promedio");
+    expect(branchSheet?.[0]).toHaveLength(18);
+    expect(branchSheet?.[1]).toHaveLength(18);
+    expect(branchSheet?.[1]?.[1]).toBe(800);
   });
 
   it("shows the expected sales error and retries", () => {

@@ -143,6 +143,9 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   const [result, setResult] = useState<GenerateRouteOrderSalesResultDTO | null>(
     null,
   );
+  const [submittedLines, setSubmittedLines] = useState<
+    GenerateRouteOrderSalesDTO["lines"] | null
+  >(null);
   const initializedDateRef = useRef<string | null>(null);
 
   const {
@@ -179,6 +182,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     setDriverByOrder({});
     setSubmitError(null);
     setResult(null);
+    setSubmittedLines(null);
   }, [candidates, date, isSuccess, unitType]);
 
   const routeOptions = useMemo(
@@ -241,11 +245,81 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   const selectedTotal = useMemo(
     () =>
       selectedCandidates.reduce(
-        (sum, candidate) => sum + lineTotal(values[candidate.lineId], unitType),
+        (sum, candidate) =>
+          sum +
+          lineTotal(
+            values[candidate.lineId] ?? initialValues(candidate, unitType),
+            unitType,
+          ),
         0,
       ),
     [selectedCandidates, unitType, values],
   );
+
+  const selectedHeads = useMemo(
+    () =>
+      selectedCandidates.reduce(
+        (sum, candidate) =>
+          sum +
+          toNumber(values[candidate.lineId]?.headCount ?? candidate.headCount),
+        0,
+      ),
+    [selectedCandidates, values],
+  );
+
+  const selectedWeight = useMemo(
+    () =>
+      selectedCandidates.reduce(
+        (sum, candidate) =>
+          sum + toNumber(values[candidate.lineId]?.weight ?? candidate.weight),
+        0,
+      ),
+    [selectedCandidates, values],
+  );
+
+  const selectedKgSent = useMemo(
+    () =>
+      selectedCandidates.reduce(
+        (sum, candidate) =>
+          sum + toNumber(values[candidate.lineId]?.kgSent ?? candidate.kgSent),
+        0,
+      ),
+    [selectedCandidates, values],
+  );
+
+  const orderHeads = useMemo(
+    () =>
+      filteredCandidates.reduce(
+        (sum, candidate) =>
+          sum +
+          toNumber(
+            unitType === "EGG" ? candidate.quantity : candidate.headCount,
+          ),
+        0,
+      ),
+    [filteredCandidates, unitType],
+  );
+
+  const resultTotals = useMemo(() => {
+    if (!submittedLines) return null;
+    const skipped = new Set(result?.skippedLineIds ?? []);
+    const regenerationOrders = new Set(
+      result?.regenerationRequiredOrderIds ?? [],
+    );
+    const included = submittedLines.filter(
+      (line) =>
+        !skipped.has(line.lineId) && !regenerationOrders.has(line.orderId),
+    );
+    return {
+      heads: included.reduce((sum, line) => sum + toNumber(line.headCount), 0),
+      weight: included.reduce((sum, line) => sum + toNumber(line.weight), 0),
+      kgSent: included.reduce((sum, line) => sum + toNumber(line.kgSent), 0),
+    };
+  }, [result, submittedLines]);
+
+  const availableAves = Number(batch.remainingQuantity || 0);
+  const exceedsAvailability =
+    unitType === "LIVE_CHICKEN" && selectedHeads > availableAves;
 
   const selectable = (candidate: RouteOrderSaleCandidateDTO) =>
     !candidate.alreadySold || forced.has(candidate.lineId);
@@ -381,6 +455,33 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     return rows.length > 0 && rows.every((row) => selected.has(row.lineId));
   };
 
+  const groupTotals = (group: RouteGroup) => {
+    const isEgg = unitType === "EGG";
+    const orderHeads = group.rows.reduce(
+      (sum, row) => sum + toNumber(isEgg ? row.quantity : row.headCount),
+      0,
+    );
+    let selectedHeads = 0;
+    let selectedWeight = 0;
+    let selectedKgSent = 0;
+    let selectedAmount = 0;
+    for (const row of group.rows) {
+      if (!selected.has(row.lineId)) continue;
+      const current = values[row.lineId] ?? initialValues(row, unitType);
+      selectedHeads += toNumber(isEgg ? current.quantity : current.headCount);
+      selectedWeight += toNumber(current.weight);
+      selectedKgSent += toNumber(current.kgSent);
+      selectedAmount += lineTotal(current, unitType);
+    }
+    return {
+      orderHeads,
+      selectedHeads,
+      selectedWeight,
+      selectedKgSent,
+      selectedAmount,
+    };
+  };
+
   const buildLines = (
     candidates: RouteOrderSaleCandidateDTO[],
   ): GenerateRouteOrderSalesDTO["lines"] | null => {
@@ -451,6 +552,9 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     const lines = buildLines(selectedCandidates);
     if (!lines) return;
 
+    setSubmittedLines(lines);
+    setResult(null);
+
     generateMutation.mutate(
       { batchId: batch.id, date, lines },
       {
@@ -476,6 +580,9 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
       setSubmitError("El pedido no tiene clientes para regenerar.");
       return;
     }
+
+    setSubmittedLines(lines);
+    setResult(null);
 
     regenerateMutation.mutate(
       {
@@ -556,14 +663,52 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-300">
-            <span>
-              Seleccionados: <strong>{selectedCandidates.length}</strong> ·
-              Total: <strong>{formatMXN(selectedTotal)}</strong>
-            </span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>
+                Seleccionados: <strong>{selectedCandidates.length}</strong>{" "}
+                clientes · Total: <strong>{formatMXN(selectedTotal)}</strong>
+              </span>
+              {unitType === "LIVE_CHICKEN" && (
+                <span className="text-xs text-gray-400">
+                  Aves seleccionadas:{" "}
+                  <strong data-testid="selected-aves">
+                    {selectedHeads.toLocaleString("es-MX")}
+                  </strong>
+                  {" · "}Kg vendidos:{" "}
+                  <strong data-testid="selected-kg">
+                    {selectedWeight.toFixed(2)}
+                  </strong>
+                  {" · "}Kg enviados:{" "}
+                  <strong data-testid="selected-kg-sent">
+                    {selectedKgSent.toFixed(2)}
+                  </strong>
+                </span>
+              )}
+            </div>
             <span className="text-xs text-gray-500">
+              Pedido: {orderHeads.toLocaleString("es-MX")}{" "}
+              {unitType === "EGG" ? "casilleros" : "aves"} ·{" "}
               {formatHumanDate(date, "long")} · {batch.supplierName}
             </span>
           </div>
+
+          {unitType === "LIVE_CHICKEN" && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-gray-900/50 px-3 py-2 text-xs text-gray-300">
+              <span>
+                Disponible en remesa:{" "}
+                <strong data-testid="batch-available-aves">
+                  {availableAves.toLocaleString("es-MX")} aves
+                </strong>
+              </span>
+              {exceedsAvailability && (
+                <span className="font-medium text-amber-300">
+                  La selección supera la disponibilidad de la remesa por{" "}
+                  {(selectedHeads - availableAves).toLocaleString("es-MX")}{" "}
+                  aves.
+                </span>
+              )}
+            </div>
+          )}
 
           {groups.some((group) => group.salesRegenerationRequired) && (
             <Alert color="warning">
@@ -589,22 +734,73 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
             </Alert>
           ) : (
             <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
-              <div className="grid grid-cols-12 gap-2 px-3 text-[10px] tracking-wider text-gray-500 uppercase">
-                <div className="col-span-5">Cliente</div>
-                <div className="col-span-1 text-right">Pedido</div>
+              <div className="sticky top-0 z-10 grid grid-cols-12 gap-2 border-b border-gray-700 bg-gray-800 px-3 py-2 text-[10px] tracking-wider text-gray-500 uppercase">
+                <div className="col-span-5" title="Cliente del pedido.">
+                  Cliente
+                </div>
+                <div
+                  className="col-span-1 text-right"
+                  title={
+                    unitType === "EGG"
+                      ? "Casilleros capturados en el pedido del cliente."
+                      : "Aves capturadas en el pedido del cliente."
+                  }
+                >
+                  {unitType === "EGG" ? "Pedido (cas.)" : "Pedido (aves)"}
+                </div>
                 {unitType === "EGG" ? (
                   <>
-                    <div className="col-span-2 text-center">Casilleros</div>
-                    <div className="col-span-1 text-center">Precio</div>
-                    <div className="col-span-2 text-right">Total</div>
+                    <div
+                      className="col-span-2 text-center"
+                      title="Casilleros que se venderán."
+                    >
+                      Casilleros
+                    </div>
+                    <div
+                      className="col-span-1 text-center"
+                      title="Precio por casillero."
+                    >
+                      Precio
+                    </div>
+                    <div
+                      className="col-span-2 text-right"
+                      title="Total calculado."
+                    >
+                      Total
+                    </div>
                   </>
                 ) : (
                   <>
-                    <div className="col-span-1 text-center">Cabezas</div>
-                    <div className="col-span-1 text-center">Kg vendidos</div>
-                    <div className="col-span-1 text-center">Kg enviados</div>
-                    <div className="col-span-1 text-center">Precio/kg</div>
-                    <div className="col-span-1 text-right">Total</div>
+                    <div
+                      className="col-span-1 text-center"
+                      title="Aves que se descontarán de esta remesa."
+                    >
+                      Aves a vender
+                    </div>
+                    <div
+                      className="col-span-1 text-center"
+                      title="Peso real vendido al cliente."
+                    >
+                      Kg vendidos
+                    </div>
+                    <div
+                      className="col-span-1 text-center"
+                      title="Peso registrado a la salida de la báscula."
+                    >
+                      Kg enviados
+                    </div>
+                    <div
+                      className="col-span-1 text-center"
+                      title="Precio por kilogramo."
+                    >
+                      Precio/kg
+                    </div>
+                    <div
+                      className="col-span-1 text-right"
+                      title="Total calculado."
+                    >
+                      Total
+                    </div>
                   </>
                 )}
                 <div className="col-span-1" />
@@ -635,6 +831,32 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                                 )?.name
                               : "Sin chofer")}
                           {group.tripId ? ` · Viaje #${group.tripId}` : ""}
+                        </p>
+                        <p
+                          className="mt-0.5 text-[11px] text-gray-500"
+                          data-testid={`group-totals-${group.orderId}`}
+                        >
+                          Pedido:{" "}
+                          {groupTotals(group).orderHeads.toLocaleString(
+                            "es-MX",
+                          )}{" "}
+                          {unitType === "EGG" ? "casilleros" : "aves"} ·
+                          Seleccionado:{" "}
+                          {groupTotals(group).selectedHeads.toLocaleString(
+                            "es-MX",
+                          )}{" "}
+                          {unitType === "EGG" ? "casilleros" : "aves"}
+                          {unitType === "LIVE_CHICKEN" && (
+                            <>
+                              {" · "}
+                              {groupTotals(group).selectedWeight.toFixed(2)} kg
+                              vend. ·{" "}
+                              {groupTotals(group).selectedKgSent.toFixed(2)} kg
+                              env.
+                            </>
+                          )}
+                          {" · "}
+                          {formatMXN(groupTotals(group).selectedAmount)}
                         </p>
                       </div>
                     </div>
@@ -903,6 +1125,21 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                 ? ` y se actualizaron ${result.updatedCount}`
                 : ""}{" "}
               por {formatMXN(result.totalAmount)}.
+              {unitType === "LIVE_CHICKEN" && resultTotals && (
+                <span className="mt-1 block">
+                  <span data-testid="result-aves">
+                    {resultTotals.heads.toLocaleString("es-MX")} aves
+                  </span>
+                  {" · "}
+                  <span data-testid="result-kg">
+                    {resultTotals.weight.toFixed(2)} kg
+                  </span>
+                  {" · "}
+                  <span data-testid="result-kg-sent">
+                    {resultTotals.kgSent.toFixed(2)} kg
+                  </span>
+                </span>
+              )}
               {result.skippedCount > 0
                 ? ` Se omitieron ${result.skippedCount} cliente${
                     result.skippedCount === 1 ? "" : "s"

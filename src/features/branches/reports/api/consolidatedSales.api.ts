@@ -26,6 +26,7 @@ export interface BranchSalesSummaryDTO {
   branchId: number;
   branchName: string;
   totalSales: number;
+  chickenSales?: number;
   totalTickets: number;
   realTickets: number;
   avgTicket: number;

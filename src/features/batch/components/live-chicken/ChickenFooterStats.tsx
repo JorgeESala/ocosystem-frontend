@@ -35,6 +35,7 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
   const initialAves = Number(batch.initialQuantity || 0);
   const soldAves = Number(batch.soldQuantity || 0);
   const adjustedAves = Number(batch.adjustedQuantity || 0);
+  const remainingAves = Number(batch.remainingQuantity || 0);
 
   const weightReal = Number(batch.weightReal || 0);
   const weightSold = Number(batch.weightSold || 0);
@@ -65,7 +66,8 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
         {/* BLOQUE IZQUIERDO: Estructurado en un Grid Limpio de 2 Filas */}
         <div className="grid flex-1 grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
           {/* FILA 1: Flujo Operativo y Comercial de Ventas */}
-          <StatItem label="Aves Vendidas" value={`${soldAves} pzs`} />
+          <StatItem label="Aves Vendidas" value={`${soldAves} aves`} />
+          <StatItem label="Aves Restantes" value={`${remainingAves} aves`} />
           <StatItem
             label="Total Kg Vendidos"
             value={`${weightSold.toFixed(2)} kg`}

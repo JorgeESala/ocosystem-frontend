@@ -7,6 +7,19 @@ import { useTripsForBatch } from "@/features/trips/api/trips.queries";
 import { buildTripGroups } from "@/features/trips/utils/tripGrouping";
 import type { TripsUnitType } from "@/features/trips/types/trip.types";
 
+const ADJUSTMENT_REASON_LABELS: Record<string, string> = {
+  MERMA: "Merma por peso",
+  MUERTE: "Muerte / descarte",
+  ROTURA: "Huevo roto",
+  PODRIDO: "Huevo podrido",
+  CONSUMO: "Consumo interno",
+};
+
+const adjustmentReasonLabel = (reason?: string) => {
+  if (!reason) return "Baja";
+  return ADJUSTMENT_REASON_LABELS[reason.toUpperCase()] ?? reason;
+};
+
 export const EggMovementsTable: React.FC<{
   movements: any[];
   onEdit: (mov: any) => void;
@@ -39,7 +52,7 @@ export const EggMovementsTable: React.FC<{
             {formatHumanDate(mov.date, "short")}
           </div>
           <div className="col-span-5 truncate text-xs text-red-300">
-            ⚠️ {mov.reason ?? "Baja"}
+            ⚠️ {adjustmentReasonLabel(mov.reason)}
           </div>
           <div className="col-span-2 text-right">
             <EggQuantityDisplay totalPieces={qty} />
