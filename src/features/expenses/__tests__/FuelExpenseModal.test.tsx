@@ -1,0 +1,153 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import FuelExpenseModal from "../components/FuelExpenseModal";
+import type { TripSummaryDTO } from "@/features/trips/types/trip.types";
+
+const mocks = vi.hoisted(() => ({
+  createMutate: vi.fn(),
+  updateMutate: vi.fn(),
+  expense: null as unknown,
+  vehicles: [
+    { id: 7, name: "Camion 1", fuelType: "GASOLINE" },
+    { id: 8, name: "Camion 2", fuelType: "DIESEL" },
+  ] as Array<{ id: number; name: string; fuelType: string }>,
+}));
+
+vi.mock("../api/expense.queries", () => ({
+  useCreateExpense: () => ({ mutate: mocks.createMutate, isPending: false }),
+  useUpdateExpense: () => ({ mutate: mocks.updateMutate, isPending: false }),
+  useExpenseById: () => ({ data: mocks.expense, isLoading: false }),
+}));
+
+vi.mock("@/core/vehicle/api/vehicle.queries", () => ({
+  useVehicles: () => ({ data: mocks.vehicles, isLoading: false }),
+}));
+
+const trip: TripSummaryDTO = {
+  id: 42,
+  driverId: 27,
+  driverName: "Jorge",
+  vehicleId: 7,
+  vehicleName: "Camion 1",
+  routeId: 3,
+  routeName: "Centro",
+  departureDate: "2033-05-10",
+  batchSources: [],
+  salesCount: 2,
+  totalSaleAmount: 300,
+  totalQuantity: 20,
+  totalWeight: 30,
+  totalKgSent: 31,
+  fuelExpenseId: null,
+  fuelExpenseAmount: null,
+};
+
+function renderModal(
+  props: {
+    trip?: TripSummaryDTO;
+    expenseId?: number | null;
+    onClose?: () => void;
+  } = {},
+) {
+  const onClose = props.onClose ?? vi.fn();
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <FuelExpenseModal
+        unitType="LIVE_CHICKEN"
+        trip={props.trip ?? trip}
+        expenseId={props.expenseId ?? null}
+        onClose={onClose}
+      />
+    </QueryClientProvider>,
+  );
+
+  return { onClose };
+}
+
+describe("FuelExpenseModal", () => {
+  beforeEach(() => {
+    mocks.createMutate.mockReset();
+    mocks.updateMutate.mockReset();
+    mocks.expense = null;
+    mocks.vehicles = [
+      { id: 7, name: "Camion 1", fuelType: "GASOLINE" },
+      { id: 8, name: "Camion 2", fuelType: "DIESEL" },
+    ];
+  });
+
+  it("registra la gasolina con chofer, ruta, camion y despacho del viaje", () => {
+    renderModal();
+
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "1250" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar gasto" }));
+
+    expect(mocks.createMutate).toHaveBeenCalledTimes(1);
+    const payload = mocks.createMutate.mock.calls[0][0];
+    expect(payload).toMatchObject({
+      categoryCode: "FUEL",
+      amount: 1250,
+      date: "2033-05-10",
+      fuel: {
+        tripId: 42,
+        vehicleId: 7,
+        employeeId: 27,
+        routeId: 3,
+      },
+    });
+  });
+
+  it("pide elegir camion cuando el despacho no tiene uno", () => {
+    mocks.vehicles = [];
+    renderModal({ trip: { ...trip, vehicleId: null, vehicleName: null } });
+
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "500" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar gasto" }));
+
+    expect(screen.getByText("Seleccione un vehiculo.")).toBeInTheDocument();
+    expect(mocks.createMutate).not.toHaveBeenCalled();
+  });
+
+  it("carga y actualiza la gasolina ya registrada del despacho", async () => {
+    mocks.expense = {
+      id: 55,
+      categoryCode: "FUEL",
+      reason: "Gasolina",
+      amount: 1200,
+      date: "2033-05-10",
+      fuel: {
+        vehicleId: 8,
+        employeeId: 27,
+        routeId: 3,
+        tripId: 42,
+      },
+    };
+
+    renderModal({ expenseId: 55 });
+
+    expect(await screen.findByDisplayValue("1200")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(mocks.updateMutate).toHaveBeenCalledTimes(1));
+    const { id, payload } = mocks.updateMutate.mock.calls[0][0];
+    expect(id).toBe(55);
+    expect(payload).toMatchObject({
+      categoryCode: "FUEL",
+      amount: 1200,
+      fuel: {
+        tripId: 42,
+        vehicleId: 8,
+        employeeId: 27,
+        routeId: 3,
+      },
+    });
+  });
+});

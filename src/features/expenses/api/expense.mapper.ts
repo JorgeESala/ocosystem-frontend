@@ -20,6 +20,7 @@ export function mapFormToCreateDTO(
           vehicleId: Number(form.fuel.vehicleId),
           employeeId: Number(form.fuel.employeeId),
           routeId: Number(form.fuel.routeId),
+          tripId: form.fuel.tripId ? Number(form.fuel.tripId) : null,
         },
       };
 
