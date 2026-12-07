@@ -29,6 +29,14 @@ describe("egg-quality api", () => {
     );
   });
 
+  it("normaliza fechas con hora al parámetro ISO", async () => {
+    await getWeeklyEggQuality("2026-11-02T12:00:00", "2026-11-08T12:00:00", []);
+
+    expect(httpMock.get).toHaveBeenCalledWith(
+      "/api/v1/egg-quality/by-week?startDate=2026-11-02&endDate=2026-11-08",
+    );
+  });
+
   it("consulta el detalle de remesas con proveedor y CEDIS", async () => {
     await getEggQualityBatches("2026-11-02", 10, [1]);
 

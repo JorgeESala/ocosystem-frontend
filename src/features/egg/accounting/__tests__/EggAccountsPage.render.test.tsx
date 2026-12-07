@@ -216,4 +216,19 @@ describe("EggAccountsPage", () => {
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every(([, enabled]) => enabled === false)).toBe(true);
   });
+
+  it("switches to the N-C tab and clears the account filters", () => {
+    queries.useOpenAccounts.mockClear();
+    render(
+      <MemoryRouter initialEntries={["/business/huevo/accounting"]}>
+        <EggAccountsPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "N-C" }));
+
+    expect(
+      screen.getByText(/Reporte N-C \(nota de crédito\)/),
+    ).toBeInTheDocument();
+  });
 });

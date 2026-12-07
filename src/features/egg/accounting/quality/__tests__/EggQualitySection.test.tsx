@@ -35,7 +35,18 @@ vi.mock("@/components/EntityMultiSelect", () => ({
 }));
 
 vi.mock("@/components/DateRangePicker", () => ({
-  default: () => null,
+  default: ({
+    onChange,
+  }: {
+    onChange: (start: Date | null, end: Date | null) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => onChange(new Date("2026-11-09"), new Date("2026-11-15"))}
+    >
+      cambiar rango
+    </button>
+  ),
 }));
 
 vi.mock("@/features/accounting/components/AccountingErrorAlert", () => ({
@@ -178,6 +189,25 @@ describe("EggQualitySection", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "CEDIS de huevo" }));
     expect(onCedisChange).toHaveBeenCalledWith([2]);
+  });
+
+  it("cambia y restablece el rango de fechas", () => {
+    renderSection();
+
+    fireEvent.click(screen.getByRole("button", { name: "cambiar rango" }));
+
+    const reset = screen.getByRole("button", {
+      name: "Restablecer (últimas 5 semanas)",
+    });
+    expect(reset).toBeInTheDocument();
+
+    fireEvent.click(reset);
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Restablecer (últimas 5 semanas)",
+      }),
+    ).not.toBeInTheDocument();
   });
 
   it("consulta el rango por defecto en semanas completas", () => {

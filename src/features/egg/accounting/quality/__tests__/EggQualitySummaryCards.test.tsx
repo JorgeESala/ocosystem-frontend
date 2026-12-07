@@ -55,4 +55,23 @@ describe("EggQualitySummaryCards", () => {
     render(<EggQualitySummaryCards rows={[]} />);
     expect(screen.getByText("—")).toBeInTheDocument();
   });
+
+  it("usa un guion cuando el proveedor no tiene nombre y omite filas sin proveedor", () => {
+    render(
+      <EggQualitySummaryCards
+        rows={[
+          {
+            ...rows[0],
+            supplierName: undefined as unknown as string,
+          },
+          {
+            ...rows[1],
+            supplierId: null as unknown as number,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+  });
 });

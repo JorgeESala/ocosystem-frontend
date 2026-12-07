@@ -15,16 +15,13 @@ export const useWeeklyEggQuality = (
   });
 
 export const useEggQualityBatches = (
-  weekStart: string | null,
+  weekStart: string,
   supplierId: number | null,
   cedisIds: number[],
   enabled: boolean,
 ) =>
   useQuery<EggQualityBatchRow[]>({
-    queryKey: eggQualityKeys.batches(weekStart ?? "", supplierId, cedisIds),
-    queryFn: () => {
-      if (!weekStart) return Promise.resolve([]);
-      return getEggQualityBatches(weekStart, supplierId, cedisIds);
-    },
-    enabled: enabled && !!weekStart,
+    queryKey: eggQualityKeys.batches(weekStart, supplierId, cedisIds),
+    queryFn: () => getEggQualityBatches(weekStart, supplierId, cedisIds),
+    enabled,
   });

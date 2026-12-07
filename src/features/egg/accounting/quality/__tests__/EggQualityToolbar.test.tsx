@@ -135,4 +135,32 @@ describe("EggQualityToolbar", () => {
       ),
     );
   });
+
+  it("muestra un error si falla la exportacion de Excel", async () => {
+    apiMocks.downloadEggQualityExcel.mockRejectedValue(new Error("network"));
+    renderToolbar();
+
+    fireEvent.click(screen.getByRole("button", { name: /Exportar Excel/ }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "No se pudo exportar el Excel. Intenta de nuevo.",
+      ),
+    );
+  });
+
+  it("usa el id como respaldo cuando el proveedor no tiene nombre", () => {
+    renderToolbar({
+      rows: [
+        {
+          ...rows[0],
+          supplierName: undefined as unknown as string,
+        },
+      ],
+    });
+
+    expect(
+      screen.getByRole("option", { name: "Proveedor 10" }),
+    ).toBeInTheDocument();
+  });
 });
