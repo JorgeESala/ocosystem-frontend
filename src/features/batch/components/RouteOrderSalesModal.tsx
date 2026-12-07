@@ -734,24 +734,73 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
             </Alert>
           ) : (
             <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
-              <div className="grid grid-cols-12 gap-2 px-3 text-[10px] tracking-wider text-gray-500 uppercase">
-                <div className="col-span-5">Cliente</div>
-                <div className="col-span-1 text-right">
+              <div className="sticky top-0 z-10 grid grid-cols-12 gap-2 border-b border-gray-700 bg-gray-800 px-3 py-2 text-[10px] tracking-wider text-gray-500 uppercase">
+                <div className="col-span-5" title="Cliente del pedido.">
+                  Cliente
+                </div>
+                <div
+                  className="col-span-1 text-right"
+                  title={
+                    unitType === "EGG"
+                      ? "Casilleros capturados en el pedido del cliente."
+                      : "Aves capturadas en el pedido del cliente."
+                  }
+                >
                   {unitType === "EGG" ? "Pedido (cas.)" : "Pedido (aves)"}
                 </div>
                 {unitType === "EGG" ? (
                   <>
-                    <div className="col-span-2 text-center">Casilleros</div>
-                    <div className="col-span-1 text-center">Precio</div>
-                    <div className="col-span-2 text-right">Total</div>
+                    <div
+                      className="col-span-2 text-center"
+                      title="Casilleros que se venderán."
+                    >
+                      Casilleros
+                    </div>
+                    <div
+                      className="col-span-1 text-center"
+                      title="Precio por casillero."
+                    >
+                      Precio
+                    </div>
+                    <div
+                      className="col-span-2 text-right"
+                      title="Total calculado."
+                    >
+                      Total
+                    </div>
                   </>
                 ) : (
                   <>
-                    <div className="col-span-1 text-center">Aves a vender</div>
-                    <div className="col-span-1 text-center">Kg vendidos</div>
-                    <div className="col-span-1 text-center">Kg enviados</div>
-                    <div className="col-span-1 text-center">Precio/kg</div>
-                    <div className="col-span-1 text-right">Total</div>
+                    <div
+                      className="col-span-1 text-center"
+                      title="Aves que se descontarán de esta remesa."
+                    >
+                      Aves a vender
+                    </div>
+                    <div
+                      className="col-span-1 text-center"
+                      title="Peso real vendido al cliente."
+                    >
+                      Kg vendidos
+                    </div>
+                    <div
+                      className="col-span-1 text-center"
+                      title="Peso registrado a la salida de la báscula."
+                    >
+                      Kg enviados
+                    </div>
+                    <div
+                      className="col-span-1 text-center"
+                      title="Precio por kilogramo."
+                    >
+                      Precio/kg
+                    </div>
+                    <div
+                      className="col-span-1 text-right"
+                      title="Total calculado."
+                    >
+                      Total
+                    </div>
                   </>
                 )}
                 <div className="col-span-1" />
