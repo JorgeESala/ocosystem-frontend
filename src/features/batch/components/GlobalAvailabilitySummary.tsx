@@ -105,8 +105,9 @@ export const GlobalAvailabilitySummary: React.FC<
               />
             ) : (
               <>
-                {totalRemaining.toLocaleString("es-MX")}
-                {unitType === "LIVE_CHICKEN" ? " aves" : ""}
+                {unitType === "LIVE_CHICKEN"
+                  ? `${totalRemaining.toLocaleString("es-MX")} aves`
+                  : totalRemaining}
               </>
             )}{" "}
             en {visibleBatches.length} remesa

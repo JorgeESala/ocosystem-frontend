@@ -245,7 +245,12 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   const selectedTotal = useMemo(
     () =>
       selectedCandidates.reduce(
-        (sum, candidate) => sum + lineTotal(values[candidate.lineId], unitType),
+        (sum, candidate) =>
+          sum +
+          lineTotal(
+            values[candidate.lineId] ?? initialValues(candidate, unitType),
+            unitType,
+          ),
         0,
       ),
     [selectedCandidates, unitType, values],
@@ -265,7 +270,8 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   const selectedWeight = useMemo(
     () =>
       selectedCandidates.reduce(
-        (sum, candidate) => sum + toNumber(values[candidate.lineId]?.weight),
+        (sum, candidate) =>
+          sum + toNumber(values[candidate.lineId]?.weight ?? candidate.weight),
         0,
       ),
     [selectedCandidates, values],
@@ -274,7 +280,8 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   const selectedKgSent = useMemo(
     () =>
       selectedCandidates.reduce(
-        (sum, candidate) => sum + toNumber(values[candidate.lineId]?.kgSent),
+        (sum, candidate) =>
+          sum + toNumber(values[candidate.lineId]?.kgSent ?? candidate.kgSent),
         0,
       ),
     [selectedCandidates, values],
@@ -311,22 +318,8 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   }, [result, submittedLines]);
 
   const availableAves = Number(batch.remainingQuantity || 0);
-  const newSelectedHeads = useMemo(
-    () =>
-      selectedCandidates
-        .filter((candidate) => !candidate.alreadySold)
-        .reduce(
-          (sum, candidate) =>
-            sum +
-            toNumber(
-              values[candidate.lineId]?.headCount ?? candidate.headCount,
-            ),
-          0,
-        ),
-    [selectedCandidates, values],
-  );
   const exceedsAvailability =
-    unitType === "LIVE_CHICKEN" && newSelectedHeads > availableAves;
+    unitType === "LIVE_CHICKEN" && selectedHeads > availableAves;
 
   const selectable = (candidate: RouteOrderSaleCandidateDTO) =>
     !candidate.alreadySold || forced.has(candidate.lineId);
@@ -560,6 +553,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     if (!lines) return;
 
     setSubmittedLines(lines);
+    setResult(null);
 
     generateMutation.mutate(
       { batchId: batch.id, date, lines },
@@ -588,6 +582,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     }
 
     setSubmittedLines(lines);
+    setResult(null);
 
     regenerateMutation.mutate(
       {
@@ -708,7 +703,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
               {exceedsAvailability && (
                 <span className="font-medium text-amber-300">
                   La selección supera la disponibilidad de la remesa por{" "}
-                  {(newSelectedHeads - availableAves).toLocaleString("es-MX")}{" "}
+                  {(selectedHeads - availableAves).toLocaleString("es-MX")}{" "}
                   aves.
                 </span>
               )}
@@ -742,7 +737,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
               <div className="grid grid-cols-12 gap-2 px-3 text-[10px] tracking-wider text-gray-500 uppercase">
                 <div className="col-span-5">Cliente</div>
                 <div className="col-span-1 text-right">
-                  {unitType === "EGG" ? "Pedido (caj.)" : "Pedido (aves)"}
+                  {unitType === "EGG" ? "Pedido (cas.)" : "Pedido (aves)"}
                 </div>
                 {unitType === "EGG" ? (
                   <>
