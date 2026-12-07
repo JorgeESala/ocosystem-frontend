@@ -362,4 +362,118 @@ describe("RouteOrderSalesModal", () => {
     const line = mocks.mutate.mock.calls[0][0].lines[0];
     expect(line.weight * line.unitPrice).toBeCloseTo(9000, 2);
   });
+
+  it("muestra el total de aves, kilos y dinero seleccionados", () => {
+    mocks.candidates = [candidate({ weight: 100, kgSent: 102 })];
+
+    renderModal();
+
+    expect(screen.getByTestId("selected-aves")).toHaveTextContent("10");
+    expect(screen.getByTestId("selected-kg")).toHaveTextContent("100.00");
+    expect(screen.getByTestId("selected-kg-sent")).toHaveTextContent("102.00");
+    expect(screen.getAllByText("$3,500.00").length).toBeGreaterThan(0);
+  });
+
+  it("muestra las aves pedidas y seleccionadas por ruta", () => {
+    mocks.candidates = [candidate()];
+
+    renderModal();
+
+    expect(screen.getByTestId("group-totals-1")).toHaveTextContent(
+      "Pedido: 10 aves",
+    );
+    expect(screen.getByTestId("group-totals-1")).toHaveTextContent(
+      "Seleccionado: 10 aves",
+    );
+  });
+
+  it("muestra los casilleros pedidos y seleccionados en huevo", () => {
+    mocks.candidates = [
+      candidate({ unitType: "EGG", quantity: 10, headCount: 0 }),
+    ];
+
+    render(
+      <RouteOrderSalesModal
+        batch={{ ...batch, type: "EGG" }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("group-totals-1")).toHaveTextContent(
+      "Pedido: 10 casilleros",
+    );
+    expect(screen.getByTestId("group-totals-1")).toHaveTextContent(
+      "Seleccionado: 10 casilleros",
+    );
+  });
+
+  it("avisa cuando la selección supera la disponibilidad de la remesa", () => {
+    mocks.candidates = [candidate()];
+
+    renderModal({ remainingQuantity: "5" });
+
+    expect(screen.getByTestId("batch-available-aves")).toHaveTextContent(
+      "5 aves",
+    );
+    expect(
+      screen.getByText(/supera la disponibilidad de la remesa/i),
+    ).toBeInTheDocument();
+  });
+
+  it("muestra las aves y kilos generados en el resultado", () => {
+    mocks.mutate.mockReset();
+    mocks.candidates = [candidate({ weight: 100, kgSent: 102 })];
+    mocks.mutate.mockImplementation((_payload, options) => {
+      options.onSuccess({
+        createdCount: 1,
+        updatedCount: 0,
+        skippedCount: 0,
+        totalAmount: 3500,
+        createdSaleIds: [1],
+        skippedLineIds: [],
+        tripIds: [1],
+      });
+    });
+
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: /Generar ventas/i }));
+
+    expect(screen.getByTestId("result-aves")).toHaveTextContent("10 aves");
+    expect(screen.getByTestId("result-kg")).toHaveTextContent("100.00 kg");
+    expect(screen.getByTestId("result-kg-sent")).toHaveTextContent("102.00 kg");
+  });
+
+  it("no cuenta en el resultado las líneas omitidas", () => {
+    mocks.mutate.mockReset();
+    mocks.candidates = [
+      candidate({ weight: 100, kgSent: 102 }),
+      candidate({
+        lineId: 2,
+        clientId: 11,
+        clientName: "Cliente B",
+        weight: 50,
+        kgSent: 51,
+      }),
+    ];
+    mocks.mutate.mockImplementation((_payload, options) => {
+      options.onSuccess({
+        createdCount: 1,
+        updatedCount: 0,
+        skippedCount: 1,
+        totalAmount: 3500,
+        createdSaleIds: [1],
+        skippedLineIds: [2],
+        tripIds: [1],
+      });
+    });
+
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: /Generar ventas/i }));
+
+    expect(screen.getByTestId("result-aves")).toHaveTextContent("10 aves");
+    expect(screen.getByTestId("result-kg")).toHaveTextContent("100.00 kg");
+    expect(screen.getByTestId("result-kg-sent")).toHaveTextContent("102.00 kg");
+  });
 });

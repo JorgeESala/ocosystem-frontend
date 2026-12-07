@@ -7,6 +7,8 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
   batch,
 }) => {
   const initialAves = Number(batch.initialQuantity || 0);
+  const soldAves = Number(batch.soldQuantity || 0);
+  const adjustedAves = Number(batch.adjustedQuantity || 0);
   const remainingAves = Number(batch.remainingQuantity || 0);
 
   const weightDeclared = Number(batch.metadata?.declared_weight || 0);
@@ -23,8 +25,10 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
 
   return (
     <div className="mt-2 flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-4 border-b border-gray-700/30 pb-3 sm:grid-cols-3 md:grid-cols-6">
-        <StatItem label="Aves Iniciales" value={`${initialAves} und.`} />
+      <div className="grid grid-cols-2 gap-4 border-b border-gray-700/30 pb-3 sm:grid-cols-4 xl:grid-cols-8">
+        <StatItem label="Aves Iniciales" value={`${initialAves} aves`} />
+        <StatItem label="Aves Vendidas" value={`${soldAves} aves`} />
+        <StatItem label="Bajas" value={`${adjustedAves} aves`} />
         <StatItem
           label="Peso Declarado"
           value={`${weightDeclared.toFixed(2)} kg`}

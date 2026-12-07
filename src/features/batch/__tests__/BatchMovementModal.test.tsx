@@ -577,6 +577,32 @@ describe("BatchMovementModal - Recogida en CEDIS", () => {
   });
 });
 
+describe("BatchMovementModal - disponibilidad de aves", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("muestra las aves disponibles en la remesa", () => {
+    renderModal(chickenBatch);
+
+    expect(
+      screen.getByText(/Disponible en remesa: 692 aves/),
+    ).toBeInTheDocument();
+  });
+
+  it("avisa cuando la venta supera las aves disponibles", () => {
+    renderModal(chickenBatch);
+
+    fireEvent.change(screen.getByLabelText("Cabezas (Aves)"), {
+      target: { value: "700" },
+    });
+
+    expect(
+      screen.getByText(/supera las aves disponibles en la remesa/i),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("BatchMovementModal - ventas vacías", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -590,7 +616,10 @@ describe("BatchMovementModal - ventas vacías", () => {
 
   it("no guarda una venta de huevo sin cajas, casilleros ni piezas", async () => {
     const qc = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
     render(
       <QueryClientProvider client={qc}>
@@ -624,7 +653,10 @@ describe("BatchMovementModal - ventas vacías", () => {
 
   it("no guarda una venta de pollo sin cantidad ni monto", async () => {
     const qc = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
     render(
       <QueryClientProvider client={qc}>

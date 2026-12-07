@@ -43,4 +43,25 @@ describe("ChickentHeaderStats", () => {
 
     expect(screen.getByText("—")).toBeInTheDocument();
   });
+
+  it("muestra las aves vendidas, las bajas y la disponibilidad", () => {
+    render(
+      <ChickenHeaderStats
+        batch={batch({
+          soldQuantity: "20",
+          adjustedQuantity: "5",
+          remainingQuantity: "75",
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Aves Iniciales")).toBeInTheDocument();
+    expect(screen.getByText("100 aves")).toBeInTheDocument();
+    expect(screen.getByText("Aves Vendidas")).toBeInTheDocument();
+    expect(screen.getByText("20 aves")).toBeInTheDocument();
+    expect(screen.getByText("Bajas")).toBeInTheDocument();
+    expect(screen.getByText("5 aves")).toBeInTheDocument();
+    expect(screen.getByText("Disponible")).toBeInTheDocument();
+    expect(screen.getByText("75 aves")).toBeInTheDocument();
+  });
 });
