@@ -11,7 +11,7 @@ export interface ProfitHelpFaqItem {
 }
 
 export const PROFIT_INTRO =
-  "Ganancias calcula la utilidad de cada sucursal a partir de las ventas de remesa, el costo prorrateado del pollo y los gastos registrados en el periodo.";
+  "Ganancias calcula la utilidad de cada sucursal a partir de las ventas de remesa, el costo prorrateado del pollo y los gastos registrados en el periodo. La cobranza de efectivo, los depósitos y los días pendientes se revisan en Cobranza de sucursales.";
 
 export const PROFIT_METRICS: ProfitHelpMetric[] = [
   {
@@ -49,21 +49,13 @@ export const PROFIT_METRICS: ProfitHelpMetric[] = [
     ],
   },
   {
-    id: "efectivo",
-    title: "Efectivo Esperado",
+    id: "cobranza",
+    title: "Cobranza pendiente",
     description:
-      "Ventas menos gastos: lo que debería haber quedado en caja antes de otros movimientos.",
+      "Dinero esperado de días sin recepción más diferencias acumuladas de recepciones anteriores.",
     details: [
-      "El desglose por unidad de negocio separa el efectivo por tipo de gasto.",
-    ],
-  },
-  {
-    id: "conciliacion",
-    title: "Importado vs manual",
-    description:
-      "Compara el pollo vendido según los reportes de punto de venta contra las ventas de remesa capturadas en el sistema.",
-    details: [
-      "Las diferencias altas son señal de un reporte faltante o de capturas distintas.",
+      "Se calcula con ventas POS menos gastos, sin Merma ni Matados.",
+      "El detalle por fecha y el registro de efectivo o depósito están en Cobranza de sucursales.",
     ],
   },
 ];
@@ -82,7 +74,7 @@ export const PROFIT_FAQ: ProfitHelpFaqItem[] = [
     a: "Está excluida en Desempeño → Sucursales excluidas. Ganancias la ignora igual que Reportes.",
   },
   {
-    q: "¿Qué hago si la conciliación marca diferencia?",
-    a: "Revisa si todos los días tienen reporte subido y si las ventas de remesa se capturaron completas. El aviso se expande por fecha para ubicar el día exacto.",
+    q: "¿Dónde veo el efectivo que todavía no llega a la oficina?",
+    a: "En Cobranza de sucursales. Ahí se muestran los días sin recepción, el monto esperado de cada día y el saldo acumulado por diferencias anteriores.",
   },
 ];

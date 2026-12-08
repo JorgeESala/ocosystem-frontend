@@ -1,0 +1,63 @@
+import { Link, useParams } from "react-router-dom";
+import { Button } from "flowbite-react";
+import { HiArrowLeft } from "react-icons/hi";
+
+const sections = [
+  {
+    title: "¿Qué es una recepción?",
+    body: "Es el dinero que una sucursal envía a la oficina por un rango de días. Puede llegar en efectivo con el chofer o por depósito bancario. Cada recepción es independiente y cubre un periodo específico.",
+  },
+  {
+    title: "¿Cómo se calcula el esperado?",
+    body: "Se suman las ventas del punto de venta del periodo y se restan los gastos de la sucursal. No se incluyen Merma ni Matados. Si un día no tiene reporte POS, se muestra una advertencia y el monto puede estar incompleto.",
+  },
+  {
+    title: "¿Qué diferencia hay entre el saldo por días y el saldo anterior?",
+    body: "El saldo por días es el dinero esperado de fechas que todavía no tienen recepción. El saldo anterior es la diferencia acumulada de recepciones que se recibieron incompletas o con sobrante. Se muestran por separado para que una recepción nueva no cambie el esperado de su propio periodo.",
+  },
+  {
+    title: "¿Qué pasa con las ventas de remesa?",
+    body: "Cuando se confirma una recepción, las ventas de remesa de la sucursal dentro del periodo quedan marcadas como cubiertas por esa recepción. Ya no es necesario marcarlas una por una.",
+  },
+  {
+    title: "¿Cómo se corrige una recepción?",
+    body: "Las recepciones no se editan. Si hubo un error, un administrador puede anular la última recepción de la sucursal y registrarla de nuevo. Al anular, se revierten las ventas cubiertas por esa recepción.",
+  },
+];
+
+export default function BranchCashReceiptsHelpPage() {
+  const { slug } = useParams();
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-8 p-6">
+      <header className="flex flex-col gap-3 border-b border-slate-800 pb-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold text-white">
+            Cómo leer Cobranza de sucursales
+          </h1>
+          <p className="text-sm text-slate-400">
+            Recepciones de efectivo o depósito, días pendientes y diferencias.
+          </p>
+        </div>
+        <Link to={`/business/${slug}/cobranza`}>
+          <Button color="light" size="sm">
+            <HiArrowLeft className="mr-2 h-4 w-4" />
+            Volver a Cobranza
+          </Button>
+        </Link>
+      </header>
+
+      {sections.map((section) => (
+        <section
+          key={section.title}
+          className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-5"
+        >
+          <h2 className="text-lg font-semibold text-white">{section.title}</h2>
+          <p className="text-sm leading-relaxed text-slate-300">
+            {section.body}
+          </p>
+        </section>
+      ))}
+    </div>
+  );
+}
