@@ -9,10 +9,12 @@ import {
   HiPlus,
   HiTruck,
 } from "react-icons/hi";
+import { FaGasPump } from "react-icons/fa";
 import { formatHumanDate } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { EggQuantityDisplay } from "@/features/batch/components/egg/EggQuantityDisplay";
 import { useCreateRoute, useRoutes } from "@/core/api/route/routes.queries";
+import FuelExpenseModal from "@/features/expenses/components/FuelExpenseModal";
 import type { TripSaleDTO, TripsUnitType } from "../types/trip.types";
 import {
   useCreateTrip,
@@ -60,6 +62,7 @@ export default function TripInlineRow({
   const [kgDraft, setKgDraft] = useState<string>("");
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [editError, setEditError] = useState<string | null>(null);
+  const [fuelModalOpen, setFuelModalOpen] = useState(false);
   const lastSavedValueRef = useRef<string>("");
 
   const tripId = group.tripId ?? group.trip?.id ?? null;
@@ -355,6 +358,29 @@ export default function TripInlineRow({
                   <span>Camión: {trip.vehicleName}</span>
                 </>
               )}
+              {trip && (
+                <>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setFuelModalOpen(true);
+                    }}
+                    className="flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-400 hover:bg-amber-500/20"
+                    title={
+                      trip.fuelExpenseId != null
+                        ? "Editar gasolina del despacho"
+                        : "Registrar gasolina del despacho"
+                    }
+                  >
+                    <FaGasPump className="h-3 w-3" />
+                    {trip.fuelExpenseId != null
+                      ? `Gasolina ${formatMXN(Number(trip.fuelExpenseAmount ?? 0))}`
+                      : "Gasolina"}
+                  </button>
+                </>
+              )}
             </div>
             {showRoutePicker && saleIds.length > 0 && (
               <div className="mt-2 space-y-2">
@@ -614,6 +640,14 @@ export default function TripInlineRow({
             </>
           )}
         </div>
+      )}
+      {fuelModalOpen && trip && (
+        <FuelExpenseModal
+          unitType={unitType}
+          trip={trip}
+          expenseId={trip.fuelExpenseId ?? null}
+          onClose={() => setFuelModalOpen(false)}
+        />
       )}
     </div>
   );

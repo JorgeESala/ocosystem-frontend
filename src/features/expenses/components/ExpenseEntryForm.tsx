@@ -23,6 +23,7 @@ type ExpenseFormState = {
     vehicleId: string;
     employeeId: string;
     routeId: string;
+    tripId: string;
   };
   vehicle: {
     vehicleId: string;
@@ -59,6 +60,7 @@ export default function ExpenseEntryForm({
       vehicleId: "",
       employeeId: "",
       routeId: "",
+      tripId: "",
     },
     vehicle: {
       vehicleId: "",
@@ -84,6 +86,7 @@ export default function ExpenseEntryForm({
         vehicleId: initialData.fuel?.vehicleId?.toString() ?? "",
         employeeId: initialData.fuel?.employeeId?.toString() ?? "",
         routeId: initialData.fuel?.routeId?.toString() ?? "",
+        tripId: initialData.fuel?.tripId?.toString() ?? "",
       },
       vehicle: {
         vehicleId: initialData.vehicle?.vehicleId?.toString() ?? "",
