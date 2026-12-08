@@ -34,7 +34,21 @@ vi.mock("../api/branch-profit.queries", () => ({
             totalExpenses: 100,
             totalChickenCostsProRated: 400,
             profit: 500,
-            batchDetails: [],
+            batchDetails: [
+              {
+                batchId: 10,
+                branchName: "Norte",
+                totalBatchCost: 500,
+                chickenQuantity: 20,
+                avgChickenWeight: 2,
+                pricePerKg: 20,
+                quantitySoldInRange: 10,
+                kgSoldInRange: 20,
+                computedCostForRange: 400,
+                totalSalesInRange: 1000,
+                aspKg: 50,
+              },
+            ],
             cashDetails: [],
           }
         : undefined,
@@ -51,6 +65,31 @@ vi.mock("@/features/branches/expenses/api/branch-expenses.queries", () => ({
     isError: false,
   }),
 }));
+
+vi.mock(
+  "@/features/branches/cash-receipts/api/cashReceipts.queries",
+  () => ({
+    usePendingCashReceipts: () => ({
+      data: {
+        asOf: "2026-09-07",
+        branches: [
+          {
+            branchId: 1,
+            branchName: "Norte",
+            pendingDayCount: 1,
+            previousBalance: 0,
+          },
+        ],
+        totalExpectedPending: 100,
+        totalPreviousBalance: 0,
+        totalPending: 100,
+        totalMissingReportDays: 1,
+      },
+      isLoading: false,
+      isError: false,
+    }),
+  }),
+);
 
 vi.mock("../api/useImportedSalesByBranches", () => ({
   useImportedSalesByBranches: () => ({

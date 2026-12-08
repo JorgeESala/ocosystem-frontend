@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import BranchCashReceiptsHelpPage from "../pages/BranchCashReceiptsHelpPage";
+
+describe("BranchCashReceiptsHelpPage", () => {
+  it("explains receptions, pending days and accumulated balance", () => {
+    render(
+      <MemoryRouter initialEntries={["/business/sucursales/cobranza/help"]}>
+        <Routes>
+          <Route
+            path="/business/:slug/cobranza/help"
+            element={<BranchCashReceiptsHelpPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByText("Cómo leer Cobranza de sucursales"),
+    ).toBeTruthy();
+    expect(screen.getByText("¿Qué es una recepción?")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "¿Qué diferencia hay entre el saldo por días y el saldo anterior?",
+      ),
+    ).toBeTruthy();
+  });
+});

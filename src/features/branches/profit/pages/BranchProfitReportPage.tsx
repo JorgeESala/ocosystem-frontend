@@ -1,25 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Spinner } from "flowbite-react";
+import {
+  Alert,
+  Button,
+  Spinner,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+} from "flowbite-react";
 import { HiQuestionMarkCircle } from "react-icons/hi";
 import { useReportBranches } from "@/features/branches/branch/reportBranches.queries";
 import ExcludedBranchesNote from "@/components/ExcludedBranchesNote";
-import { useBranchExpensesSearch } from "@/features/branches/expenses/api/branch-expenses.queries";
 import { formatDateRange, getLastDays } from "@/utils/date.utils";
-import BranchProfitBatchTable from "../components/BranchProfitBatchTable";
-import BranchProfitExpenseAudit from "../components/BranchProfitExpenseAudit";
-import BranchProfitBranchBreakdown from "../components/BranchProfitBranchBreakdown";
-import BranchProfitCashBreakdown from "../components/BranchProfitCashBreakdown";
+import { formatMXN } from "@/utils/moneyNumbers";
 import BranchProfitEmptyState from "../components/BranchProfitEmptyState";
 import BranchProfitFilters from "../components/BranchProfitFilters";
-import BranchProfitSalesSourceBanner from "../components/BranchProfitSalesSourceBanner";
 import BranchProfitSummary from "../components/BranchProfitSummary";
 import { parseScopeParams } from "@/utils/scopeParams";
 import { useBranchProfitReport } from "../api/branch-profit.queries";
-import { useImportedSalesByBranches } from "../api/useImportedSalesByBranches";
-import { useBatchSalesByDateRange } from "../api/useBatchSalesByDateRange";
+import { usePendingCashReceipts } from "@/features/branches/cash-receipts/api/cashReceipts.queries";
 import type { BranchProfitFilters as BranchProfitFiltersDTO } from "../types";
 import { buildBranchProfitSummary } from "../utils/profit-summary";
+
+const formatNumber = (value: number) =>
+  new Intl.NumberFormat("es-MX", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(value);
 
 export default function BranchProfitReportPage() {
   const { slug } = useParams();
@@ -67,145 +77,9 @@ export default function BranchProfitReportPage() {
 
   const reportQuery = useBranchProfitReport(activeFilters);
   const report = reportQuery.data ?? null;
-  const expensesQuery = useBranchExpensesSearch(activeFilters);
-  const expenses = expensesQuery.data ?? [];
-
-  const importedSales = useImportedSalesByBranches({
-    branchIds: activeFilters?.branchIds ?? [],
-    startDate: activeFilters?.startDate ?? null,
-    endDate: activeFilters?.endDate ?? null,
-    branches,
-  });
-
-  const batchSalesDaily = useBatchSalesByDateRange(
-    activeFilters?.branchIds ?? [],
-    activeFilters?.startDate ?? null,
-    activeFilters?.endDate ?? null,
-  );
-
+  const pendingQuery = usePendingCashReceipts(activeFilters?.branchIds ?? []);
+  const pending = pendingQuery.data;
   const summary = useMemo(() => buildBranchProfitSummary(report), [report]);
-
-  const manualChickenByBranch = useMemo(() => {
-    const map = new Map<
-      number,
-      { branchId: number; branchName: string; manualChicken: number }
-    >();
-    const batchDetails = report?.batchDetails ?? [];
-    const selectedIds = activeFilters?.branchIds ?? [];
-    for (const branchId of selectedIds) {
-      const branch = branches.find((b) => b.id === branchId);
-      if (!branch) continue;
-      const manualChicken = batchDetails
-        .filter((b) => b.branchName === branch.name)
-        .reduce((sum, b) => sum + (Number(b.totalSalesInRange) || 0), 0);
-      map.set(branchId, {
-        branchId,
-        branchName: branch.name,
-        manualChicken,
-      });
-    }
-    return map;
-  }, [report?.batchDetails, branches, activeFilters?.branchIds]);
-
-  const chickenComparison = useMemo(() => {
-    const branchNameById = new Map<number, string>();
-    for (const branch of branches) {
-      branchNameById.set(branch.id, branch.name);
-    }
-    const ids = new Set<number>([
-      ...importedSales.byBranch.map((b) => b.branchId),
-      ...manualChickenByBranch.keys(),
-    ]);
-    return Array.from(ids).map((branchId) => {
-      const imported = importedSales.byBranch.find(
-        (b) => b.branchId === branchId,
-      );
-      const manual = manualChickenByBranch.get(branchId);
-      return {
-        branchId,
-        branchName:
-          imported?.branchName ??
-          manual?.branchName ??
-          branchNameById.get(branchId) ??
-          `Sucursal ${branchId}`,
-        importedChicken: imported?.byCategory["pollo"] ?? 0,
-        manualChicken: manual?.manualChicken ?? 0,
-      };
-    });
-  }, [importedSales.byBranch, manualChickenByBranch, branches]);
-
-  const dailyComparison = useMemo(() => {
-    const mergedDates = new Set<string>();
-    for (const dayMap of importedSales.dailyTotalsByBranch.values()) {
-      for (const d of dayMap.keys()) mergedDates.add(d);
-    }
-    for (const d of batchSalesDaily.dailyTotals.keys()) mergedDates.add(d);
-
-    return Array.from(mergedDates)
-      .sort()
-      .map((date) => {
-        let importedTotal = 0;
-        for (const dayMap of importedSales.dailyTotalsByBranch.values()) {
-          importedTotal += dayMap.get(date) ?? 0;
-        }
-        const manualTotal = batchSalesDaily.dailyTotals.get(date) ?? 0;
-        return {
-          date,
-          importedTotal,
-          manualTotal,
-          diff: manualTotal - importedTotal,
-        };
-      });
-  }, [importedSales.dailyTotalsByBranch, batchSalesDaily.dailyTotals]);
-
-  const dailyQuantityComparison = useMemo(() => {
-    const mergedDates = new Set<string>();
-    for (const dayMap of importedSales.dailyMatadosByBranch.values()) {
-      for (const d of dayMap.keys()) mergedDates.add(d);
-    }
-    for (const d of batchSalesDaily.dailyQuantityByDate.keys())
-      mergedDates.add(d);
-
-    return Array.from(mergedDates)
-      .sort()
-      .map((date) => {
-        let matadosQty = 0;
-        for (const dayMap of importedSales.dailyMatadosByBranch.values()) {
-          matadosQty += dayMap.get(date) ?? 0;
-        }
-        const batchQty = batchSalesDaily.dailyQuantityByDate.get(date) ?? 0;
-        return { date, matadosQty, batchQty, diff: batchQty - matadosQty };
-      });
-  }, [importedSales.dailyMatadosByBranch, batchSalesDaily.dailyQuantityByDate]);
-
-  const branchBreakdown = useMemo(() => {
-    return chickenComparison.map((row) => {
-      const matadosByDate = importedSales.dailyMatadosByBranch.get(
-        row.branchId,
-      );
-      let matadosQty = 0;
-      if (matadosByDate) {
-        for (const qty of matadosByDate.values()) matadosQty += qty;
-      }
-      const batchByDate = batchSalesDaily.dailyQuantityByBranch.get(
-        row.branchId,
-      );
-      let batchQty = 0;
-      if (batchByDate) {
-        for (const qty of batchByDate.values()) batchQty += qty;
-      }
-      return {
-        ...row,
-        matadosQty,
-        batchQty,
-        qtyDiff: batchQty - matadosQty,
-      };
-    });
-  }, [
-    chickenComparison,
-    importedSales.dailyMatadosByBranch,
-    batchSalesDaily.dailyQuantityByBranch,
-  ]);
 
   const showSpinner = (loadingBranches || reportQuery.isLoading) && !report;
   const showFullError = reportQuery.isError && !report;
@@ -226,6 +100,14 @@ export default function BranchProfitReportPage() {
   const scopeLabel = activeFilters
     ? `Rango ${formatDateRange(activeFilters.startDate, activeFilters.endDate)}`
     : "Selecciona sucursales y periodo para generar el reporte";
+  const branchesWithPending =
+    pending?.branches.filter(
+      (branch) => branch.pendingDayCount > 0 || branch.previousBalance !== 0,
+    ).length ?? 0;
+  const cobranzaLink =
+    displayedBranchIds.length === 1
+      ? `/business/${slug}/cobranza?branch=${displayedBranchIds[0]}`
+      : `/business/${slug}/cobranza`;
 
   const handleSearch = () => {
     if (selectedBranchIds.length === 0 || !startDate || !endDate) {
@@ -267,8 +149,8 @@ export default function BranchProfitReportPage() {
             Ganancias de sucursales
           </h1>
           <p className="text-sm text-slate-400">
-            Revisión de ventas, gastos, costo de pollo, utilidad neta y efectivo
-            esperado por periodo.
+            Ventas, costo de pollo, gastos y utilidad neta por periodo. La
+            cobranza de efectivo se revisa en Cobranza.
           </p>
           <ExcludedBranchesNote excluded={excluded} className="mt-2" />
         </div>
@@ -314,34 +196,116 @@ export default function BranchProfitReportPage() {
         </Alert>
       ) : report ? (
         <>
-          <BranchProfitSalesSourceBanner
-            byBranch={chickenComparison}
-            dailyComparison={dailyComparison}
-            dailyQuantityComparison={dailyQuantityComparison}
-            branchBreakdown={branchBreakdown}
-            isLoading={importedSales.isLoading}
-            isError={importedSales.isError}
-          />
-
           <BranchProfitSummary
             summary={summary}
             scopeLabel={scopeLabel}
             selectedBranchLabel={selectedBranchLabel}
           />
 
-          <BranchProfitCashBreakdown breakdown={summary.byBusinessUnit} />
+          <section className="flex flex-col gap-3 rounded-3xl border border-cyan-900/50 bg-cyan-950/20 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold tracking-[0.18em] text-cyan-300 uppercase">
+                Cobranza pendiente
+              </p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-cyan-100">
+                {formatMXN(pending?.totalPending ?? 0)}
+              </p>
+              <p className="text-sm text-cyan-200/80">
+                {branchesWithPending} sucursales con días o diferencias
+                pendientes
+                {(pending?.totalMissingReportDays ?? 0) > 0
+                  ? ` · ${pending?.totalMissingReportDays} días sin reporte`
+                  : ""}
+              </p>
+            </div>
+            <Button as={Link} to={cobranzaLink} color="light">
+              Ver Cobranza
+            </Button>
+          </section>
 
-          <BranchProfitBranchBreakdown items={summary.byBranch} />
+          <section className="rounded-3xl border border-slate-700/80 bg-slate-950/70 p-5">
+            <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-white">
+                  Rentabilidad por sucursal
+                </h3>
+                <p className="text-sm text-slate-400">
+                  Utilidad de remesa menos gastos del periodo.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3 text-sm">
+                <Link
+                  className="text-cyan-300 hover:text-cyan-200"
+                  to={`/business/${slug}/expenses`}
+                >
+                  Ver gastos
+                </Link>
+                <Link
+                  className="text-cyan-300 hover:text-cyan-200"
+                  to={`/business/${slug}/salesAndBatches`}
+                >
+                  Ver remesas
+                </Link>
+              </div>
+            </div>
 
-          <BranchProfitExpenseAudit
-            expenses={expenses}
-            totalSales={summary.totalSales}
-            isLoading={expensesQuery.isLoading}
-            isError={expensesQuery.isError}
-            scopeLabel={scopeLabel}
-          />
-
-          <BranchProfitBatchTable batches={report.batchDetails} />
+            {summary.byBranch.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-700 px-4 py-8 text-center text-sm text-slate-400">
+                No hay datos por sucursal para el filtro actual.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      <TableHeadCell>Sucursal</TableHeadCell>
+                      <TableHeadCell>Ventas</TableHeadCell>
+                      <TableHeadCell>Costo pollo</TableHeadCell>
+                      <TableHeadCell>Utilidad</TableHeadCell>
+                      <TableHeadCell>Margen</TableHeadCell>
+                      <TableHeadCell>Remesas</TableHeadCell>
+                      <TableHeadCell>Piezas</TableHeadCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody className="divide-y divide-slate-800">
+                    {summary.byBranch.map((branch) => (
+                      <TableRow key={branch.label}>
+                        <TableCell className="font-medium text-slate-100">
+                          {branch.label}
+                        </TableCell>
+                        <TableCell className="font-mono">
+                          {formatMXN(branch.totalSales)}
+                        </TableCell>
+                        <TableCell className="font-mono">
+                          {formatMXN(branch.totalChickenCost)}
+                        </TableCell>
+                        <TableCell
+                          className={`font-mono font-semibold ${
+                            branch.totalProfit >= 0
+                              ? "text-emerald-300"
+                              : "text-rose-300"
+                          }`}
+                        >
+                          {formatMXN(branch.totalProfit)}
+                        </TableCell>
+                        <TableCell className="text-slate-300">
+                          {branch.totalSales > 0
+                            ? `${((branch.totalProfit / branch.totalSales) * 100).toFixed(1)}%`
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="text-slate-300">
+                          {branch.batchCount}
+                        </TableCell>
+                        <TableCell className="text-slate-300">
+                          {formatNumber(branch.quantitySoldInRange)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </section>
 
           {reportQuery.isError && (
             <Alert

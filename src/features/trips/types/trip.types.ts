@@ -87,4 +87,5 @@ export interface TripSaleDTO {
   quantity?: number | null;
   saleTotal: number;
   officeReceived?: boolean | null;
+  cashReceiptId?: number | null;
 }
