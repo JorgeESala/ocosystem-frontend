@@ -39,6 +39,7 @@ const receipt: CashReceipt = {
   createdBy: 3,
   voidedAt: null,
   voidReason: null,
+  dateExceptionReason: "El chofer llegó tarde",
   lines: [
     {
       id: 1,
@@ -101,6 +102,8 @@ describe("CashReceiptDetailModal", () => {
     expect(screen.getAllByText("$900.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("$850.00").length).toBeGreaterThan(0);
     expect(screen.getByText("Sin novedad")).toBeTruthy();
+    expect(screen.getByText("Motivo de fecha distinta")).toBeTruthy();
+    expect(screen.getByText("El chofer llegó tarde")).toBeTruthy();
 
     fireEvent.click(screen.getByText("Anular recepción"));
     fireEvent.change(screen.getByRole("textbox"), {

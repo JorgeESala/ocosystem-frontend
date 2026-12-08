@@ -15,17 +15,19 @@ import {
 } from "flowbite-react";
 import { useDrivers } from "@/features/employee/api/employees.queries";
 import { extractErrorMessage } from "@/features/accounting/utils/errorMessage";
-import { toLocalDateString } from "@/utils/date.utils";
+import { formatHumanDate, toLocalDateString } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 import type { Branch } from "@/features/branches/branch/types";
 import {
   useCashReceiptPreview,
   useCreateCashReceipt,
 } from "../api/cashReceipts.queries";
+import { cashReceiptsApi } from "../api/cashReceipts.api";
 import type {
   CashReceiptMethod,
   CashReceiptSettings,
   CashReceiptLineRequest,
+  CreateCashReceiptRequest,
 } from "../types";
 import {
   balanceAfter,
@@ -92,6 +94,12 @@ export default function RegisterCashReceiptModal({
   const [differenceConfirmed, setDifferenceConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clientRequestId, setClientRequestId] = useState("");
+  const [datesDiffer, setDatesDiffer] = useState(false);
+  const [dateExceptionReason, setDateExceptionReason] = useState("");
+  const [warningOpen, setWarningOpen] = useState(false);
+  const [pendingPayload, setPendingPayload] =
+    useState<CreateCashReceiptRequest | null>(null);
+  const [isCheckingSales, setIsCheckingSales] = useState(false);
 
   const periodStartIso = periodStart ? toLocalDateString(periodStart) : null;
   const periodEndIso = periodEnd ? toLocalDateString(periodEnd) : null;
@@ -117,8 +125,11 @@ export default function RegisterCashReceiptModal({
     setBranchId(initialBranchId ?? branches[0]?.id ?? null);
     setPeriodStart(defaultStart);
     setPeriodEnd(defaultEnd);
-    setReceivedDate(new Date());
-    setPickupDate(defaultEnd);
+    const now = new Date();
+    setReceivedDate(now);
+    setPickupDate(now);
+    setDatesDiffer(false);
+    setDateExceptionReason("");
     setReceivedCash("");
     setDriverId("");
     setBankReference("");
@@ -127,6 +138,8 @@ export default function RegisterCashReceiptModal({
     setLineAmounts({});
     setDifferenceConfirmed(false);
     setError(null);
+    setWarningOpen(false);
+    setPendingPayload(null);
     setClientRequestId(crypto.randomUUID());
   }, [open, initialBranchId, initialPeriodStart, initialPeriodEnd, branches]);
 
@@ -137,11 +150,19 @@ export default function RegisterCashReceiptModal({
     if (defaultMethod === "DEPOSIT") {
       setPickupDate(null);
       setDriverId("");
-    } else if (!pickupDate && periodEnd) {
-      setPickupDate(periodEnd);
+      setDatesDiffer(false);
+      setDateExceptionReason("");
+    } else if (!pickupDate && receivedDate) {
+      setPickupDate(receivedDate);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId, setting?.defaultReceiptMethod, open]);
+
+  useEffect(() => {
+    if (!datesDiffer && receivedDate) {
+      setPickupDate(receivedDate);
+    }
+  }, [datesDiffer, receivedDate]);
 
   useEffect(() => {
     setLineAmounts({});
@@ -168,11 +189,22 @@ export default function RegisterCashReceiptModal({
   const lineMismatch =
     hasLineAmounts && Math.abs(lineTotal - received) > 0.01;
   const needsDifferenceConfirmation = Math.abs(diff) > 1;
+  const datesValid =
+    periodEnd != null &&
+    receivedDate != null &&
+    receivedDate.getTime() >= periodEnd.getTime() &&
+    (method === "DEPOSIT" || pickupDate != null) &&
+    (!datesDiffer ||
+      (pickupDate != null &&
+        pickupDate.getTime() >= periodEnd.getTime() &&
+        pickupDate.getTime() <= receivedDate.getTime() &&
+        dateExceptionReason.trim() !== ""));
   const canSubmit =
     branchId != null &&
     periodStart != null &&
     periodEnd != null &&
     receivedDate != null &&
+    datesValid &&
     receivedCash.trim() !== "" &&
     received >= 0 &&
     !lineMismatch &&
@@ -185,16 +217,31 @@ export default function RegisterCashReceiptModal({
     if (next === "DEPOSIT") {
       setPickupDate(null);
       setDriverId("");
-    } else if (!pickupDate && periodEnd) {
-      setPickupDate(periodEnd);
+      setDatesDiffer(false);
+      setDateExceptionReason("");
+    } else if (receivedDate) {
+      setPickupDate(receivedDate);
     }
   };
 
-  const handleSubmit = () => {
-    if (!canSubmit || branchId == null || !periodStartIso || !periodEndIso || !receivedDate) {
-      return;
+  const handleDatesDifferChange = (checked: boolean) => {
+    setDatesDiffer(checked);
+    if (!checked) {
+      setDateExceptionReason("");
+      setPickupDate(receivedDate);
     }
-    setError(null);
+  };
+
+  const buildPayload = (): CreateCashReceiptRequest | null => {
+    if (
+      !canSubmit ||
+      branchId == null ||
+      !periodStartIso ||
+      !periodEndIso ||
+      !receivedDate
+    ) {
+      return null;
+    }
     const lines: CashReceiptLineRequest[] = hasLineAmounts
       ? Object.entries(lineAmounts)
           .filter(([, value]) => value.trim() !== "")
@@ -203,35 +250,84 @@ export default function RegisterCashReceiptModal({
             receivedCash: Number(value) || 0,
           }))
       : [];
-    createReceipt.mutate(
-      {
-        branchId,
-        periodStart: periodStartIso,
-        periodEnd: periodEndIso,
-        pickupDate:
-          method === "CASH" && pickupDate
-            ? toLocalDateString(pickupDate)
-            : null,
-        receivedDate: toLocalDateString(receivedDate),
-        receivedMethod: method,
-        receivedCash: received,
-        driverId: method === "CASH" && driverId ? Number(driverId) : null,
-        bankReference: method === "DEPOSIT" ? bankReference : null,
-        notes,
-        clientRequestId,
-        lines,
+    return {
+      branchId,
+      periodStart: periodStartIso,
+      periodEnd: periodEndIso,
+      pickupDate:
+        method === "CASH" && pickupDate
+          ? toLocalDateString(pickupDate)
+          : null,
+      receivedDate: toLocalDateString(receivedDate),
+      receivedMethod: method,
+      receivedCash: received,
+      driverId: method === "CASH" && driverId ? Number(driverId) : null,
+      bankReference: method === "DEPOSIT" ? bankReference : null,
+      notes,
+      clientRequestId,
+      allowDifferentDates: method === "CASH" ? datesDiffer : false,
+      dateExceptionReason:
+        method === "CASH" && datesDiffer
+          ? dateExceptionReason.trim()
+          : null,
+      lines,
+    };
+  };
+
+  const submitPayload = (payload: CreateCashReceiptRequest) => {
+    setError(null);
+    createReceipt.mutate(payload, {
+      onSuccess: () => {
+        onSaved();
+        onClose();
       },
-      {
-        onSuccess: () => {
-          onSaved();
-          onClose();
-        },
-        onError: (mutationError) => setError(extractErrorMessage(mutationError)),
-      },
-    );
+      onError: (mutationError) => setError(extractErrorMessage(mutationError)),
+    });
+  };
+
+  const handleSubmit = async () => {
+    if (isCheckingSales || createReceipt.isPending) return;
+    const payload = buildPayload();
+    if (!payload || branchId == null) return;
+    const checkDate =
+      method === "CASH" ? pickupDate ?? receivedDate : receivedDate;
+    if (checkDate) {
+      setIsCheckingSales(true);
+      try {
+        const check = await cashReceiptsApi.salesCheck(
+          branchId,
+          toLocalDateString(checkDate),
+        );
+        if (!check.hasSales) {
+          setPendingPayload(payload);
+          setWarningOpen(true);
+          return;
+        }
+      } catch {
+        // The warning is advisory; continue if the check cannot be performed.
+      } finally {
+        setIsCheckingSales(false);
+      }
+    }
+    submitPayload(payload);
+  };
+
+  const confirmWarning = () => {
+    const payload = pendingPayload;
+    setWarningOpen(false);
+    setPendingPayload(null);
+    if (payload) {
+      submitPayload(payload);
+    }
+  };
+
+  const cancelWarning = () => {
+    setWarningOpen(false);
+    setPendingPayload(null);
   };
 
   return (
+    <>
     <Modal show={open} onClose={onClose} size="4xl">
       <ModalHeader>Registrar recepción</ModalHeader>
       <ModalBody className="space-y-5">
@@ -320,10 +416,38 @@ export default function RegisterCashReceiptModal({
                 <Datepicker
                   language="es-MX"
                   value={pickupDate ?? undefined}
-                  minDate={periodStart ?? undefined}
+                  minDate={periodEnd ?? undefined}
                   maxDate={receivedDate ?? new Date()}
                   onChange={setPickupDate}
+                  disabled={!datesDiffer}
                 />
+                <label className="mt-2 flex items-center gap-2 text-xs text-slate-400">
+                  <Checkbox
+                    checked={datesDiffer}
+                    onChange={(event) =>
+                      handleDatesDifferChange(event.target.checked)
+                    }
+                  />
+                  La recogida fue en otra fecha
+                </label>
+                {!datesDiffer && (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Se usa la misma fecha de recepción.
+                  </p>
+                )}
+                {datesDiffer && (
+                  <div className="mt-2">
+                    <Label>Motivo de la fecha distinta</Label>
+                    <Textarea
+                      rows={2}
+                      value={dateExceptionReason}
+                      onChange={(event) =>
+                        setDateExceptionReason(event.target.value)
+                      }
+                      placeholder="Explica por qué la recogida fue otro día"
+                    />
+                  </div>
+                )}
               </div>
               <div>
                 <Label>Chofer</Label>
@@ -546,11 +670,41 @@ export default function RegisterCashReceiptModal({
         </Button>
         <Button
           onClick={handleSubmit}
-          disabled={!canSubmit || createReceipt.isPending}
+          disabled={!canSubmit || createReceipt.isPending || isCheckingSales}
         >
           Confirmar recepción
         </Button>
       </ModalFooter>
     </Modal>
+
+    <Modal show={warningOpen} onClose={cancelWarning} size="md">
+      <ModalHeader>Ventas no registradas</ModalHeader>
+      <ModalBody>
+        <p className="text-sm text-slate-300">
+          No hay ventas registradas para esta sucursal el{" "}
+          <strong>
+            {pendingPayload
+              ? formatHumanDate(
+                  pendingPayload.pickupDate ?? pendingPayload.receivedDate,
+                )
+              : ""}
+          </strong>
+          .
+        </p>
+        <p className="mt-2 text-sm text-slate-400">
+          Revisa si la venta del día ya fue capturada. Puedes continuar; la
+          recepción se guardará normalmente.
+        </p>
+      </ModalBody>
+      <ModalFooter>
+        <Button color="gray" onClick={cancelWarning}>
+          Cancelar
+        </Button>
+        <Button color="warning" onClick={confirmWarning}>
+          Continuar
+        </Button>
+      </ModalFooter>
+    </Modal>
+    </>
   );
 }

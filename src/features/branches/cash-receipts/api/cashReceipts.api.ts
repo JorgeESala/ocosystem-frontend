@@ -3,6 +3,7 @@ import type {
   CashReceipt,
   CashReceiptListFilters,
   CashReceiptPreview,
+  CashReceiptSalesCheck,
   CashReceiptSettings,
   CreateCashReceiptRequest,
   PendingCashReceipts,
@@ -47,6 +48,20 @@ export const cashReceiptsApi = {
 
   create: async (payload: CreateCashReceiptRequest): Promise<CashReceipt> => {
     const { data } = await http.post<CashReceipt>(API, payload);
+    return data;
+  },
+
+  salesCheck: async (
+    branchId: number,
+    date: string,
+  ): Promise<CashReceiptSalesCheck> => {
+    const params = new URLSearchParams({
+      branchId: String(branchId),
+      date,
+    });
+    const { data } = await http.get<CashReceiptSalesCheck>(
+      `${API}/sales-check?${params.toString()}`,
+    );
     return data;
   },
 
