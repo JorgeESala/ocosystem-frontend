@@ -21,6 +21,7 @@ export function mapFormToCreateDTO(
           employeeId: Number(form.fuel.employeeId),
           routeId: Number(form.fuel.routeId),
           tripId: form.fuel.tripId ? Number(form.fuel.tripId) : null,
+          confirmTripVehicleChange: form.fuel.confirmTripVehicleChange === true,
         },
       };
 

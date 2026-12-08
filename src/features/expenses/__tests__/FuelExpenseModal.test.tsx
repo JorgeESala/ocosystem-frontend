@@ -238,7 +238,7 @@ describe("FuelExpenseModal", () => {
 
     expect(mocks.createMutate.mock.calls[0][0]).toMatchObject({
       reason: "Gasolina premium",
-      fuel: { vehicleId: 8 },
+      fuel: { vehicleId: 8, confirmTripVehicleChange: true },
     });
   });
 
@@ -334,7 +334,7 @@ describe("FuelExpenseModal", () => {
       amount: 1200,
       date: "2033-05-10",
       fuel: {
-        vehicleId: 8,
+        vehicleId: 7,
         employeeId: 27,
         routeId: 3,
         tripId: 42,
@@ -361,7 +361,7 @@ describe("FuelExpenseModal", () => {
     });
   });
 
-  it("al editar usa el camion del despacho cuando ya esta asignado", async () => {
+  it("al editar un gasto con otro camion pide confirmacion", async () => {
     mocks.expense = {
       id: 56,
       categoryCode: "FUEL",
@@ -379,8 +379,31 @@ describe("FuelExpenseModal", () => {
     renderModal({ expenseId: 56 });
 
     expect(await screen.findByDisplayValue("1200")).toBeInTheDocument();
-    expect(screen.getByText("Camion 1")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Vehiculo")).not.toBeInTheDocument();
+    expect(screen.getByText("Camión del despacho")).toBeInTheDocument();
+    expect(screen.getAllByText("Camion 1").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Vehiculo")).toHaveValue("8");
+    expect(
+      screen.getByText(/Este despacho ya tiene asignado Camion 1/),
+    ).toBeInTheDocument();
+
+    const saveButton = screen.getByRole("button", {
+      name: "Guardar cambios",
+    });
+    expect(saveButton).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByLabelText(
+        "Confirmo que quiero cambiar el camión del despacho.",
+      ),
+    );
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+
+    await waitFor(() => expect(mocks.updateMutate).toHaveBeenCalledTimes(1));
+    expect(mocks.updateMutate.mock.calls[0][0].payload.fuel).toMatchObject({
+      vehicleId: 8,
+      confirmTripVehicleChange: true,
+    });
   });
 
   it("al editar respeta el camion del gasto si el despacho no tiene uno", async () => {

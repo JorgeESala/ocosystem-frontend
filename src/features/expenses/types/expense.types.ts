@@ -16,6 +16,7 @@ export interface FuelExpenseCreateRequestDTO {
   employeeId: number;
   routeId: number;
   tripId?: number | null;
+  confirmTripVehicleChange?: boolean;
 }
 
 export interface VehicleExpenseCreateRequestDTO {

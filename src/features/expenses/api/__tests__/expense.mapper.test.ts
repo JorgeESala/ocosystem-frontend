@@ -45,4 +45,18 @@ describe("expense.mapper - combustible", () => {
 
     expect(payload.fuel?.tripId).toBeNull();
   });
+
+  it("solo envia la confirmacion de cambio de camion cuando se solicita", () => {
+    const withoutConfirmation = mapFormToCreateDTO(
+      ExpenseCategoryCode.FUEL,
+      form,
+    );
+    const withConfirmation = mapFormToCreateDTO(ExpenseCategoryCode.FUEL, {
+      ...form,
+      fuel: { ...form.fuel, confirmTripVehicleChange: true },
+    });
+
+    expect(withoutConfirmation.fuel?.confirmTripVehicleChange).toBe(false);
+    expect(withConfirmation.fuel?.confirmTripVehicleChange).toBe(true);
+  });
 });

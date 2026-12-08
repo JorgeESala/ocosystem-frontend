@@ -76,15 +76,19 @@ export default function FuelExpenseModal({
     trip.vehicleName ??
     vehicles.find((vehicle) => String(vehicle.id) === tripVehicleId)?.name ??
     "Camión asignado";
-  const vehicleChanged = tripVehicleId !== "" && vehicleId !== tripVehicleId;
+  const vehicleChanged =
+    tripVehicleId !== "" && vehicleId !== "" && vehicleId !== tripVehicleId;
 
   useEffect(() => {
     if (!expense) return;
     setAmount(String(expense.amount));
     setDate(stringToDate(expense.date));
     setReason(expense.reason ?? "Gasolina");
-    if (tripVehicleId === "" && expense.fuel?.vehicleId != null) {
-      setVehicleId(String(expense.fuel.vehicleId));
+    const expenseVehicleId =
+      expense.fuel?.vehicleId != null ? String(expense.fuel.vehicleId) : "";
+    if (expenseVehicleId && expenseVehicleId !== tripVehicleId) {
+      setVehicleId(expenseVehicleId);
+      setIsChangingVehicle(true);
     }
   }, [expense, tripVehicleId]);
 
@@ -132,6 +136,7 @@ export default function FuelExpenseModal({
         employeeId: String(trip.driverId),
         routeId: String(trip.routeId),
         tripId: String(trip.id),
+        confirmTripVehicleChange: vehicleChanged && vehicleChangeConfirmed,
       },
     };
     const onSuccess = async () => {

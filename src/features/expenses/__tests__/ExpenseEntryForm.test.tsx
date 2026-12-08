@@ -46,6 +46,12 @@ describe("ExpenseEntryForm - gasolina de despacho", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
+    expect(screen.getByLabelText("Vehiculo")).toBeDisabled();
+    expect(
+      screen.getByText(
+        "El camión de un despacho se corrige desde Entradas y Ventas.",
+      ),
+    ).toBeInTheDocument();
     expect(onSubmit).toHaveBeenCalledWith({
       categoryCode: ExpenseCategoryCode.FUEL,
       form: expect.objectContaining({

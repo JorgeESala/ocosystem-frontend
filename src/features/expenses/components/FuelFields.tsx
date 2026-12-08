@@ -5,7 +5,11 @@ import { useCreateRoute, useRoutes } from "@/core/api/route/routes.queries";
 import { useDrivers } from "@/features/employee/api/employees.queries";
 import { useVehicles } from "@/core/vehicle/api/vehicle.queries";
 
-export default function FuelFields({ form, setForm }: any) {
+export default function FuelFields({
+  form,
+  setForm,
+  lockVehicle = false,
+}: any) {
   const [isAddingRoute, setIsAddingRoute] = useState(false);
   const [newRouteName, setNewRouteName] = useState("");
 
@@ -44,9 +48,11 @@ export default function FuelFields({ form, setForm }: any) {
   return (
     <div className="space-y-3 border-t pt-3">
       <div>
-        <Label>Vehiculo</Label>
+        <Label htmlFor="expense-fuel-vehicle">Vehiculo</Label>
         <Select
+          id="expense-fuel-vehicle"
           value={form.fuel.vehicleId}
+          disabled={lockVehicle}
           onChange={(e) =>
             setForm((f: any) => ({
               ...f,
@@ -61,6 +67,11 @@ export default function FuelFields({ form, setForm }: any) {
             </option>
           ))}
         </Select>
+        {lockVehicle && (
+          <p className="mt-1 text-xs text-gray-400">
+            El camión de un despacho se corrige desde Entradas y Ventas.
+          </p>
+        )}
       </div>
 
       <div>
