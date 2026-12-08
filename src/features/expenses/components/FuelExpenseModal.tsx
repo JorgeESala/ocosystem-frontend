@@ -3,6 +3,7 @@ import axios from "axios";
 import {
   Alert,
   Button,
+  Checkbox,
   Datepicker,
   Label,
   Modal,
@@ -15,6 +16,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { ExpenseCategoryCode } from "@/core/api/types";
 import { useVehicles } from "@/core/vehicle/api/vehicle.queries";
+import { routeOrderKeys } from "@/features/route-orders/api/routeOrders.keys";
 import { tripKeys } from "@/features/trips/api/trips.keys";
 import type { TripSummaryDTO } from "@/features/trips/types/trip.types";
 import { formatHumanDate, stringToDate } from "@/utils/date.utils";
@@ -64,20 +66,39 @@ export default function FuelExpenseModal({
   );
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("Gasolina");
-  const [vehicleId, setVehicleId] = useState(
-    trip.vehicleId != null ? String(trip.vehicleId) : "",
-  );
+  const tripVehicleId = trip.vehicleId != null ? String(trip.vehicleId) : "";
+  const [vehicleId, setVehicleId] = useState(tripVehicleId);
+  const [isChangingVehicle, setIsChangingVehicle] = useState(!tripVehicleId);
+  const [vehicleChangeConfirmed, setVehicleChangeConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const currentVehicleName =
+    trip.vehicleName ??
+    vehicles.find((vehicle) => String(vehicle.id) === tripVehicleId)?.name ??
+    "Camión asignado";
+  const vehicleChanged = tripVehicleId !== "" && vehicleId !== tripVehicleId;
 
   useEffect(() => {
     if (!expense) return;
     setAmount(String(expense.amount));
     setDate(stringToDate(expense.date));
     setReason(expense.reason ?? "Gasolina");
-    if (expense.fuel?.vehicleId != null) {
+    if (tripVehicleId === "" && expense.fuel?.vehicleId != null) {
       setVehicleId(String(expense.fuel.vehicleId));
     }
-  }, [expense]);
+  }, [expense, tripVehicleId]);
+
+  useEffect(() => {
+    if (!vehicleChanged) {
+      setVehicleChangeConfirmed(false);
+    }
+  }, [vehicleChanged]);
+
+  const cancelVehicleChange = () => {
+    setIsChangingVehicle(false);
+    setVehicleId(tripVehicleId);
+    setVehicleChangeConfirmed(false);
+  };
 
   const isLoading = loadingVehicles || (isEditing && loadingExpense);
   const isSaving = createExpense.isPending || updateExpense.isPending;
@@ -97,6 +118,10 @@ export default function FuelExpenseModal({
       setError("Seleccione un vehiculo.");
       return;
     }
+    if (vehicleChanged && !vehicleChangeConfirmed) {
+      setError("Confirma el cambio de camión del despacho.");
+      return;
+    }
 
     const form = {
       amount,
@@ -111,9 +136,14 @@ export default function FuelExpenseModal({
     };
     const onSuccess = async () => {
       try {
-        await queryClient.invalidateQueries({
-          queryKey: tripKeys(unitType).all,
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: tripKeys(unitType).all,
+          }),
+          queryClient.invalidateQueries({
+            queryKey: routeOrderKeys.all,
+          }),
+        ]);
       } finally {
         onClose();
       }
@@ -169,21 +199,103 @@ export default function FuelExpenseModal({
               <p>Ruta: {trip.routeName ?? "—"}</p>
             </div>
 
-            <div>
-              <Label htmlFor="fuel-expense-vehicle">Vehiculo</Label>
-              <Select
-                id="fuel-expense-vehicle"
-                value={vehicleId}
-                onChange={(event) => setVehicleId(event.target.value)}
-              >
-                <option value="">Seleccione un vehiculo</option>
-                {vehicles.map((vehicle) => (
-                  <option key={vehicle.id} value={vehicle.id}>
-                    {vehicle.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            {tripVehicleId ? (
+              <div className="space-y-3">
+                <div className="rounded-lg border border-slate-700 bg-slate-800/60 p-3">
+                  <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                    Camión del despacho
+                  </p>
+                  <div className="mt-1 flex items-center justify-between gap-3">
+                    <p className="font-medium text-white">
+                      {currentVehicleName}
+                    </p>
+                    {!isChangingVehicle && (
+                      <Button
+                        size="xs"
+                        color="light"
+                        onClick={() => setIsChangingVehicle(true)}
+                      >
+                        Cambiar camión
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {isChangingVehicle && (
+                  <div className="space-y-3">
+                    <div>
+                      <Label htmlFor="fuel-expense-vehicle">Vehiculo</Label>
+                      <Select
+                        id="fuel-expense-vehicle"
+                        value={vehicleId}
+                        onChange={(event) => {
+                          setVehicleId(event.target.value);
+                          setVehicleChangeConfirmed(false);
+                        }}
+                      >
+                        <option value="">Seleccione un vehiculo</option>
+                        {vehicles.map((vehicle) => (
+                          <option key={vehicle.id} value={vehicle.id}>
+                            {vehicle.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+
+                    <Alert color="warning">
+                      Este despacho ya tiene asignado {currentVehicleName}. Si
+                      guardas otro camión, se actualizará el despacho y, si está
+                      vinculado a un pedido, también el pedido.
+                    </Alert>
+
+                    {vehicleChanged && (
+                      <div className="flex items-start gap-2">
+                        <Checkbox
+                          id="fuel-expense-vehicle-change-confirmed"
+                          checked={vehicleChangeConfirmed}
+                          onChange={(event) =>
+                            setVehicleChangeConfirmed(event.target.checked)
+                          }
+                        />
+                        <Label
+                          htmlFor="fuel-expense-vehicle-change-confirmed"
+                          className="text-sm"
+                        >
+                          Confirmo que quiero cambiar el camión del despacho.
+                        </Label>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={cancelVehicleChange}
+                      className="text-xs font-medium text-slate-400 underline-offset-2 hover:text-slate-300 hover:underline"
+                    >
+                      Cancelar cambio
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div>
+                <Label htmlFor="fuel-expense-vehicle">Vehiculo</Label>
+                <Select
+                  id="fuel-expense-vehicle"
+                  value={vehicleId}
+                  onChange={(event) => setVehicleId(event.target.value)}
+                >
+                  <option value="">Seleccione un vehiculo</option>
+                  {vehicles.map((vehicle) => (
+                    <option key={vehicle.id} value={vehicle.id}>
+                      {vehicle.name}
+                    </option>
+                  ))}
+                </Select>
+                <p className="mt-1 text-xs text-slate-400">
+                  Este camión se asignará al despacho al guardar.
+                </p>
+              </div>
+            )}
 
             <div>
               <Label>Fecha</Label>
@@ -222,7 +334,12 @@ export default function FuelExpenseModal({
               <Button color="gray" onClick={onClose}>
                 Cancelar
               </Button>
-              <Button onClick={handleSubmit} disabled={isSaving}>
+              <Button
+                onClick={handleSubmit}
+                disabled={
+                  isSaving || (vehicleChanged && !vehicleChangeConfirmed)
+                }
+              >
                 {isSaving
                   ? "Guardando..."
                   : isEditing
