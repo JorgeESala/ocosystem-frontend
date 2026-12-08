@@ -110,10 +110,13 @@ export default function FuelExpenseModal({
       },
     };
     const onSuccess = async () => {
-      await queryClient.invalidateQueries({
-        queryKey: tripKeys(unitType).all,
-      });
-      onClose();
+      try {
+        await queryClient.invalidateQueries({
+          queryKey: tripKeys(unitType).all,
+        });
+      } finally {
+        onClose();
+      }
     };
     const onError = (mutationError: unknown) =>
       setError(resolveErrorMessage(mutationError));
@@ -146,9 +149,16 @@ export default function FuelExpenseModal({
             Cargando gasolina...
           </div>
         ) : expenseLoadError ? (
-          <Alert color="failure">
-            No se pudo cargar la gasolina registrada.
-          </Alert>
+          <div className="space-y-4">
+            <Alert color="failure">
+              No se pudo cargar la gasolina registrada.
+            </Alert>
+            <div className="flex justify-end">
+              <Button color="gray" onClick={onClose}>
+                Cancelar
+              </Button>
+            </div>
+          </div>
         ) : (
           <div className="space-y-4">
             <div className="rounded-lg border border-slate-700 bg-slate-800/60 p-3 text-sm text-slate-300">

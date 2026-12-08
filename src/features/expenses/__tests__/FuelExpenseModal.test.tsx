@@ -176,6 +176,9 @@ describe("FuelExpenseModal", () => {
       screen.getByText("No se pudo cargar la gasolina registrada."),
     ).toBeInTheDocument();
     expect(
+      screen.getByRole("button", { name: "Cancelar" }),
+    ).toBeInTheDocument();
+    expect(
       screen.queryByRole("button", { name: "Guardar cambios" }),
     ).not.toBeInTheDocument();
   });

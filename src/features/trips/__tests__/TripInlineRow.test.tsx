@@ -262,7 +262,7 @@ describe("TripInlineRow - ventas del viaje", () => {
   });
 
   it("abre el registro de gasolina desde el despacho", () => {
-    mocks.tripSales = [];
+    mocks.tripSales = [currentMovement];
 
     render(
       <TripInlineRow
