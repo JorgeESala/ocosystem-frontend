@@ -59,4 +59,30 @@ describe("ExpenseEntryForm - gasolina de despacho", () => {
       }),
     });
   });
+
+  it("deja editar el camion cuando el gasto no pertenece a un despacho", () => {
+    render(
+      <ExpenseEntryForm
+        mode="edit"
+        initialData={{
+          ...fuelExpense,
+          fuel: {
+            vehicleId: 7,
+            employeeId: 27,
+            routeId: 3,
+            tripId: null,
+          },
+        }}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText("Vehiculo")).toBeEnabled();
+    expect(
+      screen.queryByText(
+        "El camión de un despacho se corrige desde Entradas y Ventas.",
+      ),
+    ).not.toBeInTheDocument();
+  });
 });

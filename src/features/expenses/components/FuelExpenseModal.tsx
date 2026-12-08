@@ -76,8 +76,17 @@ export default function FuelExpenseModal({
     trip.vehicleName ??
     vehicles.find((vehicle) => String(vehicle.id) === tripVehicleId)?.name ??
     "Camión asignado";
+  const initialExpenseVehicleId =
+    expense?.fuel?.vehicleId != null ? String(expense.fuel.vehicleId) : "";
   const vehicleChanged =
     tripVehicleId !== "" && vehicleId !== "" && vehicleId !== tripVehicleId;
+  const requiresTripConfirmation =
+    vehicleChanged && vehicleId !== initialExpenseVehicleId;
+  const selectedVehicleName =
+    vehicles.find((vehicle) => String(vehicle.id) === vehicleId)?.name ??
+    (vehicleId === tripVehicleId
+      ? currentVehicleName
+      : "el camión seleccionado");
 
   useEffect(() => {
     if (!expense) return;
@@ -99,8 +108,12 @@ export default function FuelExpenseModal({
   }, [vehicleChanged]);
 
   const cancelVehicleChange = () => {
-    setIsChangingVehicle(false);
-    setVehicleId(tripVehicleId);
+    const fallbackVehicleId = initialExpenseVehicleId || tripVehicleId;
+    setVehicleId(fallbackVehicleId);
+    setIsChangingVehicle(
+      initialExpenseVehicleId !== "" &&
+        initialExpenseVehicleId !== tripVehicleId,
+    );
     setVehicleChangeConfirmed(false);
   };
 
@@ -122,7 +135,7 @@ export default function FuelExpenseModal({
       setError("Seleccione un vehiculo.");
       return;
     }
-    if (vehicleChanged && !vehicleChangeConfirmed) {
+    if (requiresTripConfirmation && !vehicleChangeConfirmed) {
       setError("Confirma el cambio de camión del despacho.");
       return;
     }
@@ -248,9 +261,10 @@ export default function FuelExpenseModal({
                     </div>
 
                     <Alert color="warning">
-                      Este despacho ya tiene asignado {currentVehicleName}. Si
-                      guardas otro camión, se actualizará el despacho y, si está
-                      vinculado a un pedido, también el pedido.
+                      Este despacho ya tiene asignado {currentVehicleName}. El
+                      gasto quedará con {selectedVehicleName}. Si confirmas
+                      abajo, también se actualizará el camión del despacho y el
+                      pedido vinculado.
                     </Alert>
 
                     {vehicleChanged && (
@@ -266,7 +280,8 @@ export default function FuelExpenseModal({
                           htmlFor="fuel-expense-vehicle-change-confirmed"
                           className="text-sm"
                         >
-                          Confirmo que quiero cambiar el camión del despacho.
+                          Actualizar también el camión del despacho a{" "}
+                          {selectedVehicleName}.
                         </Label>
                       </div>
                     )}
@@ -342,7 +357,8 @@ export default function FuelExpenseModal({
               <Button
                 onClick={handleSubmit}
                 disabled={
-                  isSaving || (vehicleChanged && !vehicleChangeConfirmed)
+                  isSaving ||
+                  (requiresTripConfirmation && !vehicleChangeConfirmed)
                 }
               >
                 {isSaving
