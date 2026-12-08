@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   updateMutate: vi.fn(),
   expense: null as unknown,
   expenseError: false,
+  expenseLoading: false,
+  vehiclesLoading: false,
   vehicles: [
     { id: 7, name: "Camion 1", fuelType: "GASOLINE" },
     { id: 8, name: "Camion 2", fuelType: "DIESEL" },
@@ -20,13 +22,16 @@ vi.mock("../api/expense.queries", () => ({
   useUpdateExpense: () => ({ mutate: mocks.updateMutate, isPending: false }),
   useExpenseById: () => ({
     data: mocks.expense,
-    isLoading: false,
+    isLoading: mocks.expenseLoading,
     isError: mocks.expenseError,
   }),
 }));
 
 vi.mock("@/core/vehicle/api/vehicle.queries", () => ({
-  useVehicles: () => ({ data: mocks.vehicles, isLoading: false }),
+  useVehicles: () => ({
+    data: mocks.vehicles,
+    isLoading: mocks.vehiclesLoading,
+  }),
 }));
 
 const trip: TripSummaryDTO = {
@@ -80,6 +85,8 @@ describe("FuelExpenseModal", () => {
     mocks.updateMutate.mockReset();
     mocks.expense = null;
     mocks.expenseError = false;
+    mocks.expenseLoading = false;
+    mocks.vehiclesLoading = false;
     mocks.vehicles = [
       { id: 7, name: "Camion 1", fuelType: "GASOLINE" },
       { id: 8, name: "Camion 2", fuelType: "DIESEL" },
@@ -156,6 +163,64 @@ describe("FuelExpenseModal", () => {
         "Ya existe un gasto de gasolina para este despacho",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("muestra el estado de carga", () => {
+    mocks.vehiclesLoading = true;
+
+    renderModal();
+
+    expect(screen.getByText("Cargando gasolina...")).toBeInTheDocument();
+  });
+
+  it("guarda y cierra al terminar", async () => {
+    mocks.createMutate.mockImplementation((_payload, options) => {
+      void options.onSuccess();
+    });
+    const { onClose } = renderModal();
+
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "500" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar gasto" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("usa el mensaje generico cuando el error no trae detalle", async () => {
+    mocks.createMutate.mockImplementation((_payload, options) =>
+      options.onError(new Error("boom")),
+    );
+    renderModal();
+
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "500" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar gasto" }));
+
+    expect(
+      await screen.findByText("No se pudo guardar el gasto de gasolina."),
+    ).toBeInTheDocument();
+  });
+
+  it("permite cambiar el camion y la descripcion", () => {
+    renderModal();
+
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "8" },
+    });
+    fireEvent.change(screen.getByLabelText("Descripcion"), {
+      target: { value: "Gasolina premium" },
+    });
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "900" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar gasto" }));
+
+    expect(mocks.createMutate.mock.calls[0][0]).toMatchObject({
+      reason: "Gasolina premium",
+      fuel: { vehicleId: 8 },
+    });
   });
 
   it("cierra el modal sin guardar", () => {
