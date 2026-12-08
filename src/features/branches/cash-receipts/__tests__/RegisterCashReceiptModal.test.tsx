@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import RegisterCashReceiptModal from "../components/RegisterCashReceiptModal";
+import { cashReceiptsApi } from "../api/cashReceipts.api";
 import type { CashReceiptPreview } from "../types";
 
 const mutate = vi.fn();
@@ -9,6 +16,7 @@ const state = vi.hoisted(() => ({
   previewLoading: false,
   previewError: false,
   drivers: [] as { id: number; name: string }[],
+  hasSales: true,
 }));
 
 const preview: CashReceiptPreview = {
@@ -52,6 +60,15 @@ vi.mock("../api/cashReceipts.queries", () => ({
   }),
 }));
 
+vi.mock("../api/cashReceipts.api", () => ({
+  cashReceiptsApi: {
+    salesCheck: vi.fn(async () => ({
+      hasSales: state.hasSales,
+      saleCount: state.hasSales ? 1 : 0,
+    })),
+  },
+}));
+
 const renderModal = (overrides: Record<string, unknown> = {}) => {
   const onSaved = vi.fn();
   const onClose = vi.fn();
@@ -77,6 +94,7 @@ describe("RegisterCashReceiptModal", () => {
     state.previewLoading = false;
     state.previewError = false;
     state.drivers = [];
+    state.hasSales = true;
     mutate.mockReset();
     mutate.mockImplementation(() => {});
   });
@@ -95,27 +113,31 @@ describe("RegisterCashReceiptModal", () => {
     expect(screen.getByText("$100.00")).toBeTruthy();
   });
 
-  it("submits the reception with the selected period and method", () => {
+  it("submits the reception with pickup and reception on the same day", async () => {
     renderModal();
 
     fireEvent.click(screen.getByText("Igual al esperado"));
     fireEvent.click(screen.getByText("Confirmar recepción"));
 
-    expect(mutate).toHaveBeenCalled();
+    await waitFor(() => expect(mutate).toHaveBeenCalled());
     const payload = mutate.mock.calls[0][0];
     expect(payload.branchId).toBe(1);
     expect(payload.periodStart).toBe("2026-10-03");
     expect(payload.periodEnd).toBe("2026-10-04");
     expect(payload.receivedMethod).toBe("CASH");
     expect(payload.receivedCash).toBe(900);
+    expect(payload.pickupDate).toBe(payload.receivedDate);
+    expect(payload.allowDifferentDates).toBe(false);
+    expect(payload.dateExceptionReason).toBeNull();
   });
 
-  it("supports deposits and validates the optional unit breakdown", () => {
+  it("supports deposits and validates the optional unit breakdown", async () => {
     renderModal();
 
     expect(screen.getByText(/día sin reporte POS/)).toBeTruthy();
     fireEvent.click(screen.getByText("Depósito bancario"));
     expect(screen.getByText("Referencia o folio del depósito")).toBeTruthy();
+    expect(screen.queryByText("Fecha de recogida")).toBeNull();
 
     fireEvent.click(screen.getByText("Igual al esperado"));
     fireEvent.click(
@@ -133,13 +155,54 @@ describe("RegisterCashReceiptModal", () => {
     fireEvent.change(lineInput, { target: { value: "900" } });
     fireEvent.click(screen.getByText("Confirmar recepción"));
 
+    await waitFor(() => expect(mutate).toHaveBeenCalled());
     const payload = mutate.mock.calls[0][0];
+    expect(payload.pickupDate).toBeNull();
     expect(payload.lines).toEqual([
       { businessUnitId: 1, receivedCash: 900 },
     ]);
   });
 
-  it("uses the branch default, driver and difference confirmation on save", () => {
+  it("requires a reason when the pickup is marked as another date", async () => {
+    renderModal();
+
+    fireEvent.click(screen.getByText("Igual al esperado"));
+    fireEvent.click(screen.getByLabelText(/La recogida fue en otra fecha/));
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar recepción" }));
+
+    expect(
+      screen.getByRole("button", { name: "Confirmar recepción" }),
+    ).toBeDisabled();
+
+    fireEvent.change(screen.getByPlaceholderText(/Explica por qué/), {
+      target: { value: "El chofer llegó al día siguiente" },
+    });
+    fireEvent.click(screen.getByText("Confirmar recepción"));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalled());
+    const payload = mutate.mock.calls[0][0];
+    expect(payload.allowDifferentDates).toBe(true);
+    expect(payload.dateExceptionReason).toBe(
+      "El chofer llegó al día siguiente",
+    );
+  });
+
+  it("syncs the pickup date again when the exception is unchecked", () => {
+    renderModal();
+
+    const checkbox = screen.getByLabelText(/La recogida fue en otra fecha/);
+    fireEvent.click(checkbox);
+    fireEvent.change(screen.getByPlaceholderText(/Explica por qué/), {
+      target: { value: "Otro día" },
+    });
+
+    fireEvent.click(checkbox);
+
+    expect(screen.queryByPlaceholderText(/Explica por qué/)).toBeNull();
+  });
+
+  it("uses the branch default, driver and difference confirmation on save", async () => {
     state.drivers = [{ id: 7, name: "Luis" }];
     const { onSaved, onClose } = renderModal({
       settings: [
@@ -163,14 +226,15 @@ describe("RegisterCashReceiptModal", () => {
     fireEvent.change(screen.getByPlaceholderText("0.00"), {
       target: { value: "800" },
     });
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByLabelText(/Confirmo que revisé/));
     fireEvent.click(screen.getByText("Confirmar recepción"));
 
+    await waitFor(() => expect(mutate).toHaveBeenCalled());
     mutate.mock.calls[0][1].onSuccess();
     const payload = mutate.mock.calls[0][0];
     expect(payload.receivedMethod).toBe("CASH");
     expect(payload.driverId).toBe(7);
-    expect(payload.pickupDate).toBe("2026-10-04");
+    expect(payload.pickupDate).toBe(payload.receivedDate);
     expect(payload.notes).toBe("Sin novedad");
     expect(onSaved).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
@@ -186,6 +250,7 @@ describe("RegisterCashReceiptModal", () => {
     fireEvent.click(screen.getByText("Igual al esperado"));
     fireEvent.click(screen.getByText("Confirmar recepción"));
 
+    await waitFor(() => expect(mutate).toHaveBeenCalled());
     const payload = mutate.mock.calls[0][0];
     expect(payload.receivedMethod).toBe("DEPOSIT");
     expect(payload.bankReference).toBe("DEP-123");
@@ -223,8 +288,6 @@ describe("RegisterCashReceiptModal", () => {
   });
 
   it("defaults the period when there are no initial dates", () => {
-    mutate.mockReset();
-    mutate.mockImplementation(() => {});
     renderModal({ initialPeriodStart: null, initialPeriodEnd: null });
 
     expect(screen.getByText("Esperado del periodo")).toBeTruthy();
@@ -232,5 +295,48 @@ describe("RegisterCashReceiptModal", () => {
     const branchSelect = screen.getAllByRole("combobox")[0];
     fireEvent.change(branchSelect, { target: { value: "" } });
     expect(screen.getByText("Seleccionar sucursal")).toBeTruthy();
+  });
+
+  it("warns when the day has no sales and saves after confirmation", async () => {
+    state.hasSales = false;
+    renderModal();
+
+    fireEvent.click(screen.getByText("Igual al esperado"));
+    fireEvent.click(screen.getByText("Confirmar recepción"));
+
+    expect(await screen.findByText("Ventas no registradas")).toBeTruthy();
+    expect(mutate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("Continuar"));
+    await waitFor(() => expect(mutate).toHaveBeenCalled());
+  });
+
+  it("does not save when the missing-sale warning is cancelled", async () => {
+    state.hasSales = false;
+    renderModal();
+
+    fireEvent.click(screen.getByText("Igual al esperado"));
+    fireEvent.click(screen.getByText("Confirmar recepción"));
+
+    expect(await screen.findByText("Ventas no registradas")).toBeTruthy();
+    const cancelButtons = screen.getAllByText("Cancelar");
+    fireEvent.click(cancelButtons[cancelButtons.length - 1]);
+
+    expect(mutate).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.queryByText("Ventas no registradas")).toBeNull(),
+    );
+  });
+
+  it("continues when the sales check cannot be performed", async () => {
+    vi.mocked(cashReceiptsApi.salesCheck).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    renderModal();
+
+    fireEvent.click(screen.getByText("Igual al esperado"));
+    fireEvent.click(screen.getByText("Confirmar recepción"));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalled());
   });
 });

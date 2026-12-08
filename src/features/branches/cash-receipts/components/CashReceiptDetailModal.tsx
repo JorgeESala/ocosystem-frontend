@@ -124,6 +124,13 @@ export default function CashReceiptDetailModal({
                     value={formatHumanDate(receipt.pickupDate)}
                   />
                 )}
+                {receipt.pickupDate &&
+                  receipt.pickupDate !== receipt.receivedDate && (
+                    <Row
+                      label="Motivo de fecha distinta"
+                      value={receipt.dateExceptionReason ?? "—"}
+                    />
+                  )}
                 <Row
                   label="Forma"
                   value={methodLongLabel(receipt.receivedMethod)}

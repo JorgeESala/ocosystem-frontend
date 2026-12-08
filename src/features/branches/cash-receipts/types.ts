@@ -98,6 +98,7 @@ export interface CashReceipt {
   createdBy: number | null;
   voidedAt: string | null;
   voidReason: string | null;
+  dateExceptionReason?: string | null;
   lines: CashReceiptLine[];
 }
 
@@ -118,7 +119,14 @@ export interface CreateCashReceiptRequest {
   bankReference?: string | null;
   notes?: string | null;
   clientRequestId?: string | null;
+  allowDifferentDates?: boolean;
+  dateExceptionReason?: string | null;
   lines?: CashReceiptLineRequest[];
+}
+
+export interface CashReceiptSalesCheck {
+  hasSales: boolean;
+  saleCount: number;
 }
 
 export interface UpdateCashReceiptSettingsRequest {

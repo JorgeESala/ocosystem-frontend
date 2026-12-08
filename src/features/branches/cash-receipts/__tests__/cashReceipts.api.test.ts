@@ -62,6 +62,20 @@ describe("cashReceiptsApi", () => {
     expect(listUrl).toContain("status=CONFIRMED");
   });
 
+  it("checks whether the branch has sales for a date", async () => {
+    get.mockResolvedValue({
+      data: { hasSales: true, saleCount: 2 },
+    } as never);
+
+    const result = await cashReceiptsApi.salesCheck(1, "2026-10-01");
+
+    expect(get).toHaveBeenCalledWith(
+      "/api/v1/branches/cash-receipts/sales-check?branchId=1&date=2026-10-01",
+    );
+    expect(result.hasSales).toBe(true);
+    expect(result.saleCount).toBe(2);
+  });
+
   it("loads detail, voids and updates settings", async () => {
     await cashReceiptsApi.detail(9);
     expect(get).toHaveBeenCalledWith("/api/v1/branches/cash-receipts/9");
