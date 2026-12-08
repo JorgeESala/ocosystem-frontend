@@ -46,11 +46,43 @@ describe("ExpenseEntryForm - gasolina de despacho", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
+    expect(screen.getByLabelText("Vehiculo")).toBeDisabled();
+    expect(
+      screen.getByText(
+        "El camión de un despacho se corrige desde Entradas y Ventas.",
+      ),
+    ).toBeInTheDocument();
     expect(onSubmit).toHaveBeenCalledWith({
       categoryCode: ExpenseCategoryCode.FUEL,
       form: expect.objectContaining({
         fuel: expect.objectContaining({ tripId: "42" }),
       }),
     });
+  });
+
+  it("deja editar el camion cuando el gasto no pertenece a un despacho", () => {
+    render(
+      <ExpenseEntryForm
+        mode="edit"
+        initialData={{
+          ...fuelExpense,
+          fuel: {
+            vehicleId: 7,
+            employeeId: 27,
+            routeId: 3,
+            tripId: null,
+          },
+        }}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText("Vehiculo")).toBeEnabled();
+    expect(
+      screen.queryByText(
+        "El camión de un despacho se corrige desde Entradas y Ventas.",
+      ),
+    ).not.toBeInTheDocument();
   });
 });

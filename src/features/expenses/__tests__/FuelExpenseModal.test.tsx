@@ -203,24 +203,102 @@ describe("FuelExpenseModal", () => {
     ).toBeInTheDocument();
   });
 
-  it("permite cambiar el camion y la descripcion", () => {
+  it("permite cambiar el camion con confirmacion explicita", () => {
     renderModal();
+    const saveButton = screen.getByRole("button", { name: "Registrar gasto" });
 
-    fireEvent.change(screen.getByRole("combobox"), {
+    expect(screen.getByText("Camión del despacho")).toBeInTheDocument();
+    expect(screen.getByText("Camion 1")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Vehiculo")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar camión" }));
+    fireEvent.change(screen.getByLabelText("Vehiculo"), {
       target: { value: "8" },
     });
+
+    expect(
+      screen.getByText(/Este despacho ya tiene asignado Camion 1/),
+    ).toBeInTheDocument();
+    expect(saveButton).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByLabelText(
+        "Actualizar también el camión del despacho a Camion 2.",
+      ),
+    );
+    expect(saveButton).toBeEnabled();
+
     fireEvent.change(screen.getByLabelText("Descripcion"), {
       target: { value: "Gasolina premium" },
     });
     fireEvent.change(screen.getByRole("spinbutton"), {
       target: { value: "900" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Registrar gasto" }));
+    fireEvent.click(saveButton);
 
     expect(mocks.createMutate.mock.calls[0][0]).toMatchObject({
       reason: "Gasolina premium",
-      fuel: { vehicleId: 8 },
+      fuel: { vehicleId: 8, confirmTripVehicleChange: true },
     });
+  });
+
+  it("no pide confirmacion si se vuelve al camion original", () => {
+    renderModal();
+    const saveButton = screen.getByRole("button", { name: "Registrar gasto" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar camión" }));
+    fireEvent.change(screen.getByLabelText("Vehiculo"), {
+      target: { value: "8" },
+    });
+    expect(
+      screen.getByLabelText(
+        "Actualizar también el camión del despacho a Camion 2.",
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Vehiculo"), {
+      target: { value: "7" },
+    });
+
+    expect(
+      screen.queryByLabelText(
+        "Actualizar también el camión del despacho a Camion 2.",
+      ),
+    ).not.toBeInTheDocument();
+    expect(saveButton).toBeEnabled();
+  });
+
+  it("cancela el cambio de camion y restaura el original", () => {
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar camión" }));
+    fireEvent.change(screen.getByLabelText("Vehiculo"), {
+      target: { value: "8" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar cambio" }));
+
+    expect(
+      screen.getByRole("button", { name: "Cambiar camión" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Vehiculo")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "500" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar gasto" }));
+
+    expect(mocks.createMutate.mock.calls[0][0]).toMatchObject({
+      fuel: { vehicleId: 7 },
+    });
+  });
+
+  it("indica que el camion se asignara cuando el despacho no tiene uno", () => {
+    renderModal({ trip: { ...trip, vehicleId: null, vehicleName: null } });
+
+    expect(
+      screen.getByText("Este camión se asignará al despacho al guardar."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Vehiculo")).toHaveValue("");
   });
 
   it("cierra el modal sin guardar", () => {
@@ -256,7 +334,7 @@ describe("FuelExpenseModal", () => {
       amount: 1200,
       date: "2033-05-10",
       fuel: {
-        vehicleId: 8,
+        vehicleId: 7,
         employeeId: 27,
         routeId: 3,
         tripId: 42,
@@ -276,10 +354,140 @@ describe("FuelExpenseModal", () => {
       amount: 1200,
       fuel: {
         tripId: 42,
-        vehicleId: 8,
+        vehicleId: 7,
         employeeId: 27,
         routeId: 3,
       },
     });
+  });
+
+  it("al editar un gasto con otro camion permite guardar sin cambiar el despacho", async () => {
+    mocks.expense = {
+      id: 56,
+      categoryCode: "FUEL",
+      reason: "Gasolina",
+      amount: 1200,
+      date: "2033-05-10",
+      fuel: {
+        vehicleId: 8,
+        employeeId: 27,
+        routeId: 3,
+        tripId: 42,
+      },
+    };
+
+    renderModal({ expenseId: 56 });
+
+    expect(await screen.findByDisplayValue("1200")).toBeInTheDocument();
+    expect(screen.getByText("Camión del despacho")).toBeInTheDocument();
+    expect(screen.getAllByText("Camion 1").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Vehiculo")).toHaveValue("8");
+    expect(
+      screen.getByText(/Este despacho ya tiene asignado Camion 1/),
+    ).toBeInTheDocument();
+
+    const saveButton = screen.getByRole("button", {
+      name: "Guardar cambios",
+    });
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+
+    await waitFor(() => expect(mocks.updateMutate).toHaveBeenCalledTimes(1));
+    expect(mocks.updateMutate.mock.calls[0][0].payload.fuel).toMatchObject({
+      vehicleId: 8,
+      confirmTripVehicleChange: false,
+    });
+  });
+
+  it("al editar un gasto con otro camion permite confirmar el cambio del despacho", async () => {
+    mocks.expense = {
+      id: 58,
+      categoryCode: "FUEL",
+      reason: "Gasolina",
+      amount: 1200,
+      date: "2033-05-10",
+      fuel: {
+        vehicleId: 8,
+        employeeId: 27,
+        routeId: 3,
+        tripId: 42,
+      },
+    };
+
+    renderModal({ expenseId: 58 });
+
+    expect(await screen.findByDisplayValue("1200")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByLabelText(
+        "Actualizar también el camión del despacho a Camion 2.",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(mocks.updateMutate).toHaveBeenCalledTimes(1));
+    expect(mocks.updateMutate.mock.calls[0][0].payload.fuel).toMatchObject({
+      vehicleId: 8,
+      confirmTripVehicleChange: true,
+    });
+  });
+
+  it("al editar un gasto con otro camion cancelar restaura el camion registrado", async () => {
+    mocks.expense = {
+      id: 59,
+      categoryCode: "FUEL",
+      reason: "Gasolina",
+      amount: 1200,
+      date: "2033-05-10",
+      fuel: {
+        vehicleId: 8,
+        employeeId: 27,
+        routeId: 3,
+        tripId: 42,
+      },
+    };
+
+    renderModal({ expenseId: 59 });
+
+    expect(await screen.findByDisplayValue("1200")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Vehiculo"), {
+      target: { value: "9" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar cambio" }));
+
+    expect(screen.getByLabelText("Vehiculo")).toHaveValue("8");
+    expect(
+      screen.getByRole("button", { name: "Guardar cambios" }),
+    ).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(mocks.updateMutate).toHaveBeenCalledTimes(1));
+    expect(mocks.updateMutate.mock.calls[0][0].payload.fuel).toMatchObject({
+      vehicleId: 8,
+      confirmTripVehicleChange: false,
+    });
+  });
+
+  it("al editar respeta el camion del gasto si el despacho no tiene uno", async () => {
+    mocks.expense = {
+      id: 57,
+      categoryCode: "FUEL",
+      reason: "Gasolina",
+      amount: 1200,
+      date: "2033-05-10",
+      fuel: {
+        vehicleId: 8,
+        employeeId: 27,
+        routeId: 3,
+        tripId: 42,
+      },
+    };
+
+    renderModal({
+      trip: { ...trip, vehicleId: null, vehicleName: null },
+      expenseId: 57,
+    });
+
+    expect(await screen.findByDisplayValue("1200")).toBeInTheDocument();
+    expect(screen.getByLabelText("Vehiculo")).toHaveValue("8");
   });
 });

@@ -122,7 +122,13 @@ export default function ExpenseEntryForm({
       <BaseExpenseFields form={form} setForm={setForm} />
 
       {categoryCode === "FOOD" && <FoodFields form={form} setForm={setForm} />}
-      {categoryCode === "FUEL" && <FuelFields form={form} setForm={setForm} />}
+      {categoryCode === "FUEL" && (
+        <FuelFields
+          form={form}
+          setForm={setForm}
+          lockVehicle={initialData?.fuel?.tripId != null}
+        />
+      )}
       {categoryCode === "VEHICLE" && (
         <VehicleFields form={form} setForm={setForm} />
       )}
