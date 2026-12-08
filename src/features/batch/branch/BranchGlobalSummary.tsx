@@ -463,7 +463,7 @@ const PendingCuentaRow: React.FC<PendingCuentaRowProps> = ({
             <HiArrowUp size={12} />
           </button>
           <Link
-            to={`/business/${slug}/cobranza?branch=${cuenta.branchId ?? ""}`}
+            to={`/business/${slug}/cobranza?branch=${cuenta.branchId}`}
             className="flex items-center gap-1 rounded-md bg-green-600 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-green-700"
           >
             Registrar en Cobranza

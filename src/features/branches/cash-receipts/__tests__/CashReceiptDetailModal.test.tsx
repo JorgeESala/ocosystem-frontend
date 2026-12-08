@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import CashReceiptDetailModal from "../components/CashReceiptDetailModal";
 import type { CashReceipt } from "../types";
 
 const mutate = vi.fn();
-const state = vi.hoisted(() => ({ receipt: null as unknown }));
+const state = vi.hoisted(() => ({
+  receipt: undefined as unknown,
+  loading: false,
+  error: false,
+  admin: true,
+}));
 
 const receipt: CashReceipt = {
   id: 1,
@@ -49,14 +54,14 @@ const receipt: CashReceipt = {
 };
 
 vi.mock("@/hooks/useAuthRole", () => ({
-  useAuthRole: () => ({ isAdmin: true }),
+  useAuthRole: () => ({ isAdmin: state.admin }),
 }));
 
 vi.mock("../api/cashReceipts.queries", () => ({
   useCashReceiptDetail: () => ({
     data: state.receipt,
-    isLoading: false,
-    isError: false,
+    isLoading: state.loading,
+    isError: state.error,
   }),
   useVoidCashReceipt: () => ({
     mutate,
@@ -64,20 +69,33 @@ vi.mock("../api/cashReceipts.queries", () => ({
   }),
 }));
 
+const renderModal = (overrides: Record<string, unknown> = {}) => {
+  const onClose = vi.fn();
+  const onVoided = vi.fn();
+  const result = render(
+    <CashReceiptDetailModal
+      open
+      receiptId={1}
+      onClose={onClose}
+      onVoided={onVoided}
+      {...overrides}
+    />,
+  );
+  return { ...result, onClose, onVoided };
+};
+
 describe("CashReceiptDetailModal", () => {
   beforeEach(() => {
     state.receipt = receipt;
+    state.loading = false;
+    state.error = false;
+    state.admin = true;
+    mutate.mockReset();
+    mutate.mockImplementation(() => {});
   });
 
   it("shows the reception and allows an admin to void it", () => {
-    render(
-      <CashReceiptDetailModal
-        open
-        receiptId={1}
-        onClose={() => {}}
-        onVoided={() => {}}
-      />,
-    );
+    const { onClose, onVoided } = renderModal();
 
     expect(screen.getByText("Norte")).toBeTruthy();
     expect(screen.getAllByText("$900.00").length).toBeGreaterThan(0);
@@ -94,22 +112,89 @@ describe("CashReceiptDetailModal", () => {
       { id: 1, reason: "Error de captura" },
       expect.any(Object),
     );
+
+    act(() => {
+      mutate.mock.calls[0][1].onSuccess();
+    });
+    expect(onVoided).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("shows the void error and can cancel the void", () => {
+    renderModal();
+
+    fireEvent.click(screen.getByText("Anular recepción"));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Duplicada" },
+    });
+    fireEvent.click(screen.getByText("Confirmar anulación"));
+    act(() => {
+      mutate.mock.calls[0][1].onError(new Error("No se pudo anular"));
+    });
+
+    expect(screen.getByText("No se pudo anular")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("Cancelar"));
+    expect(screen.queryByText("Confirmar anulación")).toBeNull();
+  });
+
+  it("shows loading and error states", () => {
+    state.loading = true;
+    const first = renderModal();
+    expect(screen.getByRole("status")).toBeTruthy();
+    first.unmount();
+
+    state.loading = false;
+    state.error = true;
+    renderModal();
+    expect(screen.getByText("No se pudo cargar la recepción.")).toBeTruthy();
+  });
+
+  it("hides the void action for non-admin users", () => {
+    state.admin = false;
+    renderModal();
+
+    expect(screen.queryByText("Anular recepción")).toBeNull();
   });
 
   it("shows a voided deposit without the void action", () => {
     state.receipt = {
       ...receipt,
       receivedMethod: "DEPOSIT",
+      pickupDate: null,
       driverId: null,
       driverName: null,
+      receivedByName: null,
       bankReference: "DEP-123",
-      lines: [],
+      notes: null,
+      lines: [
+        {
+          id: 1,
+          businessUnitId: 1,
+          businessUnitName: "Pollo",
+          expectedSales: 1000,
+          expectedExpenses: 100,
+          expectedCash: 900,
+          receivedCash: null,
+          difference: null,
+        },
+      ],
       status: "VOIDED",
-      voidedAt: "2026-10-06T10:00:00Z",
-      voidReason: "Error de captura",
+      voidedAt: null,
+      voidReason: null,
     };
 
-    render(
+    renderModal();
+
+    expect(screen.getByText("Depósito bancario")).toBeTruthy();
+    expect(screen.getByText("DEP-123")).toBeTruthy();
+    expect(screen.getAllByText(/Anulada/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText("Anular recepción")).toBeNull();
+  });
+
+  it("resets the void form when the modal closes", () => {
+    const { rerender } = render(
       <CashReceiptDetailModal
         open
         receiptId={1}
@@ -118,9 +203,16 @@ describe("CashReceiptDetailModal", () => {
       />,
     );
 
-    expect(screen.getByText("Depósito bancario")).toBeTruthy();
-    expect(screen.getByText("DEP-123")).toBeTruthy();
-    expect(screen.getAllByText(/Anulada/).length).toBeGreaterThan(0);
-    expect(screen.queryByText("Anular recepción")).toBeNull();
+    fireEvent.click(screen.getByText("Anular recepción"));
+    rerender(
+      <CashReceiptDetailModal
+        open={false}
+        receiptId={1}
+        onClose={() => {}}
+        onVoided={() => {}}
+      />,
+    );
+
+    expect(screen.queryByText("Confirmar anulación")).toBeNull();
   });
 });

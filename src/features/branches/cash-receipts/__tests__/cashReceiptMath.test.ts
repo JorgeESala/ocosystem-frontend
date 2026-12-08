@@ -4,6 +4,9 @@ import {
   balanceStatus,
   difference,
   formatSignedMXN,
+  methodLabel,
+  methodLongLabel,
+  receiptBalanceStatusLabel,
 } from "../utils/cashReceiptMath";
 
 describe("cashReceiptMath", () => {
@@ -23,5 +26,15 @@ describe("cashReceiptMath", () => {
   it("formats signed money", () => {
     expect(formatSignedMXN(-50)).toContain("50");
     expect(formatSignedMXN(0)).toBe("$0.00");
+  });
+
+  it("labels balance statuses and receipt methods", () => {
+    expect(receiptBalanceStatusLabel("FALTANTE")).toBe("Faltante");
+    expect(receiptBalanceStatusLabel("SOBRANTE")).toBe("Sobrante");
+    expect(receiptBalanceStatusLabel("CUADRA")).toBe("Cuadra");
+    expect(methodLabel("DEPOSIT")).toBe("Depósito");
+    expect(methodLabel("CASH")).toBe("Efectivo");
+    expect(methodLongLabel("DEPOSIT")).toBe("Depósito bancario");
+    expect(methodLongLabel("CASH")).toBe("Efectivo con chofer");
   });
 });

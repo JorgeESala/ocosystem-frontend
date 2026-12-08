@@ -73,4 +73,40 @@ describe("BatchSalesTable coverage status", () => {
     );
     expect(screen.getAllByText("Sin entrega").length).toBeGreaterThan(0);
   });
+
+  it("links sales without a branch to the general cash page", () => {
+    render(
+      <MemoryRouter initialEntries={["/business/sucursales/remesas"]}>
+        <Routes>
+          <Route
+            path="/business/:slug/remesas"
+            element={
+              <BatchSalesTable
+                sales={[
+                  {
+                    ...baseSale,
+                    id: 4,
+                    branchId: null,
+                    officeReceived: false,
+                    cashReceiptId: null,
+                  },
+                ]}
+                adjustments={[]}
+                batch={
+                  {
+                    ...(batch as Record<string, unknown>),
+                    branchId: null,
+                  } as never
+                }
+                cuentaCounts={new Map()}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const link = screen.getAllByText("Sin entrega")[0].closest("a");
+    expect(link?.getAttribute("href")).toContain("cobranza?branch=");
+  });
 });

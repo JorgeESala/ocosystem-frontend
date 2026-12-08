@@ -24,4 +24,15 @@ describe("mapBranchSale", () => {
     expect(sale.officeReceived).toBe(true);
     expect(sale.saleTotal).toBe(100);
   });
+
+  it("keeps a null cash receipt id", () => {
+    const sale = mapBranchSale({
+      id: 10,
+      batchId: 1,
+      branchId: 1,
+      cashReceiptId: null,
+    } as never);
+
+    expect(sale.cashReceiptId).toBeNull();
+  });
 });

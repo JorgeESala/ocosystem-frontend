@@ -1,8 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import BranchCashReceiptsPage from "../pages/BranchCashReceiptsPage";
-import type { PendingCashReceipts } from "../types";
+import type { CashReceipt, PendingCashReceipts } from "../types";
+
+const state = vi.hoisted(() => ({
+  pendingData: undefined as PendingCashReceipts | undefined,
+  pendingLoading: false,
+  pendingError: false,
+  historyData: [] as CashReceipt[],
+  historyLoading: false,
+  historyError: false,
+  refetch: vi.fn(),
+  settingsRefetch: vi.fn(),
+}));
 
 const pending: PendingCashReceipts = {
   asOf: "2026-10-14",
@@ -42,11 +53,84 @@ const pending: PendingCashReceipts = {
         },
       ],
     },
+    {
+      branchId: 2,
+      branchName: "Sur",
+      defaultReceiptMethod: "CASH",
+      trackingStartDate: "2026-10-01",
+      pendingStart: null,
+      pendingEnd: null,
+      pendingDayCount: 0,
+      expectedPending: 0,
+      missingReportDays: 0,
+      previousBalance: 0,
+      totalPending: 0,
+      lastReceivedDate: null,
+      daysSinceLastReceipt: null,
+      days: [
+        {
+          date: "2026-10-12",
+          sales: 200,
+          expenses: 0,
+          expected: 200,
+          hasPosReport: true,
+          coveredByReceiptId: 7,
+          status: "COVERED",
+        },
+      ],
+    },
+    {
+      branchId: 3,
+      branchName: "Centro",
+      defaultReceiptMethod: "CASH",
+      trackingStartDate: "2026-10-01",
+      pendingStart: "2026-10-12",
+      pendingEnd: "2026-10-12",
+      pendingDayCount: 1,
+      expectedPending: 100,
+      missingReportDays: 0,
+      previousBalance: -150,
+      totalPending: -50,
+      lastReceivedDate: "2026-10-09",
+      daysSinceLastReceipt: 1,
+      days: [],
+    },
   ],
   totalExpectedPending: 300,
   totalPreviousBalance: 50,
   totalPending: 350,
   totalMissingReportDays: 1,
+};
+
+const historyReceipt: CashReceipt = {
+  id: 9,
+  branchId: 1,
+  branchName: "Norte",
+  periodStart: "2026-10-03",
+  periodEnd: "2026-10-04",
+  pickupDate: "2026-10-04",
+  receivedDate: "2026-10-05",
+  receivedAt: "2026-10-05T10:00:00Z",
+  receivedMethod: "CASH",
+  expectedSales: 1000,
+  expectedExpenses: 100,
+  expectedCash: 900,
+  previousBalance: 0,
+  receivedCash: 900,
+  difference: 0,
+  balanceAfter: 0,
+  driverId: null,
+  driverName: null,
+  receivedBy: null,
+  receivedByName: null,
+  bankReference: null,
+  notes: null,
+  status: "CONFIRMED",
+  createdAt: "2026-10-05T10:00:00Z",
+  createdBy: null,
+  voidedAt: null,
+  voidReason: null,
+  lines: [],
 };
 
 vi.mock("@/features/branches/branch/branch.queries", () => ({
@@ -57,74 +141,77 @@ vi.mock("@/features/branches/branch/branch.queries", () => ({
 }));
 
 vi.mock("../api/cashReceipts.queries", () => ({
-  useCashReceiptSettings: () => ({ data: [], isLoading: false }),
-  usePendingCashReceipts: () => ({
-    data: pending,
+  useCashReceiptSettings: () => ({
+    data: [],
     isLoading: false,
-    isError: false,
-    refetch: vi.fn(),
+    refetch: state.settingsRefetch,
+  }),
+  usePendingCashReceipts: () => ({
+    data: state.pendingData,
+    isLoading: state.pendingLoading,
+    isError: state.pendingError,
+    refetch: state.refetch,
   }),
   useCashReceiptsList: () => ({
-    data: [
-      {
-        id: 9,
-        branchId: 1,
-        branchName: "Norte",
-        periodStart: "2026-10-03",
-        periodEnd: "2026-10-04",
-        pickupDate: "2026-10-04",
-        receivedDate: "2026-10-05",
-        receivedAt: "2026-10-05T10:00:00Z",
-        receivedMethod: "CASH",
-        expectedSales: 1000,
-        expectedExpenses: 100,
-        expectedCash: 900,
-        previousBalance: 0,
-        receivedCash: 900,
-        difference: 0,
-        balanceAfter: 0,
-        driverId: null,
-        driverName: null,
-        receivedBy: null,
-        receivedByName: null,
-        bankReference: null,
-        notes: null,
-        status: "CONFIRMED",
-        createdAt: "2026-10-05T10:00:00Z",
-        createdBy: null,
-        voidedAt: null,
-        voidReason: null,
-        lines: [],
-      },
-    ],
-    isLoading: false,
-    isError: false,
-    refetch: vi.fn(),
+    data: state.historyData,
+    isLoading: state.historyLoading,
+    isError: state.historyError,
+    refetch: state.refetch,
   }),
 }));
 
 vi.mock("../components/RegisterCashReceiptModal", () => ({
-  default: () => null,
+  default: (props: { open: boolean; onSaved: () => void; onClose: () => void }) =>
+    props.open ? (
+      <div>
+        <button onClick={props.onSaved}>mock-register-saved</button>
+        <button onClick={props.onClose}>mock-register-close</button>
+      </div>
+    ) : null,
 }));
 vi.mock("../components/CashReceiptDetailModal", () => ({
-  default: () => null,
+  default: (props: { open: boolean; onVoided: () => void; onClose: () => void }) =>
+    props.open ? (
+      <div>
+        <button onClick={props.onVoided}>mock-detail-voided</button>
+        <button onClick={props.onClose}>mock-detail-close</button>
+      </div>
+    ) : null,
 }));
 vi.mock("../components/CashReceiptSettingsModal", () => ({
-  default: () => null,
+  default: (props: { open: boolean; onSaved: () => void; onClose: () => void }) =>
+    props.open ? (
+      <div>
+        <button onClick={props.onSaved}>mock-settings-saved</button>
+        <button onClick={props.onClose}>mock-settings-close</button>
+      </div>
+    ) : null,
 }));
 
+const renderPage = (entry = "/business/sucursales/cobranza") =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route
+          path="/business/:slug/cobranza"
+          element={<BranchCashReceiptsPage />}
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+
 describe("BranchCashReceiptsPage", () => {
+  beforeEach(() => {
+    state.pendingData = pending;
+    state.pendingLoading = false;
+    state.pendingError = false;
+    state.historyData = [historyReceipt];
+    state.historyLoading = false;
+    state.historyError = false;
+  });
+
   it("shows pending days and their state", () => {
-    render(
-      <MemoryRouter initialEntries={["/business/sucursales/cobranza"]}>
-        <Routes>
-          <Route
-            path="/business/:slug/cobranza"
-            element={<BranchCashReceiptsPage />}
-          />
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderPage();
 
     expect(screen.getAllByText("Total pendiente").length).toBeGreaterThan(0);
     expect(screen.getAllByText("$350.00").length).toBeGreaterThan(0);
@@ -137,23 +224,93 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByText("Sin reporte")).toBeTruthy();
   });
 
-  it("shows the history and opens the actions", () => {
-    render(
-      <MemoryRouter initialEntries={["/business/sucursales/cobranza"]}>
-        <Routes>
-          <Route
-            path="/business/:slug/cobranza"
-            element={<BranchCashReceiptsPage />}
-          />
-        </Routes>
-      </MemoryRouter>,
-    );
+  it("shows the history and runs the reception actions", () => {
+    renderPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Historial" }));
     expect(screen.getByText("5 oct 2026")).toBeTruthy();
     fireEvent.click(screen.getByText("Ver"));
+    fireEvent.click(screen.getByText("mock-detail-voided"));
 
     fireEvent.click(screen.getByRole("button", { name: "Configurar" }));
+    fireEvent.click(screen.getByText("mock-settings-saved"));
+
     fireEvent.click(screen.getByRole("button", { name: "Registrar recepción" }));
+    fireEvent.click(screen.getByText("mock-register-saved"));
+  });
+
+  it("filters history by status and shows the empty state", () => {
+    state.historyData = [];
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Historial" }));
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "VOIDED" },
+    });
+
+    expect(
+      screen.getByText("No hay recepciones en el rango seleccionado."),
+    ).toBeTruthy();
+  });
+
+  it("handles pending loading and error states", () => {
+    state.pendingLoading = true;
+    const first = renderPage();
+    expect(screen.getByRole("status")).toBeTruthy();
+    first.unmount();
+
+    state.pendingLoading = false;
+    state.pendingError = true;
+    renderPage();
+    expect(
+      screen.getByText("No se pudo cargar el dinero pendiente de las sucursales."),
+    ).toBeTruthy();
+  });
+
+  it("handles history loading and error states", () => {
+    state.historyLoading = true;
+    const first = renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Historial" }));
+    expect(screen.getByRole("status")).toBeTruthy();
+    first.unmount();
+
+    state.historyLoading = false;
+    state.historyError = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Historial" }));
+    expect(screen.getByText("No se pudo cargar el historial.")).toBeTruthy();
+  });
+
+  it("handles an empty pending summary and the all-covered detail", () => {
+    state.pendingData = undefined;
+    const first = renderPage();
+    expect(screen.getByText("No hay sucursales para mostrar.")).toBeTruthy();
+    first.unmount();
+
+    state.pendingData = pending;
+    renderPage();
+
+    fireEvent.click(screen.getByText("Sur"));
+    expect(
+      screen.getByText(
+        "Todos los días del rango ya tienen recepción registrada.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Sin recepciones")).toBeTruthy();
+    expect(screen.getByText("Sobrante")).toBeTruthy();
+    expect(
+      screen.getAllByRole("button", { name: "Registrar" })[1],
+    ).toBeDisabled();
+  });
+
+  it("reads the receipt and branch URL params", () => {
+    const first = renderPage(
+      "/business/sucursales/cobranza?receipt=9&branches=1,2",
+    );
+    expect(screen.getByText("mock-detail-voided")).toBeTruthy();
+    first.unmount();
+
+    renderPage("/business/sucursales/cobranza?branch=1");
+    expect(screen.getAllByText("Norte").length).toBeGreaterThan(0);
   });
 });
