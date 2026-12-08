@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   createMutate: vi.fn(),
   updateMutate: vi.fn(),
   expense: null as unknown,
+  expenseError: false,
   vehicles: [
     { id: 7, name: "Camion 1", fuelType: "GASOLINE" },
     { id: 8, name: "Camion 2", fuelType: "DIESEL" },
@@ -17,7 +18,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../api/expense.queries", () => ({
   useCreateExpense: () => ({ mutate: mocks.createMutate, isPending: false }),
   useUpdateExpense: () => ({ mutate: mocks.updateMutate, isPending: false }),
-  useExpenseById: () => ({ data: mocks.expense, isLoading: false }),
+  useExpenseById: () => ({
+    data: mocks.expense,
+    isLoading: false,
+    isError: mocks.expenseError,
+  }),
 }));
 
 vi.mock("@/core/vehicle/api/vehicle.queries", () => ({
@@ -74,6 +79,7 @@ describe("FuelExpenseModal", () => {
     mocks.createMutate.mockReset();
     mocks.updateMutate.mockReset();
     mocks.expense = null;
+    mocks.expenseError = false;
     mocks.vehicles = [
       { id: 7, name: "Camion 1", fuelType: "GASOLINE" },
       { id: 8, name: "Camion 2", fuelType: "DIESEL" },
@@ -114,6 +120,64 @@ describe("FuelExpenseModal", () => {
 
     expect(screen.getByText("Seleccione un vehiculo.")).toBeInTheDocument();
     expect(mocks.createMutate).not.toHaveBeenCalled();
+  });
+
+  it("pide un monto mayor a cero", () => {
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Registrar gasto" }));
+
+    expect(
+      screen.getByText("El monto debe ser mayor a cero."),
+    ).toBeInTheDocument();
+    expect(mocks.createMutate).not.toHaveBeenCalled();
+  });
+
+  it("muestra el error del servidor al guardar", async () => {
+    mocks.createMutate.mockImplementation((_payload, options) =>
+      options.onError({
+        isAxiosError: true,
+        response: {
+          data: {
+            message: "Ya existe un gasto de gasolina para este despacho",
+          },
+        },
+      }),
+    );
+    renderModal();
+
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "500" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar gasto" }));
+
+    expect(
+      await screen.findByText(
+        "Ya existe un gasto de gasolina para este despacho",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("cierra el modal sin guardar", () => {
+    const { onClose } = renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mocks.createMutate).not.toHaveBeenCalled();
+  });
+
+  it("avisa cuando no puede cargar la gasolina registrada", () => {
+    mocks.expenseError = true;
+
+    renderModal({ expenseId: 55 });
+
+    expect(
+      screen.getByText("No se pudo cargar la gasolina registrada."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Guardar cambios" }),
+    ).not.toBeInTheDocument();
   });
 
   it("carga y actualiza la gasolina ya registrada del despacho", async () => {

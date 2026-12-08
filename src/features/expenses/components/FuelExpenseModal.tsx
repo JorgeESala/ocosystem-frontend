@@ -51,10 +51,11 @@ export default function FuelExpenseModal({
   const isEditing = expenseId != null;
   const queryClient = useQueryClient();
   const { data: vehicles = [], isLoading: loadingVehicles } = useVehicles();
-  const { data: expense, isLoading: loadingExpense } = useExpenseById(
-    unitType,
-    expenseId ?? null,
-  );
+  const {
+    data: expense,
+    isLoading: loadingExpense,
+    isError: expenseLoadError,
+  } = useExpenseById(unitType, expenseId ?? null);
   const createExpense = useCreateExpense(unitType);
   const updateExpense = useUpdateExpense(unitType);
 
@@ -108,8 +109,10 @@ export default function FuelExpenseModal({
         tripId: String(trip.id),
       },
     };
-    const onSuccess = () => {
-      queryClient.invalidateQueries({ queryKey: tripKeys(unitType).all });
+    const onSuccess = async () => {
+      await queryClient.invalidateQueries({
+        queryKey: tripKeys(unitType).all,
+      });
       onClose();
     };
     const onError = (mutationError: unknown) =>
@@ -142,6 +145,10 @@ export default function FuelExpenseModal({
           <div className="py-6 text-center text-gray-400">
             Cargando gasolina...
           </div>
+        ) : expenseLoadError ? (
+          <Alert color="failure">
+            No se pudo cargar la gasolina registrada.
+          </Alert>
         ) : (
           <div className="space-y-4">
             <div className="rounded-lg border border-slate-700 bg-slate-800/60 p-3 text-sm text-slate-300">

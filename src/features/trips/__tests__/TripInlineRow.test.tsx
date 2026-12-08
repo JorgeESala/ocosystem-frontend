@@ -279,6 +279,7 @@ describe("TripInlineRow - ventas del viaje", () => {
     expect(
       screen.getByText("Modal gasolina despacho 76 nuevo"),
     ).toBeInTheDocument();
+    expect(screen.queryByText("Encabezado")).not.toBeInTheDocument();
   });
 
   it("muestra y edita la gasolina ya registrada del despacho", () => {
