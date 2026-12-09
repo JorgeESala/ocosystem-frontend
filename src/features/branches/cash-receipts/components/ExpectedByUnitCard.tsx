@@ -7,11 +7,12 @@ import {
 } from "recharts";
 import { formatHumanDate } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
-import type { BusinessUnitPending } from "../types";
+import type { BusinessUnitPending, PendingBranch } from "../types";
 
 interface Props {
   items: BusinessUnitPending[];
   asOf: string;
+  branches?: PendingBranch[];
 }
 
 const BU_COLORS = [
@@ -78,7 +79,11 @@ const renderPercentLabel = (props: PercentLabelProps) => {
   );
 };
 
-export default function ExpectedByUnitCard({ items, asOf }: Props) {
+export default function ExpectedByUnitCard({
+  items,
+  asOf,
+  branches = [],
+}: Props) {
   const visible = items.filter((item) => item.expectedCash !== 0);
   if (visible.length === 0) return null;
 
@@ -90,6 +95,41 @@ export default function ExpectedByUnitCard({ items, asOf }: Props) {
     0,
   );
   const ordered = [...positive, ...negative];
+  const branchRows = branches
+    .map((branch) => {
+      const branchItems = branch.expectedByBusinessUnit ?? [];
+      const branchTotal = branchItems.reduce(
+        (sum, item) => sum + item.expectedCash,
+        0,
+      );
+      const positiveBranchItems = branchItems.filter(
+        (item) => item.expectedCash > 0,
+      );
+      const positiveBranchTotal = positiveBranchItems.reduce(
+        (sum, item) => sum + item.expectedCash,
+        0,
+      );
+      const top = [...positiveBranchItems].sort(
+        (a, b) => b.expectedCash - a.expectedCash,
+      )[0];
+      return {
+        branchId: branch.branchId,
+        branchName: branch.branchName,
+        total: branchTotal,
+        top,
+        topShare:
+          top && positiveBranchTotal > 0
+            ? (top.expectedCash / positiveBranchTotal) * 100
+            : null,
+        share:
+          branchTotal > 0 && positiveTotal > 0
+            ? (branchTotal / positiveTotal) * 100
+            : null,
+      };
+    })
+    .filter((row) => row.total !== 0)
+    .sort((a, b) => b.total - a.total);
+  const showBranchList = branchRows.length > 1;
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5">
@@ -163,8 +203,11 @@ export default function ExpectedByUnitCard({ items, asOf }: Props) {
           )}
         </div>
 
-        <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-          {ordered.map((item, index) => {
+        <div
+          className={`grid gap-5 ${showBranchList ? "sm:grid-cols-2" : ""}`}
+        >
+          <div className="grid content-start gap-x-6 gap-y-2">
+            {ordered.map((item, index) => {
             const isNegative = item.expectedCash < 0;
             const percentage =
               !isNegative && positiveTotal > 0
@@ -205,6 +248,49 @@ export default function ExpectedByUnitCard({ items, asOf }: Props) {
               </div>
             );
           })}
+          </div>
+
+          {showBranchList && (
+            <div className="space-y-2">
+              <div>
+                <p className="text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
+                  Por sucursal
+                </p>
+                <p className="text-[11px] text-slate-500">Esperado del rango</p>
+              </div>
+              {branchRows.map((row) => (
+                <div
+                  key={row.branchId}
+                  className="flex items-start justify-between gap-3 border-b border-slate-800/70 pb-1 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-300">
+                      {row.branchName}
+                    </p>
+                    <p className="text-[10px] text-slate-500">
+                      {row.top
+                        ? `${row.top.businessUnitName} ${row.topShare?.toFixed(0)}%`
+                        : "—"}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p
+                      className={`font-bold ${
+                        row.total < 0 ? "text-rose-300" : "text-white"
+                      }`}
+                    >
+                      {formatMXN(roundCents(row.total))}
+                    </p>
+                    <p className="text-[10px] text-slate-500">
+                      {row.share != null
+                        ? `${row.share.toFixed(1)}%`
+                        : "Negativo"}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

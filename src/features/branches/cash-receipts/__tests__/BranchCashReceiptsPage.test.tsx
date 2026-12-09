@@ -21,6 +21,15 @@ const state = vi.hoisted(() => ({
   settingsRefetch: vi.fn(),
 }));
 
+const branchState = vi.hoisted(() => ({
+  branches: [
+    { id: 1, name: "Norte" },
+    { id: 2, name: "Sur" },
+    { id: 3, name: "Centro" },
+  ],
+  excluded: [] as { branchId: number; branchName: string }[],
+}));
+
 const pending: PendingCashReceipts = {
   asOf: "2026-10-14",
   branches: [
@@ -58,6 +67,10 @@ const pending: PendingCashReceipts = {
           status: "MISSING_REPORT",
         },
       ],
+      expectedByBusinessUnit: [
+        { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 300 },
+        { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
+      ],
     },
     {
       branchId: 2,
@@ -84,6 +97,9 @@ const pending: PendingCashReceipts = {
           status: "COVERED",
         },
       ],
+      expectedByBusinessUnit: [
+        { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 100 },
+      ],
     },
     {
       branchId: 3,
@@ -100,6 +116,7 @@ const pending: PendingCashReceipts = {
       lastReceivedDate: "2026-10-09",
       daysSinceLastReceipt: 1,
       days: [],
+      expectedByBusinessUnit: [],
     },
   ],
   totalExpectedPending: 300,
@@ -107,7 +124,7 @@ const pending: PendingCashReceipts = {
   totalPending: 350,
   totalMissingReportDays: 1,
   expectedByBusinessUnit: [
-    { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 200 },
+    { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 400 },
     { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
   ],
 };
@@ -143,9 +160,10 @@ const historyReceipt: CashReceipt = {
   lines: [],
 };
 
-vi.mock("@/features/branches/branch/branch.queries", () => ({
-  useBranches: () => ({
-    data: [{ id: 1, name: "Norte" }],
+vi.mock("@/features/branches/branch/reportBranches.queries", () => ({
+  useReportBranches: () => ({
+    branches: branchState.branches,
+    excluded: branchState.excluded,
     isLoading: false,
   }),
 }));
@@ -212,6 +230,12 @@ const renderPage = (entry = "/business/sucursales/conciliacion") =>
 
 describe("BranchCashReceiptsPage", () => {
   beforeEach(() => {
+    branchState.branches = [
+      { id: 1, name: "Norte" },
+      { id: 2, name: "Sur" },
+      { id: 3, name: "Centro" },
+    ];
+    branchState.excluded = [];
     state.pendingData = pending;
     state.pendingLoading = false;
     state.pendingError = false;
@@ -228,9 +252,9 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByText("Esperado por unidad de negocio")).toBeTruthy();
     expect(screen.getByText("Pollo")).toBeTruthy();
     expect(screen.getByText("Huevo")).toBeTruthy();
-    expect(screen.getByText("Norte")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Norte" })).toBeTruthy();
 
-    fireEvent.click(screen.getByText("Norte"));
+    fireEvent.click(screen.getByRole("button", { name: "Norte" }));
 
     expect(screen.getByText("12 oct 2026")).toBeTruthy();
     expect(screen.getAllByText("Pendiente").length).toBeGreaterThan(0);
@@ -303,7 +327,7 @@ describe("BranchCashReceiptsPage", () => {
     state.pendingData = pending;
     renderPage();
 
-    fireEvent.click(screen.getByText("Sur"));
+    fireEvent.click(screen.getByRole("button", { name: "Sur" }));
     expect(
       screen.getByText(
         "Todos los días del rango ya tienen recepción registrada.",
@@ -316,8 +340,23 @@ describe("BranchCashReceiptsPage", () => {
     ).toBeDisabled();
   });
 
-  it("reads the receipt and branch URL params", () => {
-    const first = renderPage(
+  it("hides excluded branches and shows the exclusion note", () => {
+    branchState.branches = [
+      { id: 1, name: "Norte" },
+      { id: 2, name: "Sur" },
+    ];
+    branchState.excluded = [{ branchId: 3, branchName: "Centro" }];
+
+    renderPage();
+
+    expect(
+      screen.getByText(/1 sucursal excluida de la conciliación/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Centro" })).toBeNull();
+    expect(screen.getByText("Por sucursal")).toBeTruthy();
+  });
+
+  it("reads the receipt and branch URL params", () => {    const first = renderPage(
       "/business/sucursales/conciliacion?receipt=9&branches=1,2",
     );
     expect(screen.getByText("mock-detail-voided")).toBeTruthy();

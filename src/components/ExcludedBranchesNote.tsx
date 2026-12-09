@@ -4,11 +4,13 @@ import type { ExcludedBranch } from "@/features/branches/checklist/types/exclude
 interface Props {
   excluded: ExcludedBranch[];
   className?: string;
+  label?: string;
 }
 
 export default function ExcludedBranchesNote({
   excluded,
   className = "",
+  label = "del análisis",
 }: Props) {
   if (excluded.length === 0) return null;
 
@@ -31,8 +33,8 @@ export default function ExcludedBranchesNote({
       <HiEyeOff className="h-3.5 w-3.5 flex-shrink-0" />
       <span>
         {excluded.length === 1
-          ? "1 sucursal excluida del análisis"
-          : `${excluded.length} sucursales excluidas del análisis`}
+          ? `1 sucursal excluida ${label}`
+          : `${excluded.length} sucursales excluidas ${label}`}
         {" · "}
         <span className="text-gray-500">{names.join(", ")}</span>
       </span>
