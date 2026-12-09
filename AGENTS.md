@@ -249,7 +249,7 @@ Caveats:
   bash scripts/check-branch-sync.sh
   ```
 
-- Never force-push `main` or `dev`, and never discard unreleased `dev` work.
+- Never force-push or delete `main` or `dev`, and never discard unreleased `dev` work.
 - Commit style: short lowercase, no period, imperative (e.g., "added a button
   to create new routes", "removed unused code"). No conventional-commits
   prefix.
@@ -373,7 +373,8 @@ threshold or widen the exclusions without a documented reason.
   fails production-code changes without test changes; use `[no-test]` in the
   commit message or PR title only for changes that genuinely need no test. It
   also runs `scripts/check-changed-coverage.sh` with an 80% threshold on changed
-  lines.
+  lines. Branch-creation pushes compare against `origin/main`; if that base does
+  not resolve, the gate fails instead of skipping.
 - Deploy jobs run only after tests pass (green-only) using the Netlify action:
   `deploy-dev` on the `dev` branch, `deploy-prod` on `main`. Secrets
   (`NETLIFY_AUTH_TOKEN`, `NETLIFY_DEV_SITE_ID`, `NETLIFY_PROD_SITE_ID`) are
