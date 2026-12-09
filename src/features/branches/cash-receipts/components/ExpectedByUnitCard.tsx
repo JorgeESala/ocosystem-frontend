@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Button, Datepicker, Label, Spinner } from "flowbite-react";
 import {
   Cell,
   Pie,
@@ -6,7 +7,12 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
-import { formatHumanDate } from "@/utils/date.utils";
+import {
+  formatDateRange,
+  formatHumanDate,
+  stringToDate,
+  toLocalDateString,
+} from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 import type { BusinessUnitPending, PendingBranch } from "../types";
 
@@ -14,6 +20,11 @@ interface Props {
   items: BusinessUnitPending[];
   asOf: string;
   branches?: PendingBranch[];
+  expectedFrom: Date | null;
+  expectedTo: Date | null;
+  onExpectedFromChange: (date: Date | null) => void;
+  onExpectedToChange: (date: Date | null) => void;
+  isFetching?: boolean;
 }
 
 const BU_COLORS = [
@@ -84,6 +95,11 @@ export default function ExpectedByUnitCard({
   items,
   asOf,
   branches = [],
+  expectedFrom,
+  expectedTo,
+  onExpectedFromChange,
+  onExpectedToChange,
+  isFetching = false,
 }: Props) {
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
 
@@ -103,8 +119,31 @@ export default function ExpectedByUnitCard({
     ? (selectedBranch.expectedByBusinessUnit ?? [])
     : items;
   const visible = scopedItems.filter((item) => item.expectedCash !== 0);
+  const hasRange = expectedFrom != null || expectedTo != null;
+  const maxDate = asOf ? stringToDate(asOf) : undefined;
+  const earliestTrackingStart = branches.reduce<string | null>(
+    (earliest, branch) => {
+      if (!branch.trackingStartDate) return earliest;
+      if (earliest == null || branch.trackingStartDate < earliest) {
+        return branch.trackingStartDate;
+      }
+      return earliest;
+    },
+    null,
+  );
+  const minDate = earliestTrackingStart
+    ? stringToDate(earliestTrackingStart)
+    : undefined;
+  const rangeLabel =
+    expectedFrom && expectedTo
+      ? formatDateRange(expectedFrom, expectedTo)
+      : expectedFrom
+        ? `desde ${formatHumanDate(toLocalDateString(expectedFrom))}`
+        : expectedTo
+          ? `hasta ${formatHumanDate(toLocalDateString(expectedTo))}`
+          : null;
 
-  if (!selectedBranch && visible.length === 0) return null;
+  if (!selectedBranch && !hasRange && visible.length === 0) return null;
 
   const positive = visible.filter((item) => item.expectedCash > 0);
   const negative = visible.filter((item) => item.expectedCash < 0);
@@ -117,7 +156,13 @@ export default function ExpectedByUnitCard({
   const showSelector = branches.length > 1;
   const emptyMessage = selectedBranch
     ? "Sin esperado para esta sucursal en el rango"
-    : "Sin importes positivos para graficar";
+    : hasRange
+      ? "Sin esperado para el rango seleccionado"
+      : "Sin importes positivos para graficar";
+  const resetRange = () => {
+    onExpectedFromChange(null);
+    onExpectedToChange(null);
+  };
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5">
@@ -127,7 +172,9 @@ export default function ExpectedByUnitCard({
             Esperado por unidad de negocio
           </h3>
           <p className="text-xs text-slate-400">
-            Rango completo de control hasta {formatHumanDate(asOf)}
+            {hasRange && rangeLabel
+              ? `Rango ${rangeLabel}`
+              : `Rango completo de control hasta ${formatHumanDate(asOf)}`}
             {selectedBranch ? ` · ${selectedBranch.branchName}` : ""} · incluye
             días ya recibidos
           </p>
@@ -152,10 +199,46 @@ export default function ExpectedByUnitCard({
               ))}
             </select>
           )}
-          <span className="text-[11px] text-slate-500">
-            El saldo anterior no se incluye aquí
-          </span>
         </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-800/70 bg-slate-900/40 p-3">
+        <div className="w-40">
+          <Label className="mb-1 block text-[11px] text-slate-400">Desde</Label>
+          <Datepicker
+            language="es-MX"
+            value={expectedFrom}
+            onChange={onExpectedFromChange}
+            minDate={minDate}
+            maxDate={expectedTo ?? maxDate}
+          />
+        </div>
+        <div className="w-40">
+          <Label className="mb-1 block text-[11px] text-slate-400">Hasta</Label>
+          <Datepicker
+            language="es-MX"
+            value={expectedTo}
+            onChange={onExpectedToChange}
+            minDate={expectedFrom ?? minDate}
+            maxDate={maxDate}
+          />
+        </div>
+        <Button
+          size="xs"
+          color="gray"
+          onClick={resetRange}
+          disabled={!hasRange}
+        >
+          Todo el rango
+        </Button>
+        {isFetching && (
+          <span data-testid="expected-range-loading" className="pb-1">
+            <Spinner size="sm" />
+          </span>
+        )}
+        <span className="ml-auto pb-1 text-[11px] text-slate-500">
+          El saldo anterior no se incluye aquí
+        </span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[280px_1fr] lg:items-center">

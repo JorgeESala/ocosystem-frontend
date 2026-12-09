@@ -20,10 +20,14 @@ export const cashReceiptsApi = {
   pending: async (
     branchIds: number[],
     asOf?: string,
+    expectedFrom?: string,
+    expectedTo?: string,
   ): Promise<PendingCashReceipts> => {
     const params = new URLSearchParams();
     appendMany(params, "branchIds", branchIds);
     if (asOf) params.set("asOf", asOf);
+    if (expectedFrom) params.set("expectedFrom", expectedFrom);
+    if (expectedTo) params.set("expectedTo", expectedTo);
     const { data } = await http.get<PendingCashReceipts>(
       `${API}/pending?${params.toString()}`,
     );

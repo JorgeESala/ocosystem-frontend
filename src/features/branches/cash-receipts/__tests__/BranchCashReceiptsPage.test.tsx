@@ -10,10 +10,39 @@ vi.mock("recharts", async (importOriginal) => {
   return { ...actual, ResponsiveContainer: MockResponsiveContainer };
 });
 
+vi.mock("flowbite-react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("flowbite-react")>();
+  const { stringToDate, toLocalDateString } = await import(
+    "@/utils/date.utils"
+  );
+  return {
+    ...actual,
+    Datepicker: ({
+      value,
+      onChange,
+    }: {
+      value?: Date | null;
+      onChange?: (date: Date | null) => void;
+    }) => (
+      <input
+        data-testid="mock-datepicker"
+        type="date"
+        value={value ? toLocalDateString(value) : ""}
+        onChange={(event) =>
+          onChange?.(
+            event.target.value ? stringToDate(event.target.value) : null,
+          )
+        }
+      />
+    ),
+  };
+});
+
 const state = vi.hoisted(() => ({
   pendingData: undefined as PendingCashReceipts | undefined,
   pendingLoading: false,
   pendingError: false,
+  pendingArgs: [] as unknown[][],
   historyData: [] as CashReceipt[],
   historyLoading: false,
   historyError: false,
@@ -174,12 +203,16 @@ vi.mock("../api/cashReceipts.queries", () => ({
     isLoading: false,
     refetch: state.settingsRefetch,
   }),
-  usePendingCashReceipts: () => ({
-    data: state.pendingData,
-    isLoading: state.pendingLoading,
-    isError: state.pendingError,
-    refetch: state.refetch,
-  }),
+  usePendingCashReceipts: (...args: unknown[]) => {
+    state.pendingArgs.push(args);
+    return {
+      data: state.pendingData,
+      isLoading: state.pendingLoading,
+      isError: state.pendingError,
+      isFetching: false,
+      refetch: state.refetch,
+    };
+  },
   useCashReceiptsList: () => ({
     data: state.historyData,
     isLoading: state.historyLoading,
@@ -236,6 +269,7 @@ describe("BranchCashReceiptsPage", () => {
       { id: 3, name: "Centro" },
     ];
     branchState.excluded = [];
+    state.pendingArgs.length = 0;
     state.pendingData = pending;
     state.pendingLoading = false;
     state.pendingError = false;
@@ -362,6 +396,25 @@ describe("BranchCashReceiptsPage", () => {
     expect(
       within(expectedSelect).queryByRole("option", { name: "Centro" }),
     ).toBeNull();
+  });
+
+  it("passes the expected date range to the pending query", () => {
+    renderPage();
+
+    const pickers = screen.getAllByTestId("mock-datepicker");
+    expect(pickers).toHaveLength(2);
+
+    fireEvent.change(pickers[0], { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getAllByTestId("mock-datepicker")[1], {
+      target: { value: "2026-10-10" },
+    });
+
+    expect(state.pendingArgs[state.pendingArgs.length - 1]).toEqual([
+      [1, 2, 3],
+      undefined,
+      "2026-10-01",
+      "2026-10-10",
+    ]);
   });
 
   it("reads the receipt and branch URL params", () => {    const first = renderPage(
