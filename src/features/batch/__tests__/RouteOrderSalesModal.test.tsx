@@ -700,10 +700,56 @@ describe("RouteOrderSalesModal - kilos enviados opcionales", () => {
     ];
     renderModal();
 
+    expect(
+      screen.getByText(/Faltan kilos enviados en 1 cliente/i),
+    ).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: /Regenerar ventas/i }));
 
     expect(mocks.mutate).toHaveBeenCalledTimes(1);
     expect(mocks.mutate.mock.calls[0][0].payload.lines[0]).toMatchObject({
+      weight: 100,
+      kgSent: 100,
+    });
+  });
+
+  it("avisa por todas las líneas que se regenerarán", () => {
+    mocks.candidates = [
+      candidate({
+        weight: 100,
+        kgSent: null,
+        alreadySold: true,
+        salesRegenerationRequired: true,
+      }),
+      candidate({
+        lineId: 2,
+        clientId: 11,
+        clientName: "Cliente B",
+        weight: 50,
+        kgSent: null,
+        alreadySold: true,
+        salesRegenerationRequired: true,
+      }),
+    ];
+    renderModal();
+
+    expect(
+      screen.getByText(/Faltan kilos enviados en 2 clientes/i),
+    ).toBeInTheDocument();
+  });
+
+  it("usa los kilos vendidos cuando los kilos enviados llegan en cero", () => {
+    mocks.candidates = [candidate({ weight: 100, kgSent: 0 })];
+    renderModal();
+
+    expect(
+      screen.getByText(/Faltan kilos enviados en 1 cliente/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Generar ventas/i }));
+
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate.mock.calls[0][0].lines[0]).toMatchObject({
       weight: 100,
       kgSent: 100,
     });
@@ -725,5 +771,29 @@ describe("RouteOrderSalesModal - kilos enviados opcionales", () => {
     expect(
       screen.queryByText("Captura los kilos vendidos de Cliente A."),
     ).not.toBeInTheDocument();
+  });
+
+  it("conserva el error del servidor al editar", () => {
+    mocks.candidates = [candidate()];
+    mocks.mutate.mockImplementation((_payload, options) => {
+      options.onError(new Error("Ya existe una venta para este cliente."));
+    });
+    renderModal();
+
+    fireEvent.change(screen.getByTestId("kg-1"), {
+      target: { value: "100" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generar ventas/i }));
+    expect(
+      screen.getByText("Ya existe una venta para este cliente."),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId("kg-1"), {
+      target: { value: "101" },
+    });
+
+    expect(
+      screen.getByText("Ya existe una venta para este cliente."),
+    ).toBeInTheDocument();
   });
 });

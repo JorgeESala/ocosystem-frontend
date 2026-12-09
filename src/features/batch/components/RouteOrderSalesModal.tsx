@@ -148,6 +148,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     {},
   );
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitErrorSource = useRef<"validation" | "server" | null>(null);
   const [result, setResult] = useState<GenerateRouteOrderSalesResultDTO | null>(
     null,
   );
@@ -155,6 +156,21 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     GenerateRouteOrderSalesDTO["lines"] | null
   >(null);
   const initializedDateRef = useRef<string | null>(null);
+
+  const clearSubmitError = () => {
+    submitErrorSource.current = null;
+    setSubmitError(null);
+  };
+
+  const showValidationError = (message: string) => {
+    submitErrorSource.current = "validation";
+    setSubmitError(message);
+  };
+
+  const showServerError = (message: string) => {
+    submitErrorSource.current = "server";
+    setSubmitError(message);
+  };
 
   const {
     data: candidates = [],
@@ -188,13 +204,17 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     );
     setForced(new Set());
     setDriverByOrder({});
+    submitErrorSource.current = null;
     setSubmitError(null);
     setResult(null);
     setSubmittedLines(null);
   }, [candidates, date, isSuccess, unitType]);
 
   useEffect(() => {
-    setSubmitError(null);
+    if (submitErrorSource.current === "validation") {
+      submitErrorSource.current = null;
+      setSubmitError(null);
+    }
   }, [values, driverByOrder, selected]);
 
   const routeOptions = useMemo(
@@ -254,17 +274,28 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     [candidates, selected],
   );
 
-  const missingKgSentCandidates = useMemo(
+  const regenerationOrderIds = useMemo(
     () =>
-      unitType === "LIVE_CHICKEN"
-        ? selectedCandidates.filter((candidate) =>
-            isKgSentMissing(
-              values[candidate.lineId] ?? initialValues(candidate, unitType),
-            ),
-          )
-        : [],
-    [selectedCandidates, unitType, values],
+      new Set(
+        candidates
+          .filter((candidate) => candidate.salesRegenerationRequired)
+          .map((candidate) => candidate.orderId),
+      ),
+    [candidates],
   );
+
+  const missingKgSentCandidates = useMemo(() => {
+    if (unitType !== "LIVE_CHICKEN") return [];
+    return candidates.filter((candidate) => {
+      const willSubmit =
+        selected.has(candidate.lineId) ||
+        regenerationOrderIds.has(candidate.orderId);
+      if (!willSubmit) return false;
+      const current =
+        values[candidate.lineId] ?? initialValues(candidate, unitType);
+      return isKgSentMissing(current);
+    });
+  }, [candidates, regenerationOrderIds, selected, unitType, values]);
 
   const selectedTotal = useMemo(
     () =>
@@ -527,7 +558,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
         values[candidate.lineId] ?? initialValues(candidate, unitType);
       const driverId = candidate.driverId ?? driverByOrder[candidate.orderId];
       if (!driverId) {
-        setSubmitError(
+        showValidationError(
           `Selecciona un chofer para la ruta ${candidate.routeName}.`,
         );
         return null;
@@ -535,7 +566,9 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
 
       if (unitType === "EGG") {
         if (toNumber(current.quantity) <= 0) {
-          setSubmitError(`Captura los casilleros de ${candidate.clientName}.`);
+          showValidationError(
+            `Captura los casilleros de ${candidate.clientName}.`,
+          );
           return null;
         }
         lines.push({
@@ -548,11 +581,13 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
         });
       } else {
         if (toNumber(current.headCount) <= 0) {
-          setSubmitError(`Captura las cabezas de ${candidate.clientName}.`);
+          showValidationError(
+            `Captura las cabezas de ${candidate.clientName}.`,
+          );
           return null;
         }
         if (toNumber(current.weight) <= 0) {
-          setSubmitError(
+          showValidationError(
             `Captura los kilos vendidos de ${candidate.clientName}.`,
           );
           return null;
@@ -573,9 +608,9 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   };
 
   const onSubmit = () => {
-    setSubmitError(null);
+    clearSubmitError();
     if (selectedCandidates.length === 0) {
-      setSubmitError("Selecciona al menos un cliente.");
+      showValidationError("Selecciona al menos un cliente.");
       return;
     }
 
@@ -590,7 +625,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
       {
         onSuccess: (response) => setResult(response),
         onError: (error: unknown) =>
-          setSubmitError(
+          showServerError(
             error instanceof Error
               ? error.message
               : "No se pudieron generar las ventas",
@@ -600,14 +635,14 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   };
 
   const onRegenerate = (group: RouteGroup) => {
-    setSubmitError(null);
+    clearSubmitError();
     const orderCandidates = candidates.filter(
       (candidate) => candidate.orderId === group.orderId,
     );
     const lines = buildLines(orderCandidates);
     if (!lines) return;
     if (lines.length === 0) {
-      setSubmitError("El pedido no tiene clientes para regenerar.");
+      showValidationError("El pedido no tiene clientes para regenerar.");
       return;
     }
 
@@ -622,7 +657,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
       {
         onSuccess: (response) => setResult(response),
         onError: (error: unknown) =>
-          setSubmitError(
+          showServerError(
             error instanceof Error
               ? error.message
               : "No se pudieron regenerar las ventas",
@@ -934,7 +969,9 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                       const disabled = !selectable(candidate);
                       const total = lineTotal(current, unitType);
                       const missingKgSent =
-                        selected.has(candidate.lineId) &&
+                        !result &&
+                        (selected.has(candidate.lineId) ||
+                          regenerationOrderIds.has(candidate.orderId)) &&
                         isKgSentMissing(current);
                       return (
                         <div
