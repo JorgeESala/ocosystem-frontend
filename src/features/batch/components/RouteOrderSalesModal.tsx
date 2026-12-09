@@ -116,6 +116,14 @@ const derivedUnitPrice = (values: ActualValues): number => {
   return Number((toNumber(values.saleTotal) / weight).toFixed(10));
 };
 
+const effectiveKgSent = (values: ActualValues): number => {
+  const kgSent = toNumber(values.kgSent);
+  return kgSent > 0 ? kgSent : toNumber(values.weight);
+};
+
+const isKgSentMissing = (values: ActualValues): boolean =>
+  toNumber(values.weight) > 0 && toNumber(values.kgSent) <= 0;
+
 const eggHint = (cartons: string): string => {
   const totalPieces = toNumber(cartons) * 30;
   if (totalPieces <= 0) return "";
@@ -140,6 +148,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     {},
   );
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitErrorSource = useRef<"validation" | "server" | null>(null);
   const [result, setResult] = useState<GenerateRouteOrderSalesResultDTO | null>(
     null,
   );
@@ -147,6 +156,21 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     GenerateRouteOrderSalesDTO["lines"] | null
   >(null);
   const initializedDateRef = useRef<string | null>(null);
+
+  const clearSubmitError = () => {
+    submitErrorSource.current = null;
+    setSubmitError(null);
+  };
+
+  const showValidationError = (message: string) => {
+    submitErrorSource.current = "validation";
+    setSubmitError(message);
+  };
+
+  const showServerError = (message: string) => {
+    submitErrorSource.current = "server";
+    setSubmitError(message);
+  };
 
   const {
     data: candidates = [],
@@ -180,10 +204,18 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     );
     setForced(new Set());
     setDriverByOrder({});
+    submitErrorSource.current = null;
     setSubmitError(null);
     setResult(null);
     setSubmittedLines(null);
   }, [candidates, date, isSuccess, unitType]);
+
+  useEffect(() => {
+    if (submitErrorSource.current === "validation") {
+      submitErrorSource.current = null;
+      setSubmitError(null);
+    }
+  }, [values, driverByOrder, selected]);
 
   const routeOptions = useMemo(
     () =>
@@ -242,6 +274,29 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     [candidates, selected],
   );
 
+  const regenerationOrderIds = useMemo(
+    () =>
+      new Set(
+        groups
+          .filter((group) => group.salesRegenerationRequired)
+          .map((group) => group.orderId),
+      ),
+    [groups],
+  );
+
+  const missingKgSentCandidates = useMemo(() => {
+    if (unitType !== "LIVE_CHICKEN") return [];
+    return candidates.filter((candidate) => {
+      const willSubmit =
+        selected.has(candidate.lineId) ||
+        regenerationOrderIds.has(candidate.orderId);
+      if (!willSubmit) return false;
+      const current =
+        values[candidate.lineId] ?? initialValues(candidate, unitType);
+      return isKgSentMissing(current);
+    });
+  }, [candidates, regenerationOrderIds, selected, unitType, values]);
+
   const selectedTotal = useMemo(
     () =>
       selectedCandidates.reduce(
@@ -279,12 +334,12 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
 
   const selectedKgSent = useMemo(
     () =>
-      selectedCandidates.reduce(
-        (sum, candidate) =>
-          sum + toNumber(values[candidate.lineId]?.kgSent ?? candidate.kgSent),
-        0,
-      ),
-    [selectedCandidates, values],
+      selectedCandidates.reduce((sum, candidate) => {
+        const current =
+          values[candidate.lineId] ?? initialValues(candidate, unitType);
+        return sum + effectiveKgSent(current);
+      }, 0),
+    [selectedCandidates, unitType, values],
   );
 
   const orderHeads = useMemo(
@@ -436,6 +491,18 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
 
   const clearAll = () => setSelected(new Set());
 
+  const applySoldKilosAsSent = () => {
+    setValues((previous) => {
+      const next = { ...previous };
+      for (const candidate of missingKgSentCandidates) {
+        const current =
+          next[candidate.lineId] ?? initialValues(candidate, unitType);
+        next[candidate.lineId] = { ...current, kgSent: current.weight };
+      }
+      return next;
+    });
+  };
+
   const groupDriverId = (group: RouteGroup): number | null =>
     group.driverId ?? driverByOrder[group.orderId] ?? null;
 
@@ -470,7 +537,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
       const current = values[row.lineId] ?? initialValues(row, unitType);
       selectedHeads += toNumber(isEgg ? current.quantity : current.headCount);
       selectedWeight += toNumber(current.weight);
-      selectedKgSent += toNumber(current.kgSent);
+      selectedKgSent += effectiveKgSent(current);
       selectedAmount += lineTotal(current, unitType);
     }
     return {
@@ -491,7 +558,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
         values[candidate.lineId] ?? initialValues(candidate, unitType);
       const driverId = candidate.driverId ?? driverByOrder[candidate.orderId];
       if (!driverId) {
-        setSubmitError(
+        showValidationError(
           `Selecciona un chofer para la ruta ${candidate.routeName}.`,
         );
         return null;
@@ -499,7 +566,9 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
 
       if (unitType === "EGG") {
         if (toNumber(current.quantity) <= 0) {
-          setSubmitError(`Captura los casilleros de ${candidate.clientName}.`);
+          showValidationError(
+            `Captura los casilleros de ${candidate.clientName}.`,
+          );
           return null;
         }
         lines.push({
@@ -512,18 +581,14 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
         });
       } else {
         if (toNumber(current.headCount) <= 0) {
-          setSubmitError(`Captura las cabezas de ${candidate.clientName}.`);
-          return null;
-        }
-        if (toNumber(current.weight) <= 0) {
-          setSubmitError(
-            `Captura los kilos vendidos de ${candidate.clientName}.`,
+          showValidationError(
+            `Captura las cabezas de ${candidate.clientName}.`,
           );
           return null;
         }
-        if (toNumber(current.kgSent) <= 0) {
-          setSubmitError(
-            `Captura los kilos enviados de ${candidate.clientName}.`,
+        if (toNumber(current.weight) <= 0) {
+          showValidationError(
+            `Captura los kilos vendidos de ${candidate.clientName}.`,
           );
           return null;
         }
@@ -534,7 +599,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
           force: forced.has(candidate.lineId),
           headCount: toNumber(current.headCount),
           weight: toNumber(current.weight),
-          kgSent: toNumber(current.kgSent),
+          kgSent: effectiveKgSent(current),
           unitPrice: derivedUnitPrice(current),
         });
       }
@@ -543,9 +608,9 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   };
 
   const onSubmit = () => {
-    setSubmitError(null);
+    clearSubmitError();
     if (selectedCandidates.length === 0) {
-      setSubmitError("Selecciona al menos un cliente.");
+      showValidationError("Selecciona al menos un cliente.");
       return;
     }
 
@@ -560,7 +625,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
       {
         onSuccess: (response) => setResult(response),
         onError: (error: unknown) =>
-          setSubmitError(
+          showServerError(
             error instanceof Error
               ? error.message
               : "No se pudieron generar las ventas",
@@ -570,14 +635,14 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   };
 
   const onRegenerate = (group: RouteGroup) => {
-    setSubmitError(null);
+    clearSubmitError();
     const orderCandidates = candidates.filter(
       (candidate) => candidate.orderId === group.orderId,
     );
     const lines = buildLines(orderCandidates);
     if (!lines) return;
     if (lines.length === 0) {
-      setSubmitError("El pedido no tiene clientes para regenerar.");
+      showValidationError("El pedido no tiene clientes para regenerar.");
       return;
     }
 
@@ -592,7 +657,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
       {
         onSuccess: (response) => setResult(response),
         onError: (error: unknown) =>
-          setSubmitError(
+          showServerError(
             error instanceof Error
               ? error.message
               : "No se pudieron regenerar las ventas",
@@ -903,6 +968,11 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                         initialValues(candidate, unitType);
                       const disabled = !selectable(candidate);
                       const total = lineTotal(current, unitType);
+                      const missingKgSent =
+                        !result &&
+                        (selected.has(candidate.lineId) ||
+                          regenerationOrderIds.has(candidate.orderId)) &&
+                        isKgSentMissing(current);
                       return (
                         <div
                           key={candidate.lineId}
@@ -1043,6 +1113,16 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                                   step="0.01"
                                   value={current.kgSent}
                                   data-testid={`kg-sent-${candidate.lineId}`}
+                                  className={
+                                    missingKgSent
+                                      ? "ring-1 ring-amber-500"
+                                      : undefined
+                                  }
+                                  title={
+                                    missingKgSent
+                                      ? "Sin kilos enviados: se usarán los kilos vendidos"
+                                      : undefined
+                                  }
                                   onChange={(event) =>
                                     setLineValue(candidate.lineId, {
                                       kgSent: event.target.value,
@@ -1110,74 +1190,97 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
             </div>
           )}
 
-          {result && (
-            <Alert
-              color={
-                result.skippedCount > 0 ||
-                (result.regenerationRequiredOrderIds?.length ?? 0) > 0
-                  ? "warning"
-                  : "success"
-              }
-            >
-              Se generaron {result.createdCount} venta
-              {result.createdCount === 1 ? "" : "s"}
-              {(result.updatedCount ?? 0) > 0
-                ? ` y se actualizaron ${result.updatedCount}`
-                : ""}{" "}
-              por {formatMXN(result.totalAmount)}.
-              {unitType === "LIVE_CHICKEN" && resultTotals && (
-                <span className="mt-1 block">
-                  <span data-testid="result-aves">
-                    {resultTotals.heads.toLocaleString("es-MX")} aves
+          <div className="sticky bottom-0 z-20 -mx-6 space-y-3 border-t border-gray-700 bg-gray-800 px-6 pt-4 pb-6">
+            {!result && missingKgSentCandidates.length > 0 && (
+              <Alert color="warning">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Faltan kilos enviados en {missingKgSentCandidates.length}{" "}
+                    cliente{missingKgSentCandidates.length === 1 ? "" : "s"}. Se
+                    usarán los kilos vendidos.
                   </span>
-                  {" · "}
-                  <span data-testid="result-kg">
-                    {resultTotals.weight.toFixed(2)} kg
-                  </span>
-                  {" · "}
-                  <span data-testid="result-kg-sent">
-                    {resultTotals.kgSent.toFixed(2)} kg
-                  </span>
-                </span>
-              )}
-              {result.skippedCount > 0
-                ? ` Se omitieron ${result.skippedCount} cliente${
-                    result.skippedCount === 1 ? "" : "s"
-                  } porque ya tenían venta.`
-                : ""}
-              {(result.regenerationRequiredOrderIds?.length ?? 0) > 0
-                ? ` ${result.regenerationRequiredOrderIds?.length} pedido${
-                    result.regenerationRequiredOrderIds?.length === 1 ? "" : "s"
-                  } requiere${result.regenerationRequiredOrderIds?.length === 1 ? "" : "n"} regenerar sus ventas.`
-                : ""}
-            </Alert>
-          )}
+                  <Button
+                    size="xs"
+                    color="warning"
+                    onClick={applySoldKilosAsSent}
+                  >
+                    Usar kilos vendidos
+                  </Button>
+                </div>
+              </Alert>
+            )}
 
-          {submitError && <Alert color="failure">{submitError}</Alert>}
+            {result && (
+              <Alert
+                color={
+                  result.skippedCount > 0 ||
+                  (result.regenerationRequiredOrderIds?.length ?? 0) > 0
+                    ? "warning"
+                    : "success"
+                }
+              >
+                Se generaron {result.createdCount} venta
+                {result.createdCount === 1 ? "" : "s"}
+                {(result.updatedCount ?? 0) > 0
+                  ? ` y se actualizaron ${result.updatedCount}`
+                  : ""}{" "}
+                por {formatMXN(result.totalAmount)}.
+                {unitType === "LIVE_CHICKEN" && resultTotals && (
+                  <span className="mt-1 block">
+                    <span data-testid="result-aves">
+                      {resultTotals.heads.toLocaleString("es-MX")} aves
+                    </span>
+                    {" · "}
+                    <span data-testid="result-kg">
+                      {resultTotals.weight.toFixed(2)} kg
+                    </span>
+                    {" · "}
+                    <span data-testid="result-kg-sent">
+                      {resultTotals.kgSent.toFixed(2)} kg
+                    </span>
+                  </span>
+                )}
+                {result.skippedCount > 0
+                  ? ` Se omitieron ${result.skippedCount} cliente${
+                      result.skippedCount === 1 ? "" : "s"
+                    } porque ya tenían venta.`
+                  : ""}
+                {(result.regenerationRequiredOrderIds?.length ?? 0) > 0
+                  ? ` ${result.regenerationRequiredOrderIds?.length} pedido${
+                      result.regenerationRequiredOrderIds?.length === 1
+                        ? ""
+                        : "s"
+                    } requiere${result.regenerationRequiredOrderIds?.length === 1 ? "" : "n"} regenerar sus ventas.`
+                  : ""}
+              </Alert>
+            )}
 
-          <div className="flex items-center justify-between gap-3 border-t border-gray-700 pt-4">
-            <p className="text-xs text-gray-500">
-              La remesa se toma de la pantalla actual. Para otra remesa, cierra
-              y repite desde esa remesa.
-            </p>
-            <div className="flex gap-2">
-              <Button color="gray" onClick={onClose}>
-                {result ? "Cerrar" : "Cancelar"}
-              </Button>
-              {!result && (
-                <Button
-                  color="blue"
-                  onClick={onSubmit}
-                  disabled={
-                    generateMutation.isPending ||
-                    selectedCandidates.length === 0
-                  }
-                >
-                  {generateMutation.isPending
-                    ? "Generando..."
-                    : `Generar ventas (${selectedCandidates.length})`}
+            {submitError && <Alert color="failure">{submitError}</Alert>}
+
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-gray-500">
+                La remesa se toma de la pantalla actual. Para otra remesa,
+                cierra y repite desde esa remesa.
+              </p>
+              <div className="flex gap-2">
+                <Button color="gray" onClick={onClose}>
+                  {result ? "Cerrar" : "Cancelar"}
                 </Button>
-              )}
+                {!result && (
+                  <Button
+                    color="blue"
+                    onClick={onSubmit}
+                    disabled={
+                      generateMutation.isPending ||
+                      selectedCandidates.length === 0
+                    }
+                  >
+                    {generateMutation.isPending
+                      ? "Generando..."
+                      : `Generar ventas (${selectedCandidates.length})`}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </div>
