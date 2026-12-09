@@ -786,6 +786,104 @@ describe("RouteOrderSalesModal - kilos enviados opcionales", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("copia los kilos vendidos completos al escribir número por número", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+
+    const kg = screen.getByTestId("kg-1");
+    fireEvent.change(kg, { target: { value: "3" } });
+    fireEvent.change(kg, { target: { value: "36" } });
+
+    expect(screen.getByTestId("kg-sent-1")).toHaveValue(36);
+  });
+
+  it("sigue copiando los kilos vendidos después de usar los kilos vendidos", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+
+    const kg = screen.getByTestId("kg-1");
+    const kgSent = screen.getByTestId("kg-sent-1");
+    fireEvent.change(kg, { target: { value: "3" } });
+    fireEvent.change(kgSent, { target: { value: "" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Usar kilos vendidos" }),
+    );
+    fireEvent.change(kg, { target: { value: "36" } });
+
+    expect(kgSent).toHaveValue(36);
+    expect(
+      screen.queryByText(/Faltan kilos enviados/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("respeta los kilos enviados capturados manualmente", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+
+    const kg = screen.getByTestId("kg-1");
+    const kgSent = screen.getByTestId("kg-sent-1");
+    fireEvent.change(kg, { target: { value: "100" } });
+    fireEvent.change(kgSent, { target: { value: "90" } });
+    fireEvent.change(kg, { target: { value: "110" } });
+
+    expect(kgSent).toHaveValue(90);
+  });
+
+  it("respeta los kilos enviados aunque coincidan con los vendidos", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+
+    const kg = screen.getByTestId("kg-1");
+    const kgSent = screen.getByTestId("kg-sent-1");
+    fireEvent.change(kg, { target: { value: "100" } });
+    fireEvent.change(kgSent, { target: { value: "90" } });
+    fireEvent.change(kg, { target: { value: "90" } });
+    fireEvent.change(kg, { target: { value: "95" } });
+
+    expect(kgSent).toHaveValue(90);
+  });
+
+  it("conserva los kilos enviados guardados al editar una venta", () => {
+    mocks.candidates = [
+      candidate({
+        weight: 100,
+        kgSent: 100,
+        alreadySold: true,
+        salesRegenerationRequired: true,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.change(screen.getByTestId("kg-1"), {
+      target: { value: "120" },
+    });
+
+    expect(screen.getByTestId("kg-sent-1")).toHaveValue(100);
+  });
+
+  it("regenera con los kilos enviados guardados al editar una venta", () => {
+    mocks.candidates = [
+      candidate({
+        weight: 100,
+        kgSent: 100,
+        alreadySold: true,
+        salesRegenerationRequired: true,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.change(screen.getByTestId("kg-1"), {
+      target: { value: "120" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Regenerar ventas/i }));
+
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate.mock.calls[0][0].payload.lines[0]).toMatchObject({
+      weight: 120,
+      kgSent: 100,
+    });
+  });
+
   it("limpia el error al corregir los kilos vendidos", () => {
     mocks.candidates = [candidate()];
     renderModal();
