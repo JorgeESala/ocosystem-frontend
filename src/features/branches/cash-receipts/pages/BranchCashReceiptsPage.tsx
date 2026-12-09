@@ -23,8 +23,9 @@ import {
   HiQuestionMarkCircle,
 } from "react-icons/hi";
 import BranchMultiSelect from "@/components/BranchMultiSelect";
+import ExcludedBranchesNote from "@/components/ExcludedBranchesNote";
 import { AccountingToast } from "@/features/accounting/components/AccountingToast";
-import { useBranches } from "@/features/branches/branch/branch.queries";
+import { useReportBranches } from "@/features/branches/branch/reportBranches.queries";
 import { formatHumanDate, toLocalDateString } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 import {
@@ -143,8 +144,11 @@ const PendingDayRows = ({ days }: { days: PendingDay[] }) => {
 export default function BranchCashReceiptsPage() {
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
-  const branchesQuery = useBranches();
-  const branches = useMemo(() => branchesQuery.data ?? [], [branchesQuery.data]);
+  const {
+    branches,
+    excluded,
+    isLoading: branchesLoading,
+  } = useReportBranches();
   const settingsQuery = useCashReceiptSettings();
   const settings = settingsQuery.data ?? [];
 
@@ -208,6 +212,15 @@ export default function BranchCashReceiptsPage() {
     }
   }, [searchParams]);
 
+  useEffect(() => {
+    if (branchesLoading) return;
+    const active = new Set(branches.map((branch) => branch.id));
+    setSelectedBranchIds((current) => {
+      const filtered = current.filter((id) => active.has(id));
+      return filtered.length === current.length ? current : filtered;
+    });
+  }, [branches, branchesLoading]);
+
   const openRegister = (branch?: PendingBranch) => {
     setRegisterBranchId(branch?.branchId ?? selectedBranchIds[0] ?? null);
     setRegisterStart(branch?.pendingStart ?? null);
@@ -215,7 +228,17 @@ export default function BranchCashReceiptsPage() {
     setRegisterOpen(true);
   };
 
-  const pendingBranches = pending?.branches ?? [];
+  const activeBranchIds = useMemo(
+    () => new Set(branches.map((branch) => branch.id)),
+    [branches],
+  );
+  const pendingBranches = useMemo(
+    () =>
+      (pending?.branches ?? []).filter((branch) =>
+        activeBranchIds.has(branch.branchId),
+      ),
+    [pending?.branches, activeBranchIds],
+  );
   const hasPending = pendingBranches.some(
     (branch) => branch.pendingDayCount > 0 || branch.previousBalance !== 0,
   );
@@ -233,6 +256,11 @@ export default function BranchCashReceiptsPage() {
             Registra el dinero que cada sucursal envía a la oficina, en efectivo
             o por depósito, y revisa los días que aún no tienen recepción.
           </p>
+          <ExcludedBranchesNote
+            excluded={excluded}
+            label="de la conciliación"
+            className="mt-2"
+          />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -330,6 +358,7 @@ export default function BranchCashReceiptsPage() {
               <ExpectedByUnitCard
                 items={pending?.expectedByBusinessUnit ?? []}
                 asOf={pending?.asOf ?? ""}
+                branches={pendingBranches}
               />
 
               <div className="overflow-hidden rounded-2xl border border-slate-800">
