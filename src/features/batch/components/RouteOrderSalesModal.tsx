@@ -277,11 +277,11 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   const regenerationOrderIds = useMemo(
     () =>
       new Set(
-        candidates
-          .filter((candidate) => candidate.salesRegenerationRequired)
-          .map((candidate) => candidate.orderId),
+        groups
+          .filter((group) => group.salesRegenerationRequired)
+          .map((group) => group.orderId),
       ),
-    [candidates],
+    [groups],
   );
 
   const missingKgSentCandidates = useMemo(() => {

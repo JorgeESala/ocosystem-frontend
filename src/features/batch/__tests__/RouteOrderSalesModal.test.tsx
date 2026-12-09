@@ -755,6 +755,37 @@ describe("RouteOrderSalesModal - kilos enviados opcionales", () => {
     });
   });
 
+  it("no avisa por líneas ocultas si no hay regeneración visible", () => {
+    mocks.candidates = [
+      candidate({
+        clientName: "Cliente Visible",
+        weight: 100,
+        kgSent: 100,
+      }),
+      candidate({
+        lineId: 2,
+        clientId: 11,
+        clientName: "Cliente Oculto",
+        weight: 50,
+        kgSent: null,
+        alreadySold: true,
+        salesRegenerationRequired: true,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.change(screen.getByPlaceholderText(/Cliente, negocio o ruta/i), {
+      target: { value: "Cliente Visible" },
+    });
+
+    expect(
+      screen.queryByRole("button", { name: /Regenerar ventas/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Faltan kilos enviados/i),
+    ).not.toBeInTheDocument();
+  });
+
   it("limpia el error al corregir los kilos vendidos", () => {
     mocks.candidates = [candidate()];
     renderModal();
