@@ -861,6 +861,29 @@ describe("RouteOrderSalesModal - kilos enviados opcionales", () => {
     expect(screen.getByTestId("kg-sent-1")).toHaveValue(100);
   });
 
+  it("regenera con los kilos enviados guardados al editar una venta", () => {
+    mocks.candidates = [
+      candidate({
+        weight: 100,
+        kgSent: 100,
+        alreadySold: true,
+        salesRegenerationRequired: true,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.change(screen.getByTestId("kg-1"), {
+      target: { value: "120" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Regenerar ventas/i }));
+
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate.mock.calls[0][0].payload.lines[0]).toMatchObject({
+      weight: 120,
+      kgSent: 100,
+    });
+  });
+
   it("limpia el error al corregir los kilos vendidos", () => {
     mocks.candidates = [candidate()];
     renderModal();
