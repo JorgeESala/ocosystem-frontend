@@ -416,9 +416,12 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     value: string,
   ) => {
     const weight = toNumber(value);
+    const kgSentWasTracking =
+      current.kgSent.trim() === "" ||
+      toNumber(current.kgSent) === toNumber(current.weight);
     const patch: Partial<ActualValues> = {
       weight: value,
-      ...(current.kgSent.trim() ? {} : { kgSent: value }),
+      ...(kgSentWasTracking ? { kgSent: value } : {}),
     };
 
     if (current.totalSource === "total" && current.saleTotal.trim() !== "") {

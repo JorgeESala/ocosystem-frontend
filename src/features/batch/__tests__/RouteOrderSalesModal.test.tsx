@@ -786,6 +786,49 @@ describe("RouteOrderSalesModal - kilos enviados opcionales", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("copia los kilos vendidos completos al escribir número por número", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+
+    const kg = screen.getByTestId("kg-1");
+    fireEvent.change(kg, { target: { value: "3" } });
+    fireEvent.change(kg, { target: { value: "36" } });
+
+    expect(screen.getByTestId("kg-sent-1")).toHaveValue(36);
+  });
+
+  it("sigue copiando los kilos vendidos después de usar los kilos vendidos", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+
+    const kg = screen.getByTestId("kg-1");
+    const kgSent = screen.getByTestId("kg-sent-1");
+    fireEvent.change(kg, { target: { value: "3" } });
+    fireEvent.change(kgSent, { target: { value: "" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Usar kilos vendidos" }),
+    );
+    fireEvent.change(kg, { target: { value: "36" } });
+
+    expect(kgSent).toHaveValue(36);
+    expect(
+      screen.queryByText(/Faltan kilos enviados/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("respeta los kilos enviados capturados manualmente", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+
+    const kg = screen.getByTestId("kg-1");
+    const kgSent = screen.getByTestId("kg-sent-1");
+    fireEvent.change(kg, { target: { value: "100" } });
+    fireEvent.change(kgSent, { target: { value: "90" } });
+    fireEvent.change(kg, { target: { value: "110" } });
+
+    expect(kgSent).toHaveValue(90);
+  });
+
   it("limpia el error al corregir los kilos vendidos", () => {
     mocks.candidates = [candidate()];
     renderModal();
