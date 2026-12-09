@@ -65,6 +65,16 @@ export function EggCollectionsRedirect() {
   return <Navigate replace to={`/business/${slug}/accounting?mode=COBRAR`} />;
 }
 
+export function ConciliacionRedirect({ help = false }: { help?: boolean }) {
+  const { slug } = useParams();
+  return (
+    <Navigate
+      replace
+      to={`/business/${slug}/conciliacion${help ? "/help" : ""}`}
+    />
+  );
+}
+
 export default function BusinessRoutes() {
   const { slug } = useParams();
 
@@ -164,8 +174,10 @@ export default function BusinessRoutes() {
         />
         <Route path="profit" element={<BranchProfitReportPage />} />
         <Route path="profit/help" element={<BranchProfitHelpPage />} />
-        <Route path="cobranza" element={<BranchCashReceiptsPage />} />
-        <Route path="cobranza/help" element={<BranchCashReceiptsHelpPage />} />
+        <Route path="conciliacion" element={<BranchCashReceiptsPage />} />
+        <Route path="conciliacion/help" element={<BranchCashReceiptsHelpPage />} />
+        <Route path="cobranza" element={<ConciliacionRedirect />} />
+        <Route path="cobranza/help" element={<ConciliacionRedirect help />} />
         <Route
           path="aprobaciones"
           element={

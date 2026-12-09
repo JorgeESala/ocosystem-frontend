@@ -107,6 +107,6 @@ describe("BatchSalesTable coverage status", () => {
     );
 
     const link = screen.getAllByText("Sin entrega")[0].closest("a");
-    expect(link?.getAttribute("href")).toContain("cobranza?branch=");
+    expect(link?.getAttribute("href")).toContain("conciliacion?branch=");
   });
 });

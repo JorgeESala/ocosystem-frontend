@@ -54,6 +54,13 @@ export interface PendingCashReceipts {
   totalPreviousBalance: number;
   totalPending: number;
   totalMissingReportDays: number;
+  expectedByBusinessUnit: BusinessUnitPending[];
+}
+
+export interface BusinessUnitPending {
+  businessUnitId: number;
+  businessUnitName: string;
+  expectedCash: number;
 }
 
 export interface CashReceiptPreview {

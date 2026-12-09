@@ -36,7 +36,7 @@ const newQueryClient = () =>
 const wrapper = (qc: QueryClient) =>
   ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={["/business/sucursales/cobranza"]}>
+      <MemoryRouter initialEntries={["/business/sucursales/conciliacion"]}>
         <Routes>
           <Route path="*" element={<>{children}</>} />
         </Routes>

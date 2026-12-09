@@ -32,7 +32,7 @@ const CoverageStatus = ({
   if (sale.cashReceiptId) {
     return (
       <Link
-        to={`/business/${slug}/cobranza?receipt=${sale.cashReceiptId}`}
+        to={`/business/${slug}/conciliacion?receipt=${sale.cashReceiptId}`}
         className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300 hover:text-emerald-200"
         title="Cubierta por una recepción de efectivo"
       >
@@ -54,7 +54,7 @@ const CoverageStatus = ({
   }
   return (
     <Link
-      to={`/business/${slug}/cobranza?branch=${branchId ?? ""}`}
+      to={`/business/${slug}/conciliacion?branch=${branchId ?? ""}`}
       className="inline-flex items-center gap-1 text-xs font-medium text-rose-300 hover:text-rose-200"
       title="Sin recepción de efectivo registrada"
     >
@@ -207,7 +207,7 @@ export const BatchSalesTable: React.FC<Props> = ({
                           return (
                             <span
                               className="rounded-full bg-red-900/40 px-2 py-0.5 text-[10px] font-medium text-red-200"
-                              title={`Parte de una cuenta con ${count} ventas. Registra la recepción del efectivo en Cobranza.`}
+                              title={`Parte de una cuenta con ${count} ventas. Registra la recepción del efectivo en Conciliación.`}
                             >
                               Parte de cuenta ({count})
                             </span>
