@@ -569,3 +569,161 @@ describe("RouteOrderSalesModal", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("RouteOrderSalesModal - kilos enviados opcionales", () => {
+  beforeEach(() => {
+    mocks.mutate.mockReset();
+  });
+
+  function clearKgSent() {
+    fireEvent.change(screen.getByTestId("kg-1"), {
+      target: { value: "100" },
+    });
+    fireEvent.change(screen.getByTestId("kg-sent-1"), {
+      target: { value: "" },
+    });
+  }
+
+  it("usa los kilos vendidos cuando faltan los kilos enviados", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+    clearKgSent();
+
+    fireEvent.click(screen.getByRole("button", { name: /Generar ventas/i }));
+
+    expect(
+      screen.queryByText("Captura los kilos enviados de Cliente A."),
+    ).not.toBeInTheDocument();
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate.mock.calls[0][0].lines[0]).toMatchObject({
+      weight: 100,
+      kgSent: 100,
+    });
+  });
+
+  it("avisa cuando faltan kilos enviados", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+    clearKgSent();
+
+    expect(
+      screen.getByText(/Faltan kilos enviados en 1 cliente/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Se usarán los kilos vendidos/i),
+    ).toBeInTheDocument();
+  });
+
+  it("permite usar los kilos vendidos desde el aviso", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+    clearKgSent();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Usar kilos vendidos" }),
+    );
+
+    expect(screen.getByTestId("kg-sent-1")).toHaveValue(100);
+    expect(
+      screen.queryByText(/Faltan kilos enviados/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("quita el aviso al capturar los kilos enviados", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+    clearKgSent();
+
+    fireEvent.change(screen.getByTestId("kg-sent-1"), {
+      target: { value: "101" },
+    });
+
+    expect(
+      screen.queryByText(/Faltan kilos enviados/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("no avisa cuando los kilos enviados están capturados", () => {
+    mocks.candidates = [candidate({ weight: 100, kgSent: 102 })];
+    renderModal();
+
+    expect(
+      screen.queryByText(/Faltan kilos enviados/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("avisa solo por las líneas seleccionadas sin kilos enviados", () => {
+    mocks.candidates = [
+      candidate({ weight: 100, kgSent: null }),
+      candidate({
+        lineId: 2,
+        clientId: 11,
+        clientName: "Cliente B",
+        weight: 50,
+        kgSent: 51,
+      }),
+    ];
+    renderModal();
+
+    expect(
+      screen.getByText(/Faltan kilos enviados en 1 cliente/i),
+    ).toBeInTheDocument();
+  });
+
+  it("no avisa por líneas que no se van a generar", () => {
+    mocks.candidates = [candidate({ weight: 100, kgSent: null })];
+    renderModal();
+
+    fireEvent.click(screen.getByTestId("select-1"));
+
+    expect(
+      screen.queryByText(/Faltan kilos enviados/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("suma los kilos vendidos cuando faltan los kilos enviados", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+    clearKgSent();
+
+    expect(screen.getByTestId("selected-kg-sent")).toHaveTextContent("100.00");
+  });
+
+  it("regenera con los kilos vendidos cuando faltan los kilos enviados", () => {
+    mocks.candidates = [
+      candidate({
+        weight: 100,
+        kgSent: null,
+        alreadySold: true,
+        salesRegenerationRequired: true,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: /Regenerar ventas/i }));
+
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate.mock.calls[0][0].payload.lines[0]).toMatchObject({
+      weight: 100,
+      kgSent: 100,
+    });
+  });
+
+  it("limpia el error al corregir los kilos vendidos", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: /Generar ventas/i }));
+    expect(
+      screen.getByText("Captura los kilos vendidos de Cliente A."),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId("kg-1"), {
+      target: { value: "100" },
+    });
+
+    expect(
+      screen.queryByText("Captura los kilos vendidos de Cliente A."),
+    ).not.toBeInTheDocument();
+  });
+});
