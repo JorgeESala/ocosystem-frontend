@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { salesKeys } from "@/features/batch/branch/api/sales.keys";
 import { cashReceiptsApi } from "./cashReceipts.api";
@@ -12,11 +17,20 @@ import type {
 export const usePendingCashReceipts = (
   branchIds: number[],
   asOf?: string,
+  expectedFrom?: string,
+  expectedTo?: string,
 ) =>
   useQuery({
-    queryKey: cashReceiptKeys.pending(branchIds, asOf),
-    queryFn: () => cashReceiptsApi.pending(branchIds, asOf),
+    queryKey: cashReceiptKeys.pending(
+      branchIds,
+      asOf,
+      expectedFrom,
+      expectedTo,
+    ),
+    queryFn: () =>
+      cashReceiptsApi.pending(branchIds, asOf, expectedFrom, expectedTo),
     enabled: branchIds.length > 0,
+    placeholderData: keepPreviousData,
   });
 
 export const useCashReceiptPreview = (

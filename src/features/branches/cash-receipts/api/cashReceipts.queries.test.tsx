@@ -53,8 +53,24 @@ describe("cash receipt queries", () => {
     const qc = newQueryClient();
     const options = { wrapper: wrapper(qc) };
 
-    renderHook(() => usePendingCashReceipts([1]), options);
-    await waitFor(() => expect(cashReceiptsApi.pending).toHaveBeenCalled());
+    renderHook(
+      () =>
+        usePendingCashReceipts(
+          [1],
+          "2026-10-04",
+          "2026-10-01",
+          "2026-10-03",
+        ),
+      options,
+    );
+    await waitFor(() =>
+      expect(cashReceiptsApi.pending).toHaveBeenCalledWith(
+        [1],
+        "2026-10-04",
+        "2026-10-01",
+        "2026-10-03",
+      ),
+    );
 
     renderHook(
       () => useCashReceiptPreview(1, "2026-10-01", "2026-10-03"),

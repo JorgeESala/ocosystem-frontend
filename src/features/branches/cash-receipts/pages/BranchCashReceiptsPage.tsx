@@ -170,6 +170,8 @@ export default function BranchCashReceiptsPage() {
   const [historyStatus, setHistoryStatus] = useState<
     CashReceiptStatus | ""
   >("");
+  const [expectedFrom, setExpectedFrom] = useState<Date | null>(null);
+  const [expectedTo, setExpectedTo] = useState<Date | null>(null);
 
   const effectiveBranchIds = useMemo(
     () =>
@@ -179,7 +181,12 @@ export default function BranchCashReceiptsPage() {
     [selectedBranchIds, branches],
   );
 
-  const pendingQuery = usePendingCashReceipts(effectiveBranchIds);
+  const pendingQuery = usePendingCashReceipts(
+    effectiveBranchIds,
+    undefined,
+    expectedFrom ? toLocalDateString(expectedFrom) : undefined,
+    expectedTo ? toLocalDateString(expectedTo) : undefined,
+  );
   const pending = pendingQuery.data;
   const historyQuery = useCashReceiptsList(
     {
@@ -359,6 +366,11 @@ export default function BranchCashReceiptsPage() {
                 items={pending?.expectedByBusinessUnit ?? []}
                 asOf={pending?.asOf ?? ""}
                 branches={pendingBranches}
+                expectedFrom={expectedFrom}
+                expectedTo={expectedTo}
+                onExpectedFromChange={setExpectedFrom}
+                onExpectedToChange={setExpectedTo}
+                isFetching={pendingQuery.isFetching}
               />
 
               <div className="overflow-hidden rounded-2xl border border-slate-800">
