@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import BranchCashReceiptsPage from "../pages/BranchCashReceiptsPage";
 import type { CashReceipt, PendingCashReceipts } from "../types";
@@ -353,7 +353,15 @@ describe("BranchCashReceiptsPage", () => {
       screen.getByText(/1 sucursal excluida de la conciliación/),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Centro" })).toBeNull();
-    expect(screen.getByText("Por sucursal")).toBeTruthy();
+    const expectedSelect = screen.getByRole("combobox", {
+      name: "Sucursal del esperado",
+    });
+    expect(
+      within(expectedSelect).getByRole("option", { name: "Norte" }),
+    ).toBeTruthy();
+    expect(
+      within(expectedSelect).queryByRole("option", { name: "Centro" }),
+    ).toBeNull();
   });
 
   it("reads the receipt and branch URL params", () => {    const first = renderPage(

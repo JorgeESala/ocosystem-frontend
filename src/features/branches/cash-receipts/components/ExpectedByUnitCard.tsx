@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Cell,
   Pie,
@@ -84,8 +85,26 @@ export default function ExpectedByUnitCard({
   asOf,
   branches = [],
 }: Props) {
-  const visible = items.filter((item) => item.expectedCash !== 0);
-  if (visible.length === 0) return null;
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (selectedBranchId == null) return;
+    const stillAvailable =
+      branches.length > 1 &&
+      branches.some((branch) => branch.branchId === selectedBranchId);
+    if (!stillAvailable) {
+      setSelectedBranchId(null);
+    }
+  }, [branches, selectedBranchId]);
+
+  const selectedBranch =
+    branches.find((branch) => branch.branchId === selectedBranchId) ?? null;
+  const scopedItems = selectedBranch
+    ? (selectedBranch.expectedByBusinessUnit ?? [])
+    : items;
+  const visible = scopedItems.filter((item) => item.expectedCash !== 0);
+
+  if (!selectedBranch && visible.length === 0) return null;
 
   const positive = visible.filter((item) => item.expectedCash > 0);
   const negative = visible.filter((item) => item.expectedCash < 0);
@@ -95,57 +114,48 @@ export default function ExpectedByUnitCard({
     0,
   );
   const ordered = [...positive, ...negative];
-  const branchRows = branches
-    .map((branch) => {
-      const branchItems = branch.expectedByBusinessUnit ?? [];
-      const branchTotal = branchItems.reduce(
-        (sum, item) => sum + item.expectedCash,
-        0,
-      );
-      const positiveBranchItems = branchItems.filter(
-        (item) => item.expectedCash > 0,
-      );
-      const positiveBranchTotal = positiveBranchItems.reduce(
-        (sum, item) => sum + item.expectedCash,
-        0,
-      );
-      const top = [...positiveBranchItems].sort(
-        (a, b) => b.expectedCash - a.expectedCash,
-      )[0];
-      return {
-        branchId: branch.branchId,
-        branchName: branch.branchName,
-        total: branchTotal,
-        top,
-        topShare:
-          top && positiveBranchTotal > 0
-            ? (top.expectedCash / positiveBranchTotal) * 100
-            : null,
-        share:
-          branchTotal > 0 && positiveTotal > 0
-            ? (branchTotal / positiveTotal) * 100
-            : null,
-      };
-    })
-    .filter((row) => row.total !== 0)
-    .sort((a, b) => b.total - a.total);
-  const showBranchList = branchRows.length > 1;
+  const showSelector = branches.length > 1;
+  const emptyMessage = selectedBranch
+    ? "Sin esperado para esta sucursal en el rango"
+    : "Sin importes positivos para graficar";
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5">
-      <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 className="text-base font-semibold text-white">
             Esperado por unidad de negocio
           </h3>
           <p className="text-xs text-slate-400">
-            Rango completo de control hasta {formatHumanDate(asOf)} · incluye
+            Rango completo de control hasta {formatHumanDate(asOf)}
+            {selectedBranch ? ` · ${selectedBranch.branchName}` : ""} · incluye
             días ya recibidos
           </p>
         </div>
-        <span className="text-[11px] text-slate-500">
-          El saldo anterior no se incluye aquí
-        </span>
+        <div className="flex flex-col gap-1 sm:items-end">
+          {showSelector && (
+            <select
+              aria-label="Sucursal del esperado"
+              value={selectedBranchId ?? ""}
+              onChange={(event) =>
+                setSelectedBranchId(
+                  event.target.value ? Number(event.target.value) : null,
+                )
+              }
+              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 sm:w-auto [&>option]:bg-slate-900 [&>option]:text-slate-200"
+            >
+              <option value="">Todas las sucursales</option>
+              {branches.map((branch) => (
+                <option key={branch.branchId} value={branch.branchId}>
+                  {branch.branchName}
+                </option>
+              ))}
+            </select>
+          )}
+          <span className="text-[11px] text-slate-500">
+            El saldo anterior no se incluye aquí
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[280px_1fr] lg:items-center">
@@ -197,17 +207,14 @@ export default function ExpectedByUnitCard({
               </div>
             </>
           ) : (
-            <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-700 text-sm text-slate-500">
-              Sin importes positivos para graficar
+            <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-700 px-4 text-center text-sm text-slate-500">
+              {emptyMessage}
             </div>
           )}
         </div>
 
-        <div
-          className={`grid gap-5 ${showBranchList ? "sm:grid-cols-2" : ""}`}
-        >
-          <div className="grid content-start gap-x-6 gap-y-2">
-            {ordered.map((item, index) => {
+        <div className="grid content-start gap-x-6 gap-y-2">
+          {ordered.map((item, index) => {
             const isNegative = item.expectedCash < 0;
             const percentage =
               !isNegative && positiveTotal > 0
@@ -248,49 +255,6 @@ export default function ExpectedByUnitCard({
               </div>
             );
           })}
-          </div>
-
-          {showBranchList && (
-            <div className="space-y-2">
-              <div>
-                <p className="text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
-                  Por sucursal
-                </p>
-                <p className="text-[11px] text-slate-500">Esperado del rango</p>
-              </div>
-              {branchRows.map((row) => (
-                <div
-                  key={row.branchId}
-                  className="flex items-start justify-between gap-3 border-b border-slate-800/70 pb-1 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-slate-300">
-                      {row.branchName}
-                    </p>
-                    <p className="text-[10px] text-slate-500">
-                      {row.top
-                        ? `${row.top.businessUnitName} ${row.topShare?.toFixed(0)}%`
-                        : "—"}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p
-                      className={`font-bold ${
-                        row.total < 0 ? "text-rose-300" : "text-white"
-                      }`}
-                    >
-                      {formatMXN(roundCents(row.total))}
-                    </p>
-                    <p className="text-[10px] text-slate-500">
-                      {row.share != null
-                        ? `${row.share.toFixed(1)}%`
-                        : "Negativo"}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 

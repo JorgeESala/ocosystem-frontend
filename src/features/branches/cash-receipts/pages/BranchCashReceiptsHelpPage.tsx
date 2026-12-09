@@ -25,7 +25,7 @@ const sections = [
   },
   {
     title: "¿Qué muestra el esperado por unidad de negocio?",
-    body: "Es el efectivo esperado de todo el rango de control, dividido por unidad de negocio. Incluye días que ya tienen recepción y no incluye el saldo anterior; el pendiente por días se muestra en las tarjetas de arriba. Las unidades con importe negativo aparecen en la leyenda y no se grafican. El desglose por sucursal usa el mismo rango completo.",
+    body: "Es el efectivo esperado de todo el rango de control, dividido por unidad de negocio. Incluye días que ya tienen recepción y no incluye el saldo anterior; el pendiente por días se muestra en las tarjetas de arriba. Las unidades con importe negativo aparecen en la leyenda y no se grafican. Usa el selector de la tarjeta para ver el mismo desglose de una sola sucursal.",
   },
   {
     title: "¿Qué sucursales aparecen?",
