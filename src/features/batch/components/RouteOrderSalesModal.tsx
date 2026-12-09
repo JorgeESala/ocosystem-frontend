@@ -44,6 +44,7 @@ interface ActualValues {
   unitPrice: string;
   saleTotal: string;
   totalSource: "price" | "total";
+  kgSentTouched: boolean;
 }
 
 interface RouteGroup {
@@ -82,6 +83,7 @@ const initialValues = (
     unitPrice,
     saleTotal: total.toFixed(2),
     totalSource: "price",
+    kgSentTouched: toNumber(candidate.kgSent) > 0,
   };
 };
 
@@ -391,6 +393,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
           unitPrice: "0",
           saleTotal: "",
           totalSource: "price",
+          kgSentTouched: false,
         }),
         ...patch,
       },
@@ -416,12 +419,9 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     value: string,
   ) => {
     const weight = toNumber(value);
-    const kgSentWasTracking =
-      current.kgSent.trim() === "" ||
-      toNumber(current.kgSent) === toNumber(current.weight);
     const patch: Partial<ActualValues> = {
       weight: value,
-      ...(kgSentWasTracking ? { kgSent: value } : {}),
+      ...(current.kgSentTouched ? {} : { kgSent: value }),
     };
 
     if (current.totalSource === "total" && current.saleTotal.trim() !== "") {
@@ -500,7 +500,11 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
       for (const candidate of missingKgSentCandidates) {
         const current =
           next[candidate.lineId] ?? initialValues(candidate, unitType);
-        next[candidate.lineId] = { ...current, kgSent: current.weight };
+        next[candidate.lineId] = {
+          ...current,
+          kgSent: current.weight,
+          kgSentTouched: false,
+        };
       }
       return next;
     });
@@ -1129,6 +1133,8 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                                   onChange={(event) =>
                                     setLineValue(candidate.lineId, {
                                       kgSent: event.target.value,
+                                      kgSentTouched:
+                                        event.target.value.trim() !== "",
                                     })
                                   }
                                 />

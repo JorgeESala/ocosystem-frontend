@@ -829,6 +829,38 @@ describe("RouteOrderSalesModal - kilos enviados opcionales", () => {
     expect(kgSent).toHaveValue(90);
   });
 
+  it("respeta los kilos enviados aunque coincidan con los vendidos", () => {
+    mocks.candidates = [candidate()];
+    renderModal();
+
+    const kg = screen.getByTestId("kg-1");
+    const kgSent = screen.getByTestId("kg-sent-1");
+    fireEvent.change(kg, { target: { value: "100" } });
+    fireEvent.change(kgSent, { target: { value: "90" } });
+    fireEvent.change(kg, { target: { value: "90" } });
+    fireEvent.change(kg, { target: { value: "95" } });
+
+    expect(kgSent).toHaveValue(90);
+  });
+
+  it("conserva los kilos enviados guardados al editar una venta", () => {
+    mocks.candidates = [
+      candidate({
+        weight: 100,
+        kgSent: 100,
+        alreadySold: true,
+        salesRegenerationRequired: true,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.change(screen.getByTestId("kg-1"), {
+      target: { value: "120" },
+    });
+
+    expect(screen.getByTestId("kg-sent-1")).toHaveValue(100);
+  });
+
   it("limpia el error al corregir los kilos vendidos", () => {
     mocks.candidates = [candidate()];
     renderModal();
