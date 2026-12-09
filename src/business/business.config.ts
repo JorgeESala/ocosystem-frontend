@@ -33,6 +33,7 @@ import {
 } from "react-icons/fa";
 import { GiPayMoney, GiReceiveMoney } from "react-icons/gi";
 import {
+  HiCash,
   HiClipboardList,
   HiClipboardCheck,
   HiUserGroup,
@@ -64,12 +65,6 @@ const BRANCHES_MENU = [
     group: "Operación",
   },
   {
-    to: "existencias",
-    label: "Existencias",
-    icon: FaEgg,
-    group: "Operación",
-  },
-  {
     to: "productos",
     label: "Productos",
     icon: FaTags,
@@ -84,6 +79,12 @@ const BRANCHES_MENU = [
   },
   { to: "expenses", label: "Gastos", icon: GiPayMoney, group: "Finanzas" },
   { to: "profit", label: "Ganancias", icon: GiReceiveMoney, group: "Finanzas" },
+  {
+    to: "cobranza",
+    label: "Cobranza",
+    icon: HiCash,
+    group: "Finanzas",
+  },
   {
     to: "general-cash",
     label: "Caja general",

@@ -24,6 +24,8 @@ import { BatchPage } from "@/features/batch/pages/BatchPage";
 import BranchExpensesPage from "@/features/branches/expenses/pages/BranchExpensesPage";
 import BranchProfitReportPage from "@/features/branches/profit/pages/BranchProfitReportPage";
 import BranchProfitHelpPage from "@/features/branches/profit/pages/BranchProfitHelpPage";
+import BranchCashReceiptsPage from "@/features/branches/cash-receipts/pages/BranchCashReceiptsPage";
+import BranchCashReceiptsHelpPage from "@/features/branches/cash-receipts/pages/BranchCashReceiptsHelpPage";
 import BranchReportsHelpPage from "@/features/branches/reports/pages/BranchReportsHelpPage";
 import GeneralCashPage from "@/features/general-cash/pages/GeneralCashPage";
 import GeneralCashHelpPage from "@/features/general-cash/pages/GeneralCashHelpPage";
@@ -43,8 +45,6 @@ import RouteOrdersPage from "@/features/route-orders/pages/RouteOrdersPage";
 import RouteGuard from "./RouteGuard";
 import ProductApprovalsPage from "@/features/branches/product-approvals/pages/ProductApprovalsPage";
 import ProductReceiptsPage from "@/features/branches/product-receipts/pages/ProductReceiptsPage";
-import InventoryPage from "@/features/branches/inventory/pages/InventoryPage";
-import InventoryHelpPage from "@/features/branches/inventory/pages/InventoryHelpPage";
 import ProductsPage from "@/features/branches/product-catalog/pages/ProductsPage";
 import DiagnosticsPage from "@/features/branches/diagnostics/pages/DiagnosticsPage";
 
@@ -136,8 +136,6 @@ export default function BusinessRoutes() {
         <Route path="accounting" element={<BranchAccountsPage />} />
         <Route path="salesAndBatches" element={<SalesAndBatches />} />
         <Route path="recepciones" element={<ProductReceiptsPage />} />
-        <Route path="existencias" element={<InventoryPage />} />
-        <Route path="existencias/help" element={<InventoryHelpPage />} />
         <Route path="productos" element={<ProductsPage />} />
         <Route path="expenses" element={<BranchExpensesPage />} />
         <Route path="checklist" element={<ChecklistPage />} />
@@ -166,6 +164,8 @@ export default function BusinessRoutes() {
         />
         <Route path="profit" element={<BranchProfitReportPage />} />
         <Route path="profit/help" element={<BranchProfitHelpPage />} />
+        <Route path="cobranza" element={<BranchCashReceiptsPage />} />
+        <Route path="cobranza/help" element={<BranchCashReceiptsHelpPage />} />
         <Route
           path="aprobaciones"
           element={

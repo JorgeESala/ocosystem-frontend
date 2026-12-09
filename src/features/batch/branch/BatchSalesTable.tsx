@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import {
   Table,
   TableBody,
@@ -18,11 +19,50 @@ interface Props {
   adjustments: any[];
   batch: Batch;
   cuentaCounts: Map<string, number>;
-  onToggleOfficeStatus: (
-    saleId: number,
-    currentStatus: boolean,
-  ) => Promise<void>;
 }
+
+const CoverageStatus = ({
+  sale,
+  branchId,
+}: {
+  sale: BranchesBatchSale;
+  branchId: number | null;
+}) => {
+  const { slug } = useParams();
+  if (sale.cashReceiptId) {
+    return (
+      <Link
+        to={`/business/${slug}/cobranza?receipt=${sale.cashReceiptId}`}
+        className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300 hover:text-emerald-200"
+        title="Cubierta por una recepción de efectivo"
+      >
+        <span className="h-2 w-2 rounded-full bg-emerald-400" />
+        Entrega #{sale.cashReceiptId}
+      </Link>
+    );
+  }
+  if (sale.officeReceived) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 text-xs text-slate-400"
+        title="Marcada como recibida antes del control de recepciones"
+      >
+        <span className="h-2 w-2 rounded-full bg-slate-400" />
+        Recibida manualmente
+      </span>
+    );
+  }
+  return (
+    <Link
+      to={`/business/${slug}/cobranza?branch=${branchId ?? ""}`}
+      className="inline-flex items-center gap-1 text-xs font-medium text-rose-300 hover:text-rose-200"
+      title="Sin recepción de efectivo registrada"
+    >
+      <span className="h-2 w-2 rounded-full bg-rose-400" />
+      Sin entrega
+    </Link>
+  );
+};
 
 // --- Genera color dinámico del texto ---
 function getMermaColor(value: number, target = 0.25) {
@@ -43,13 +83,11 @@ export const BatchSalesTable: React.FC<Props> = ({
   adjustments,
   batch,
   cuentaCounts,
-  onToggleOfficeStatus,
 }) => {
   const [selectedSale, setSelectedSale] = useState<BranchesBatchSale | null>(
     null,
   );
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [loadingId, setLoadingId] = useState<number | null>(null); // -> NUEVO: Evita doble clic mientras procesa el backend
   const isCedis = batch.branchId === 6;
 
   const handleEditSale = (sale: BranchesBatchSale) => {
@@ -60,24 +98,6 @@ export const BatchSalesTable: React.FC<Props> = ({
   const handleCloseForm = () => {
     setIsFormOpen(false);
     setSelectedSale(null);
-  };
-
-  const handleDotClick = async (saleId: number, currentStatus: boolean) => {
-    if (currentStatus) {
-      const confirmRevert = window.confirm(
-        "¿Estás seguro de cambiar el estado a 'No recibido'? Esto reabrirá la edición de la venta.",
-      );
-      if (!confirmRevert) return;
-    }
-
-    try {
-      setLoadingId(saleId);
-      await onToggleOfficeStatus(saleId, currentStatus);
-    } catch (error) {
-      console.error("Error al actualizar estado de oficina", error);
-    } finally {
-      setLoadingId(null);
-    }
   };
 
   return (
@@ -123,29 +143,13 @@ export const BatchSalesTable: React.FC<Props> = ({
                   <TableRow key={s.id}>
                     {/* -> MODIFICADO: Agregamos el Status Dot al lado de la fecha */}
                     <TableCell>
-                      <div className="flex items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleDotClick(s.id, isReceived)}
-                          disabled={loadingId === s.id}
-                          title={
-                            isReceived
-                              ? "Cuenta recibida en oficina"
-                              : "Cuenta no recibida"
-                          }
-                          className={`h-3 w-3 rounded-full transition-transform duration-150 hover:scale-125 focus:outline-none ${
-                            loadingId === s.id
-                              ? "animate-pulse cursor-wait bg-blue-400"
-                              : isReceived
-                                ? "cursor-pointer bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"
-                                : "cursor-pointer bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]"
-                          }`}
-                        />
+                      <div className="flex flex-col items-center gap-1">
                         <span>
                           {new Date(`${s.date}T00:00:00`).toLocaleDateString(
                             "es-MX",
                           )}
                         </span>
+                        <CoverageStatus sale={s} branchId={batch.branchId} />
                       </div>
                     </TableCell>
 
@@ -203,7 +207,7 @@ export const BatchSalesTable: React.FC<Props> = ({
                           return (
                             <span
                               className="rounded-full bg-red-900/40 px-2 py-0.5 text-[10px] font-medium text-red-200"
-                              title={`Parte de una cuenta con ${count} ventas. Márcala como recibida en la sección Cuentas pendientes.`}
+                              title={`Parte de una cuenta con ${count} ventas. Registra la recepción del efectivo en Cobranza.`}
                             >
                               Parte de cuenta ({count})
                             </span>
@@ -227,20 +231,14 @@ export const BatchSalesTable: React.FC<Props> = ({
       <div className="space-y-2 md:hidden">
         {sales.length > 0 &&
           sales.map((s) => {
-            const isReceived = s.officeReceived ?? false;
             return (
               <div
                 key={s.id}
                 className="relative rounded-md bg-gray-800 p-2 text-white shadow"
               >
                 {/* -> NUEVO: Indicador visual rápido también en móvil (esquina superior derecha) */}
-                <div className="absolute top-2 right-2 flex items-center gap-1.5">
-                  <span
-                    className={`h-2.5 w-2.5 rounded-full ${isReceived ? "bg-green-500" : "bg-red-500"}`}
-                  />
-                  <span className="text-[10px] text-gray-400">
-                    {isReceived ? "Oficina" : "Pendiente"}
-                  </span>
+                <div className="absolute top-2 right-2">
+                  <CoverageStatus sale={s} branchId={batch.branchId} />
                 </div>
 
                 <div>

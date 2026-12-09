@@ -67,6 +67,8 @@ export interface TripSummaryDTO {
   totalQuantity?: number | null;
   totalWeight?: number | null;
   totalKgSent?: number | null;
+  fuelExpenseId?: number | null;
+  fuelExpenseAmount?: number | null;
 }
 
 export interface TripSaleDTO {
@@ -85,4 +87,5 @@ export interface TripSaleDTO {
   quantity?: number | null;
   saleTotal: number;
   officeReceived?: boolean | null;
+  cashReceiptId?: number | null;
 }

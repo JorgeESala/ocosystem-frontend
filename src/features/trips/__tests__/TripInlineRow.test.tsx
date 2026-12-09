@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import TripInlineRow from "../components/TripInlineRow";
 import type { TripGroup } from "../utils/tripGrouping";
 import type { TripSummaryDTO } from "../types/trip.types";
@@ -25,6 +25,20 @@ vi.mock("@/features/batch/api/batch.queries", () => ({
 vi.mock("@/core/api/route/routes.queries", () => ({
   useRoutes: () => ({ data: [], isLoading: false }),
   useCreateRoute: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
+vi.mock("@/features/expenses/components/FuelExpenseModal", () => ({
+  default: ({
+    trip,
+    expenseId,
+  }: {
+    trip: TripSummaryDTO;
+    expenseId?: number | null;
+  }) => (
+    <div>
+      Modal gasolina despacho {trip.id} {expenseId ?? "nuevo"}
+    </div>
+  ),
 }));
 
 const tripSummary: TripSummaryDTO = {
@@ -245,5 +259,57 @@ describe("TripInlineRow - ventas del viaje", () => {
 
     expect(screen.getByText("Aves")).toBeInTheDocument();
     expect(screen.getByText("10")).toBeInTheDocument();
+  });
+
+  it("abre el registro de gasolina desde el despacho", () => {
+    mocks.tripSales = [currentMovement];
+
+    render(
+      <TripInlineRow
+        unitType="LIVE_CHICKEN"
+        currentBatchId={130}
+        group={group}
+        renderSaleColumns={(movement) => <span>{movement.clientName}</span>}
+        renderHeaderColumns={() => <span>Encabezado</span>}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Gasolina/ }));
+
+    expect(
+      screen.getByText("Modal gasolina despacho 76 nuevo"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Encabezado")).not.toBeInTheDocument();
+  });
+
+  it("muestra y edita la gasolina ya registrada del despacho", () => {
+    mocks.tripSales = [];
+    const groupWithFuel: TripGroup = {
+      ...group,
+      trip: {
+        ...tripSummary,
+        fuelExpenseId: 55,
+        fuelExpenseAmount: 1200,
+      },
+    };
+
+    render(
+      <TripInlineRow
+        unitType="LIVE_CHICKEN"
+        currentBatchId={130}
+        group={groupWithFuel}
+        renderSaleColumns={(movement) => <span>{movement.clientName}</span>}
+        renderHeaderColumns={() => <span>Encabezado</span>}
+      />,
+    );
+
+    const button = screen.getByRole("button", {
+      name: "Gasolina $1,200.00",
+    });
+    fireEvent.click(button);
+
+    expect(
+      screen.getByText("Modal gasolina despacho 76 55"),
+    ).toBeInTheDocument();
   });
 });

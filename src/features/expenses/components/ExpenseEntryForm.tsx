@@ -23,6 +23,7 @@ type ExpenseFormState = {
     vehicleId: string;
     employeeId: string;
     routeId: string;
+    tripId: string;
   };
   vehicle: {
     vehicleId: string;
@@ -59,6 +60,7 @@ export default function ExpenseEntryForm({
       vehicleId: "",
       employeeId: "",
       routeId: "",
+      tripId: "",
     },
     vehicle: {
       vehicleId: "",
@@ -84,6 +86,7 @@ export default function ExpenseEntryForm({
         vehicleId: initialData.fuel?.vehicleId?.toString() ?? "",
         employeeId: initialData.fuel?.employeeId?.toString() ?? "",
         routeId: initialData.fuel?.routeId?.toString() ?? "",
+        tripId: initialData.fuel?.tripId?.toString() ?? "",
       },
       vehicle: {
         vehicleId: initialData.vehicle?.vehicleId?.toString() ?? "",
@@ -119,7 +122,13 @@ export default function ExpenseEntryForm({
       <BaseExpenseFields form={form} setForm={setForm} />
 
       {categoryCode === "FOOD" && <FoodFields form={form} setForm={setForm} />}
-      {categoryCode === "FUEL" && <FuelFields form={form} setForm={setForm} />}
+      {categoryCode === "FUEL" && (
+        <FuelFields
+          form={form}
+          setForm={setForm}
+          lockVehicle={initialData?.fuel?.tripId != null}
+        />
+      )}
       {categoryCode === "VEHICLE" && (
         <VehicleFields form={form} setForm={setForm} />
       )}

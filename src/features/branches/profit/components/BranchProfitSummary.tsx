@@ -4,7 +4,6 @@ import {
   HiClipboardList,
   HiCurrencyDollar,
   HiTrendingUp,
-  HiOutlineOfficeBuilding,
 } from "react-icons/hi";
 import { InfoTip } from "@/components/InfoTip";
 import { formatMXN } from "@/utils/moneyNumbers";
@@ -67,7 +66,7 @@ export default function BranchProfitSummary({
         <p className="text-sm text-slate-400">{selectedBranchLabel}</p>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <Stat
           icon={HiCurrencyDollar}
           label="Ventas Totales"
@@ -89,8 +88,8 @@ export default function BranchProfitSummary({
           accent="bg-rose-500/10 text-rose-300"
           info={
             <InfoTip title="Gastos Totales">
-              Gastos registrados por las sucursales en el periodo. La auditoría
-              de abajo permite verlos por categoría, sucursal o movimiento.
+              Gastos registrados por las sucursales en el periodo. Para el
+              detalle por categoría o movimiento, abre Gastos.
             </InfoTip>
           }
         />
@@ -120,44 +119,6 @@ export default function BranchProfitSummary({
             </InfoTip>
           }
         />
-        <Stat
-          icon={HiCurrencyDollar}
-          label="Efectivo Esperado"
-          value={formatMXN(summary.expectedCash)}
-          hint={
-            summary.topBusinessUnit
-              ? `Mayor unidad: ${summary.topBusinessUnit.label}`
-              : "Ventas menos gastos"
-          }
-          accent="bg-cyan-500/10 text-cyan-300"
-          info={
-            <InfoTip title="Efectivo Esperado">
-              Ventas menos gastos, sin descontar el costo de pollo. Es lo que
-              debería quedar en caja antes de otros movimientos.
-            </InfoTip>
-          }
-        />
-        <Stat
-          icon={HiOutlineOfficeBuilding}
-          label="Sucursal Líder"
-          value={summary.topBranch?.label ?? "Sin datos"}
-          hint={
-            summary.topBranch
-              ? `${formatMXN(summary.topBranch.totalSales)} en ventas`
-              : "Sin remesas para comparar"
-          }
-          accent="bg-violet-500/10 text-violet-300"
-          info={
-            <InfoTip title="Sucursal Líder">
-              Sucursal con más ventas del periodo dentro de las seleccionadas.
-            </InfoTip>
-          }
-        />
-      </div>
-
-      <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3 text-sm text-slate-300">
-        El efectivo esperado se calcula como ventas menos gastos. No descuenta
-        el costo de pollo prorrateado.
       </div>
     </section>
   );

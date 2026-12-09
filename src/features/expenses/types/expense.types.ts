@@ -15,6 +15,8 @@ export interface FuelExpenseCreateRequestDTO {
   vehicleId: number;
   employeeId: number;
   routeId: number;
+  tripId?: number | null;
+  confirmTripVehicleChange?: boolean;
 }
 
 export interface VehicleExpenseCreateRequestDTO {
@@ -79,6 +81,7 @@ export interface FuelExpenseDTO {
   vehicleId: number;
   employeeId: number;
   routeId: number;
+  tripId?: number | null;
 }
 
 export interface VehicleExpenseDTO {
