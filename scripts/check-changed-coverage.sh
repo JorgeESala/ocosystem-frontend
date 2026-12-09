@@ -10,6 +10,22 @@ report="${COVERAGE_REPORT:-coverage/lcov.info}"
 base="${1:-${BASE_SHA:-origin/main}}"
 threshold="${COVERAGE_THRESHOLD:-80}"
 
+# Branch-creation pushes report an all-zero "before" SHA. Treat them like a
+# new branch and compare against main so the coverage gate has a valid base.
+if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+  base="origin/main"
+fi
+
+if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null; then
+  echo "WARNING: base ref '$base' not found; comparing against HEAD^ instead." >&2
+  base="$(git rev-parse HEAD^ 2>/dev/null || true)"
+fi
+
+if [ -z "$base" ]; then
+  echo "No base commit available; skipping changed-line coverage check."
+  exit 0
+fi
+
 if [ ! -f "$report" ]; then
   echo "ERROR: coverage report not found: $report" >&2
   echo "Run npm run test:coverage first." >&2
