@@ -52,7 +52,7 @@ describe("BranchGlobalSummary", () => {
     expect(
       screen.getByRole("button", { name: "Ventas sin entrega" }),
     ).toBeTruthy();
-    const link = screen.getByText("Registrar en Cobranza").closest("a");
+    const link = screen.getByText("Registrar en Conciliación").closest("a");
     expect(link?.getAttribute("href")).toContain("branch=1");
   });
 });

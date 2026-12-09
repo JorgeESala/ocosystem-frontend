@@ -80,8 +80,8 @@ const BRANCHES_MENU = [
   { to: "expenses", label: "Gastos", icon: GiPayMoney, group: "Finanzas" },
   { to: "profit", label: "Ganancias", icon: GiReceiveMoney, group: "Finanzas" },
   {
-    to: "cobranza",
-    label: "Cobranza",
+    to: "conciliacion",
+    label: "Conciliación de efectivo",
     icon: HiCash,
     group: "Finanzas",
   },

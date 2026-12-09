@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import BranchProfitReportPage from "../pages/BranchProfitReportPage";
 import type { BranchProfitFilters } from "../types";
@@ -122,12 +122,23 @@ const renderPage = (entry: string) => {
             element={<BranchProfitReportPage />}
           />
         </Routes>
+        <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 };
 
+const LocationProbe = () => {
+  const location = useLocation();
+  return (
+    <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+  );
+};
+
 describe("BranchProfitReportPage scope params", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
   it("applies scope params and generates the report automatically", async () => {
     mocks.reportCalls = [];
 
@@ -160,5 +171,73 @@ describe("BranchProfitReportPage scope params", () => {
 
     expect(mocks.reportCalls).toEqual([null]);
     expect(screen.getByText(/todavía no tiene filtros aplicados/)).toBeTruthy();
+  });
+
+  it("writes the applied filters to the URL and session storage", async () => {
+    mocks.reportCalls = [];
+
+    renderPage(
+      "/business/sucursales/profit?branches=1&start=2026-09-01&end=2026-09-07",
+    );
+
+    expect(await screen.findByText(/Resumen Ejecutivo/)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Generar reporte/ }),
+    );
+
+    await waitFor(() => {
+      const location = screen.getByTestId("location").textContent ?? "";
+      expect(location).toContain("branches=1");
+      expect(location).toContain("start=2026-09-01");
+      expect(location).toContain("end=2026-09-07");
+    });
+    expect(
+      sessionStorage.getItem("branch-profit-filters:sucursales"),
+    ).toContain('"branchIds":[1]');
+  });
+
+  it("restores the last applied filters from session storage", async () => {
+    mocks.reportCalls = [];
+    sessionStorage.setItem(
+      "branch-profit-filters:sucursales",
+      JSON.stringify({
+        branchIds: [1],
+        start: "2026-09-01",
+        end: "2026-09-07",
+      }),
+    );
+
+    renderPage("/business/sucursales/profit");
+
+    await waitFor(() =>
+      expect(mocks.reportCalls.find((filters) => filters !== null)).toBeTruthy(),
+    );
+    const restored = mocks.reportCalls.find((filters) => filters !== null);
+    expect(restored?.branchIds).toEqual([1]);
+    expect(restored?.startDate).toEqual(new Date(2026, 8, 1));
+    expect(restored?.endDate).toEqual(new Date(2026, 8, 7));
+  });
+
+  it("clears the URL and the stored filters", async () => {
+    mocks.reportCalls = [];
+
+    renderPage(
+      "/business/sucursales/profit?branches=1&start=2026-09-01&end=2026-09-07",
+    );
+
+    expect(await screen.findByText(/Resumen Ejecutivo/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Limpiar/ }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(/todavía no tiene filtros aplicados/),
+      ).toBeTruthy(),
+    );
+    expect(screen.getByTestId("location").textContent).not.toContain(
+      "branches=",
+    );
+    expect(
+      sessionStorage.getItem("branch-profit-filters:sucursales"),
+    ).toBeNull();
   });
 });

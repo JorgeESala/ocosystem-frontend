@@ -46,6 +46,7 @@ import {
 import CashReceiptDetailModal from "../components/CashReceiptDetailModal";
 import CashReceiptSettingsModal from "../components/CashReceiptSettingsModal";
 import RegisterCashReceiptModal from "../components/RegisterCashReceiptModal";
+import ExpectedByUnitCard from "../components/ExpectedByUnitCard";
 import {
   PendingDayBadge,
   ReceiptMethodBadge,
@@ -226,7 +227,7 @@ export default function BranchCashReceiptsPage() {
       <header className="flex flex-col gap-3 border-b border-slate-800 pb-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-white">
-            Cobranza de sucursales
+            Conciliación de efectivo
           </h1>
           <p className="text-sm text-slate-400">
             Registra el dinero que cada sucursal envía a la oficina, en efectivo
@@ -244,7 +245,7 @@ export default function BranchCashReceiptsPage() {
           </Button>
           <Button
             as={Link}
-            to={`/business/${slug}/cobranza/help`}
+            to={`/business/${slug}/conciliacion/help`}
             color="light"
             size="sm"
           >
@@ -325,6 +326,11 @@ export default function BranchCashReceiptsPage() {
                   }
                 />
               </div>
+
+              <ExpectedByUnitCard
+                items={pending?.expectedByBusinessUnit ?? []}
+                asOf={pending?.asOf ?? ""}
+              />
 
               <div className="overflow-hidden rounded-2xl border border-slate-800">
                 <Table>

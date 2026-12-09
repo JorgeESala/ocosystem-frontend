@@ -11,7 +11,7 @@ export interface ProfitHelpFaqItem {
 }
 
 export const PROFIT_INTRO =
-  "Ganancias calcula la utilidad de cada sucursal a partir de las ventas de remesa, el costo prorrateado del pollo y los gastos registrados en el periodo. La cobranza de efectivo, los depósitos y los días pendientes se revisan en Cobranza de sucursales.";
+  "Ganancias calcula la utilidad de cada sucursal a partir de las ventas de remesa, el costo prorrateado del pollo y los gastos registrados en el periodo. La conciliación de efectivo, los depósitos y los días pendientes se revisan en Conciliación de efectivo.";
 
 export const PROFIT_METRICS: ProfitHelpMetric[] = [
   {
@@ -49,13 +49,13 @@ export const PROFIT_METRICS: ProfitHelpMetric[] = [
     ],
   },
   {
-    id: "cobranza",
-    title: "Cobranza pendiente",
+    id: "conciliacion",
+    title: "Conciliación pendiente",
     description:
       "Dinero esperado de días sin recepción más diferencias acumuladas de recepciones anteriores.",
     details: [
       "Se calcula con ventas POS menos gastos, sin Merma ni Matados.",
-      "El detalle por fecha y el registro de efectivo o depósito están en Cobranza de sucursales.",
+      "El detalle por fecha y el registro de efectivo o depósito están en Conciliación de efectivo.",
     ],
   },
 ];
@@ -75,6 +75,6 @@ export const PROFIT_FAQ: ProfitHelpFaqItem[] = [
   },
   {
     q: "¿Dónde veo el efectivo que todavía no llega a la oficina?",
-    a: "En Cobranza de sucursales. Ahí se muestran los días sin recepción, el monto esperado de cada día y el saldo acumulado por diferencias anteriores.",
+    a: "En Conciliación de efectivo. Ahí se muestran los días sin recepción, el monto esperado de cada día y el saldo acumulado por diferencias anteriores.",
   },
 ];

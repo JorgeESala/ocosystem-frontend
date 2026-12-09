@@ -24,6 +24,12 @@ import { useBranchProfitReport } from "../api/branch-profit.queries";
 import { usePendingCashReceipts } from "@/features/branches/cash-receipts/api/cashReceipts.queries";
 import type { BranchProfitFilters as BranchProfitFiltersDTO } from "../types";
 import { buildBranchProfitSummary } from "../utils/profit-summary";
+import {
+  buildProfitScopeParams,
+  deserializeProfitFilters,
+  profitFiltersStorageKey,
+  serializeProfitFilters,
+} from "../utils/profitFiltersStorage";
 
 const formatNumber = (value: number) =>
   new Intl.NumberFormat("es-MX", {
@@ -45,26 +51,36 @@ export default function BranchProfitReportPage() {
   const [activeFilters, setActiveFilters] =
     useState<BranchProfitFiltersDTO | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const scopeInitialized = useRef(false);
+  const filtersStorageKey = profitFiltersStorageKey(slug);
 
   useEffect(() => {
     if (scopeInitialized.current || loadingBranches) return;
     scopeInitialized.current = true;
-    const scope = parseScopeParams(
-      searchParams,
-      branches.map((branch) => branch.id),
+    const branchIds = branches.map((branch) => branch.id);
+    const scope = parseScopeParams(searchParams, branchIds);
+    const filters: BranchProfitFiltersDTO | null =
+      scope.branchIds.length > 0 && scope.start && scope.end
+        ? {
+            branchIds: scope.branchIds,
+            startDate: scope.start,
+            endDate: scope.end,
+          }
+        : deserializeProfitFilters(
+            sessionStorage.getItem(filtersStorageKey),
+            branchIds,
+          );
+    if (!filters) return;
+    setSelectedBranchIds(filters.branchIds);
+    setStartDate(filters.startDate);
+    setEndDate(filters.endDate);
+    setActiveFilters(filters);
+    sessionStorage.setItem(
+      filtersStorageKey,
+      serializeProfitFilters(filters),
     );
-    if (scope.branchIds.length === 0 || !scope.start || !scope.end) return;
-    setSelectedBranchIds(scope.branchIds);
-    setStartDate(scope.start);
-    setEndDate(scope.end);
-    setActiveFilters({
-      branchIds: scope.branchIds,
-      startDate: scope.start,
-      endDate: scope.end,
-    });
-  }, [loadingBranches, branches, searchParams]);
+  }, [loadingBranches, branches, searchParams, filtersStorageKey]);
 
   useEffect(() => {
     if (excluded.length === 0) return;
@@ -104,10 +120,19 @@ export default function BranchProfitReportPage() {
     pending?.branches.filter(
       (branch) => branch.pendingDayCount > 0 || branch.previousBalance !== 0,
     ).length ?? 0;
-  const cobranzaLink =
+  const conciliacionLink =
     displayedBranchIds.length === 1
-      ? `/business/${slug}/cobranza?branch=${displayedBranchIds[0]}`
-      : `/business/${slug}/cobranza`;
+      ? `/business/${slug}/conciliacion?branch=${displayedBranchIds[0]}`
+      : `/business/${slug}/conciliacion`;
+  const scopeQuery = activeFilters
+    ? buildProfitScopeParams(activeFilters).toString()
+    : "";
+  const profitReturnPath = `/business/${slug}/profit${scopeQuery ? `?${scopeQuery}` : ""}`;
+  const linkWithScope = (path: string) => {
+    const params = new URLSearchParams(scopeQuery);
+    params.set("returnTo", profitReturnPath);
+    return `/business/${slug}/${path}?${params.toString()}`;
+  };
 
   const handleSearch = () => {
     if (selectedBranchIds.length === 0 || !startDate || !endDate) {
@@ -126,11 +151,17 @@ export default function BranchProfitReportPage() {
     }
 
     setValidationError(null);
-    setActiveFilters({
+    const filters = {
       branchIds: selectedBranchIds,
       startDate,
       endDate,
-    });
+    };
+    setActiveFilters(filters);
+    setSearchParams(buildProfitScopeParams(filters), { replace: true });
+    sessionStorage.setItem(
+      filtersStorageKey,
+      serializeProfitFilters(filters),
+    );
   };
 
   const handleClearFilters = () => {
@@ -139,6 +170,8 @@ export default function BranchProfitReportPage() {
     setEndDate(defaultRange.end);
     setActiveFilters(null);
     setValidationError(null);
+    setSearchParams({}, { replace: true });
+    sessionStorage.removeItem(filtersStorageKey);
   };
 
   return (
@@ -150,7 +183,7 @@ export default function BranchProfitReportPage() {
           </h1>
           <p className="text-sm text-slate-400">
             Ventas, costo de pollo, gastos y utilidad neta por periodo. La
-            cobranza de efectivo se revisa en Cobranza.
+            conciliación de efectivo se revisa en Conciliación de efectivo.
           </p>
           <ExcludedBranchesNote excluded={excluded} className="mt-2" />
         </div>
@@ -205,7 +238,7 @@ export default function BranchProfitReportPage() {
           <section className="flex flex-col gap-3 rounded-3xl border border-cyan-900/50 bg-cyan-950/20 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-semibold tracking-[0.18em] text-cyan-300 uppercase">
-                Cobranza pendiente
+                Conciliación pendiente
               </p>
               <p className="mt-1 font-mono text-2xl font-semibold text-cyan-100">
                 {formatMXN(pending?.totalPending ?? 0)}
@@ -218,8 +251,8 @@ export default function BranchProfitReportPage() {
                   : ""}
               </p>
             </div>
-            <Button as={Link} to={cobranzaLink} color="light">
-              Ver Cobranza
+            <Button as={Link} to={conciliacionLink} color="light">
+              Ver conciliación
             </Button>
           </section>
 
@@ -236,13 +269,13 @@ export default function BranchProfitReportPage() {
               <div className="flex flex-wrap gap-3 text-sm">
                 <Link
                   className="text-cyan-300 hover:text-cyan-200"
-                  to={`/business/${slug}/expenses`}
+                  to={linkWithScope("expenses")}
                 >
                   Ver gastos
                 </Link>
                 <Link
                   className="text-cyan-300 hover:text-cyan-200"
-                  to={`/business/${slug}/salesAndBatches`}
+                  to={linkWithScope("salesAndBatches")}
                 >
                   Ver remesas
                 </Link>

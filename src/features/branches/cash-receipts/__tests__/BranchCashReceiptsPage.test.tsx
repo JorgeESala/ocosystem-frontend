@@ -4,6 +4,12 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import BranchCashReceiptsPage from "../pages/BranchCashReceiptsPage";
 import type { CashReceipt, PendingCashReceipts } from "../types";
 
+vi.mock("recharts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("recharts")>();
+  const { MockResponsiveContainer } = await import("@/test/rechartsMock");
+  return { ...actual, ResponsiveContainer: MockResponsiveContainer };
+});
+
 const state = vi.hoisted(() => ({
   pendingData: undefined as PendingCashReceipts | undefined,
   pendingLoading: false,
@@ -100,6 +106,10 @@ const pending: PendingCashReceipts = {
   totalPreviousBalance: 50,
   totalPending: 350,
   totalMissingReportDays: 1,
+  expectedByBusinessUnit: [
+    { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 200 },
+    { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
+  ],
 };
 
 const historyReceipt: CashReceipt = {
@@ -188,12 +198,12 @@ vi.mock("../components/CashReceiptSettingsModal", () => ({
     ) : null,
 }));
 
-const renderPage = (entry = "/business/sucursales/cobranza") =>
+const renderPage = (entry = "/business/sucursales/conciliacion") =>
   render(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route
-          path="/business/:slug/cobranza"
+          path="/business/:slug/conciliacion"
           element={<BranchCashReceiptsPage />}
         />
       </Routes>
@@ -215,6 +225,9 @@ describe("BranchCashReceiptsPage", () => {
 
     expect(screen.getAllByText("Total pendiente").length).toBeGreaterThan(0);
     expect(screen.getAllByText("$350.00").length).toBeGreaterThan(0);
+    expect(screen.getByText("Esperado por unidad de negocio")).toBeTruthy();
+    expect(screen.getByText("Pollo")).toBeTruthy();
+    expect(screen.getByText("Huevo")).toBeTruthy();
     expect(screen.getByText("Norte")).toBeTruthy();
 
     fireEvent.click(screen.getByText("Norte"));
@@ -305,12 +318,12 @@ describe("BranchCashReceiptsPage", () => {
 
   it("reads the receipt and branch URL params", () => {
     const first = renderPage(
-      "/business/sucursales/cobranza?receipt=9&branches=1,2",
+      "/business/sucursales/conciliacion?receipt=9&branches=1,2",
     );
     expect(screen.getByText("mock-detail-voided")).toBeTruthy();
     first.unmount();
 
-    renderPage("/business/sucursales/cobranza?branch=1");
+    renderPage("/business/sucursales/conciliacion?branch=1");
     expect(screen.getAllByText("Norte").length).toBeGreaterThan(0);
   });
 });
