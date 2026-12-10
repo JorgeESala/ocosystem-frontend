@@ -1,7 +1,19 @@
 export const cashReceiptKeys = {
   all: ["branch-cash-receipts"] as const,
-  pending: (branchIds: number[], asOf?: string) =>
-    [...cashReceiptKeys.all, "pending", branchIds.join(","), asOf ?? ""] as const,
+  pending: (
+    branchIds: number[],
+    asOf?: string,
+    expectedFrom?: string,
+    expectedTo?: string,
+  ) =>
+    [
+      ...cashReceiptKeys.all,
+      "pending",
+      branchIds.join(","),
+      asOf ?? "",
+      expectedFrom ?? "",
+      expectedTo ?? "",
+    ] as const,
   preview: (branchId: number, periodStart: string, periodEnd: string) =>
     [
       ...cashReceiptKeys.all,

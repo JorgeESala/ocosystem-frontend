@@ -23,9 +23,10 @@ import {
   HiQuestionMarkCircle,
 } from "react-icons/hi";
 import BranchMultiSelect from "@/components/BranchMultiSelect";
+import ExcludedBranchesNote from "@/components/ExcludedBranchesNote";
 import { AccountingToast } from "@/features/accounting/components/AccountingToast";
-import { useBranches } from "@/features/branches/branch/branch.queries";
-import { formatHumanDate, toLocalDateString } from "@/utils/date.utils";
+import { useReportBranches } from "@/features/branches/branch/reportBranches.queries";
+import { formatHumanDate, stringToDate, toLocalDateString } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 import {
   useCashReceiptSettings,
@@ -46,6 +47,7 @@ import {
 import CashReceiptDetailModal from "../components/CashReceiptDetailModal";
 import CashReceiptSettingsModal from "../components/CashReceiptSettingsModal";
 import RegisterCashReceiptModal from "../components/RegisterCashReceiptModal";
+import ExpectedByUnitCard from "../components/ExpectedByUnitCard";
 import {
   PendingDayBadge,
   ReceiptMethodBadge,
@@ -58,6 +60,15 @@ const defaultHistoryFrom = () => {
   const date = new Date();
   date.setDate(date.getDate() - 30);
   return date;
+};
+
+const defaultExpectedRange = () => {
+  const end = new Date();
+  end.setHours(0, 0, 0, 0);
+  end.setDate(end.getDate() - 1);
+  const start = new Date(end);
+  start.setDate(end.getDate() - 6);
+  return { start, end };
 };
 
 const Stat = ({
@@ -142,8 +153,11 @@ const PendingDayRows = ({ days }: { days: PendingDay[] }) => {
 export default function BranchCashReceiptsPage() {
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
-  const branchesQuery = useBranches();
-  const branches = useMemo(() => branchesQuery.data ?? [], [branchesQuery.data]);
+  const {
+    branches,
+    excluded,
+    isLoading: branchesLoading,
+  } = useReportBranches();
   const settingsQuery = useCashReceiptSettings();
   const settings = settingsQuery.data ?? [];
 
@@ -165,6 +179,14 @@ export default function BranchCashReceiptsPage() {
   const [historyStatus, setHistoryStatus] = useState<
     CashReceiptStatus | ""
   >("");
+  const [initialExpectedRange] = useState(defaultExpectedRange);
+  const [expectedFrom, setExpectedFrom] = useState<Date | null>(
+    initialExpectedRange.start,
+  );
+  const [expectedTo, setExpectedTo] = useState<Date | null>(
+    initialExpectedRange.end,
+  );
+  const [expectedRangeTouched, setExpectedRangeTouched] = useState(false);
 
   const effectiveBranchIds = useMemo(
     () =>
@@ -174,8 +196,23 @@ export default function BranchCashReceiptsPage() {
     [selectedBranchIds, branches],
   );
 
-  const pendingQuery = usePendingCashReceipts(effectiveBranchIds);
+  const pendingQuery = usePendingCashReceipts(
+    effectiveBranchIds,
+    undefined,
+    expectedFrom ? toLocalDateString(expectedFrom) : undefined,
+    expectedTo ? toLocalDateString(expectedTo) : undefined,
+  );
   const pending = pendingQuery.data;
+
+  useEffect(() => {
+    if (expectedRangeTouched || !pending?.asOf) return;
+    const end = stringToDate(pending.asOf);
+    const start = new Date(end);
+    start.setDate(end.getDate() - 6);
+    setExpectedFrom(start);
+    setExpectedTo(end);
+  }, [pending?.asOf, expectedRangeTouched]);
+
   const historyQuery = useCashReceiptsList(
     {
       branchIds: effectiveBranchIds,
@@ -207,6 +244,15 @@ export default function BranchCashReceiptsPage() {
     }
   }, [searchParams]);
 
+  useEffect(() => {
+    if (branchesLoading) return;
+    const active = new Set(branches.map((branch) => branch.id));
+    setSelectedBranchIds((current) => {
+      const filtered = current.filter((id) => active.has(id));
+      return filtered.length === current.length ? current : filtered;
+    });
+  }, [branches, branchesLoading]);
+
   const openRegister = (branch?: PendingBranch) => {
     setRegisterBranchId(branch?.branchId ?? selectedBranchIds[0] ?? null);
     setRegisterStart(branch?.pendingStart ?? null);
@@ -214,10 +260,29 @@ export default function BranchCashReceiptsPage() {
     setRegisterOpen(true);
   };
 
-  const pendingBranches = pending?.branches ?? [];
+  const activeBranchIds = useMemo(
+    () => new Set(branches.map((branch) => branch.id)),
+    [branches],
+  );
+  const pendingBranches = useMemo(
+    () =>
+      (pending?.branches ?? []).filter((branch) =>
+        activeBranchIds.has(branch.branchId),
+      ),
+    [pending?.branches, activeBranchIds],
+  );
   const hasPending = pendingBranches.some(
     (branch) => branch.pendingDayCount > 0 || branch.previousBalance !== 0,
   );
+
+  const handleExpectedFromChange = (date: Date | null) => {
+    setExpectedRangeTouched(true);
+    setExpectedFrom(date);
+  };
+  const handleExpectedToChange = (date: Date | null) => {
+    setExpectedRangeTouched(true);
+    setExpectedTo(date);
+  };
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6">
@@ -226,12 +291,17 @@ export default function BranchCashReceiptsPage() {
       <header className="flex flex-col gap-3 border-b border-slate-800 pb-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-white">
-            Cobranza de sucursales
+            Conciliación de efectivo
           </h1>
           <p className="text-sm text-slate-400">
             Registra el dinero que cada sucursal envía a la oficina, en efectivo
             o por depósito, y revisa los días que aún no tienen recepción.
           </p>
+          <ExcludedBranchesNote
+            excluded={excluded}
+            label="de la conciliación"
+            className="mt-2"
+          />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -244,7 +314,7 @@ export default function BranchCashReceiptsPage() {
           </Button>
           <Button
             as={Link}
-            to={`/business/${slug}/cobranza/help`}
+            to={`/business/${slug}/conciliacion/help`}
             color="light"
             size="sm"
           >
@@ -325,6 +395,18 @@ export default function BranchCashReceiptsPage() {
                   }
                 />
               </div>
+
+              <ExpectedByUnitCard
+                items={pending?.expectedByBusinessUnit ?? []}
+                pendingItems={pending?.pendingExpectedByBusinessUnit ?? []}
+                asOf={pending?.asOf ?? ""}
+                branches={pendingBranches}
+                expectedFrom={expectedFrom}
+                expectedTo={expectedTo}
+                onExpectedFromChange={handleExpectedFromChange}
+                onExpectedToChange={handleExpectedToChange}
+                isFetching={pendingQuery.isFetching}
+              />
 
               <div className="overflow-hidden rounded-2xl border border-slate-800">
                 <Table>

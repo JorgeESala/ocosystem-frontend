@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, Spinner } from "flowbite-react";
 import { InfoTip } from "@/components/InfoTip";
 import { useBranches } from "@/features/branches/branch/branch.queries";
+import { parseScopeParams } from "@/utils/scopeParams";
 import BranchExpenseModal from "../components/BranchExpenseModal";
 import BranchExpenseBreakdowns from "../components/BranchExpenseBreakdowns";
 import BranchExpenseComparison from "../components/BranchExpenseComparison";
@@ -72,6 +73,7 @@ const toggleByItem = (
 
 export default function BranchExpensesPage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { data: branches = [], isLoading: loadingBranches } = useBranches();
   const { data: expenseCategories = [] } = useExpenseCategories();
   const { data: businessCategories = [] } = useBranchBusinessCategories();
@@ -94,6 +96,36 @@ export default function BranchExpensesPage() {
   const [showModal, setShowModal] = useState(false);
   const [selectedExpense, setSelectedExpense] =
     useState<BranchExpenseResponseDTO | null>(null);
+  const scopeInitialized = useRef(false);
+
+  useEffect(() => {
+    if (scopeInitialized.current || loadingBranches) return;
+    scopeInitialized.current = true;
+    const validIds = branches.map((branch) => branch.id);
+    const scope = parseScopeParams(searchParams, validIds);
+    if (scope.branchIds.length > 0) {
+      setSelectedBranchIds(scope.branchIds);
+    } else {
+      const branchParam = searchParams.get("branch");
+      const branchId = branchParam ? Number(branchParam) : null;
+      if (branchId != null && validIds.includes(branchId)) {
+        setSelectedBranchIds([branchId]);
+      }
+    }
+    if (scope.start && scope.end) {
+      setStartDate(scope.start);
+      setEndDate(scope.end);
+    }
+  }, [loadingBranches, branches, searchParams]);
+
+  const returnTo = searchParams.get("returnTo");
+  const handleBackToProfit = () => {
+    if (returnTo && returnTo.startsWith("/business/")) {
+      navigate(returnTo);
+    } else {
+      navigate(-1);
+    }
+  };
 
   const startOfDay = (date: Date) => {
     const copy = new Date(date);
@@ -316,7 +348,12 @@ export default function BranchExpensesPage() {
           </div>
         </div>
 
-        <Button onClick={handleCreateClick}>Nuevo gasto</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button color="light" size="sm" onClick={handleBackToProfit}>
+            Volver a Ganancias
+          </Button>
+          <Button onClick={handleCreateClick}>Nuevo gasto</Button>
+        </div>
       </header>
 
       <div className="flex flex-wrap gap-2">

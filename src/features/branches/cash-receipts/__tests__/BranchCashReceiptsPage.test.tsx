@@ -1,18 +1,62 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import BranchCashReceiptsPage from "../pages/BranchCashReceiptsPage";
 import type { CashReceipt, PendingCashReceipts } from "../types";
+
+vi.mock("recharts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("recharts")>();
+  const { MockResponsiveContainer } = await import("@/test/rechartsMock");
+  return { ...actual, ResponsiveContainer: MockResponsiveContainer };
+});
+
+vi.mock("flowbite-react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("flowbite-react")>();
+  const { stringToDate, toLocalDateString } = await import(
+    "@/utils/date.utils"
+  );
+  return {
+    ...actual,
+    Datepicker: ({
+      value,
+      onChange,
+    }: {
+      value?: Date | null;
+      onChange?: (date: Date | null) => void;
+    }) => (
+      <input
+        data-testid="mock-datepicker"
+        type="date"
+        value={value ? toLocalDateString(value) : ""}
+        onChange={(event) =>
+          onChange?.(
+            event.target.value ? stringToDate(event.target.value) : null,
+          )
+        }
+      />
+    ),
+  };
+});
 
 const state = vi.hoisted(() => ({
   pendingData: undefined as PendingCashReceipts | undefined,
   pendingLoading: false,
   pendingError: false,
+  pendingArgs: [] as unknown[][],
   historyData: [] as CashReceipt[],
   historyLoading: false,
   historyError: false,
   refetch: vi.fn(),
   settingsRefetch: vi.fn(),
+}));
+
+const branchState = vi.hoisted(() => ({
+  branches: [
+    { id: 1, name: "Norte" },
+    { id: 2, name: "Sur" },
+    { id: 3, name: "Centro" },
+  ],
+  excluded: [] as { branchId: number; branchName: string }[],
 }));
 
 const pending: PendingCashReceipts = {
@@ -52,6 +96,14 @@ const pending: PendingCashReceipts = {
           status: "MISSING_REPORT",
         },
       ],
+      expectedByBusinessUnit: [
+        { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 300 },
+        { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
+      ],
+      pendingExpectedByBusinessUnit: [
+        { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 200 },
+        { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
+      ],
     },
     {
       branchId: 2,
@@ -78,6 +130,10 @@ const pending: PendingCashReceipts = {
           status: "COVERED",
         },
       ],
+      expectedByBusinessUnit: [
+        { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 100 },
+      ],
+      pendingExpectedByBusinessUnit: [],
     },
     {
       branchId: 3,
@@ -94,12 +150,22 @@ const pending: PendingCashReceipts = {
       lastReceivedDate: "2026-10-09",
       daysSinceLastReceipt: 1,
       days: [],
+      expectedByBusinessUnit: [],
+      pendingExpectedByBusinessUnit: [],
     },
   ],
   totalExpectedPending: 300,
   totalPreviousBalance: 50,
   totalPending: 350,
   totalMissingReportDays: 1,
+  expectedByBusinessUnit: [
+    { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 400 },
+    { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
+  ],
+  pendingExpectedByBusinessUnit: [
+    { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 200 },
+    { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
+  ],
 };
 
 const historyReceipt: CashReceipt = {
@@ -133,9 +199,10 @@ const historyReceipt: CashReceipt = {
   lines: [],
 };
 
-vi.mock("@/features/branches/branch/branch.queries", () => ({
-  useBranches: () => ({
-    data: [{ id: 1, name: "Norte" }],
+vi.mock("@/features/branches/branch/reportBranches.queries", () => ({
+  useReportBranches: () => ({
+    branches: branchState.branches,
+    excluded: branchState.excluded,
     isLoading: false,
   }),
 }));
@@ -146,12 +213,16 @@ vi.mock("../api/cashReceipts.queries", () => ({
     isLoading: false,
     refetch: state.settingsRefetch,
   }),
-  usePendingCashReceipts: () => ({
-    data: state.pendingData,
-    isLoading: state.pendingLoading,
-    isError: state.pendingError,
-    refetch: state.refetch,
-  }),
+  usePendingCashReceipts: (...args: unknown[]) => {
+    state.pendingArgs.push(args);
+    return {
+      data: state.pendingData,
+      isLoading: state.pendingLoading,
+      isError: state.pendingError,
+      isFetching: false,
+      refetch: state.refetch,
+    };
+  },
   useCashReceiptsList: () => ({
     data: state.historyData,
     isLoading: state.historyLoading,
@@ -188,12 +259,12 @@ vi.mock("../components/CashReceiptSettingsModal", () => ({
     ) : null,
 }));
 
-const renderPage = (entry = "/business/sucursales/cobranza") =>
+const renderPage = (entry = "/business/sucursales/conciliacion") =>
   render(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route
-          path="/business/:slug/cobranza"
+          path="/business/:slug/conciliacion"
           element={<BranchCashReceiptsPage />}
         />
       </Routes>
@@ -202,6 +273,13 @@ const renderPage = (entry = "/business/sucursales/cobranza") =>
 
 describe("BranchCashReceiptsPage", () => {
   beforeEach(() => {
+    branchState.branches = [
+      { id: 1, name: "Norte" },
+      { id: 2, name: "Sur" },
+      { id: 3, name: "Centro" },
+    ];
+    branchState.excluded = [];
+    state.pendingArgs.length = 0;
     state.pendingData = pending;
     state.pendingLoading = false;
     state.pendingError = false;
@@ -215,9 +293,12 @@ describe("BranchCashReceiptsPage", () => {
 
     expect(screen.getAllByText("Total pendiente").length).toBeGreaterThan(0);
     expect(screen.getAllByText("$350.00").length).toBeGreaterThan(0);
-    expect(screen.getByText("Norte")).toBeTruthy();
+    expect(screen.getByText("Esperado por unidad de negocio")).toBeTruthy();
+    expect(screen.getByText("Pollo")).toBeTruthy();
+    expect(screen.getByText("Huevo")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Norte" })).toBeTruthy();
 
-    fireEvent.click(screen.getByText("Norte"));
+    fireEvent.click(screen.getByRole("button", { name: "Norte" }));
 
     expect(screen.getByText("12 oct 2026")).toBeTruthy();
     expect(screen.getAllByText("Pendiente").length).toBeGreaterThan(0);
@@ -290,7 +371,7 @@ describe("BranchCashReceiptsPage", () => {
     state.pendingData = pending;
     renderPage();
 
-    fireEvent.click(screen.getByText("Sur"));
+    fireEvent.click(screen.getByRole("button", { name: "Sur" }));
     expect(
       screen.getByText(
         "Todos los días del rango ya tienen recepción registrada.",
@@ -303,14 +384,69 @@ describe("BranchCashReceiptsPage", () => {
     ).toBeDisabled();
   });
 
-  it("reads the receipt and branch URL params", () => {
-    const first = renderPage(
-      "/business/sucursales/cobranza?receipt=9&branches=1,2",
+  it("hides excluded branches and shows the exclusion note", () => {
+    branchState.branches = [
+      { id: 1, name: "Norte" },
+      { id: 2, name: "Sur" },
+    ];
+    branchState.excluded = [{ branchId: 3, branchName: "Centro" }];
+
+    renderPage();
+
+    expect(
+      screen.getByText(/1 sucursal excluida de la conciliación/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Centro" })).toBeNull();
+    const expectedSelect = screen.getByRole("combobox", {
+      name: "Sucursal del esperado",
+    });
+    expect(
+      within(expectedSelect).getByRole("option", { name: "Norte" }),
+    ).toBeTruthy();
+    expect(
+      within(expectedSelect).queryByRole("option", { name: "Centro" }),
+    ).toBeNull();
+  });
+
+  it("passes the expected date range to the pending query", () => {
+    renderPage();
+
+    const pickers = screen.getAllByTestId("mock-datepicker");
+    expect(pickers).toHaveLength(2);
+
+    fireEvent.change(pickers[0], { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getAllByTestId("mock-datepicker")[1], {
+      target: { value: "2026-10-10" },
+    });
+
+    expect(state.pendingArgs[state.pendingArgs.length - 1]).toEqual([
+      [1, 2, 3],
+      undefined,
+      "2026-10-01",
+      "2026-10-10",
+    ]);
+  });
+
+  it("prefills the expected range with the last seven complete days", async () => {
+    renderPage();
+
+    await waitFor(() =>
+      expect(state.pendingArgs[state.pendingArgs.length - 1]).toEqual([
+        [1, 2, 3],
+        undefined,
+        "2026-10-08",
+        "2026-10-14",
+      ]),
+    );
+  });
+
+  it("reads the receipt and branch URL params", () => {    const first = renderPage(
+      "/business/sucursales/conciliacion?receipt=9&branches=1,2",
     );
     expect(screen.getByText("mock-detail-voided")).toBeTruthy();
     first.unmount();
 
-    renderPage("/business/sucursales/cobranza?branch=1");
+    renderPage("/business/sucursales/conciliacion?branch=1");
     expect(screen.getAllByText("Norte").length).toBeGreaterThan(0);
   });
 });

@@ -89,6 +89,8 @@ export interface Movement {
   concept: string;
   quantity: number;
   weight: number;
+  kgSent?: number | null;
+  weightCalculated?: boolean | null;
   // Campos opcionales según el tipo de movimiento
   clientId?: number;
   internalClient?: boolean;

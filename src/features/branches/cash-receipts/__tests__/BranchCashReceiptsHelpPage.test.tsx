@@ -6,10 +6,10 @@ import BranchCashReceiptsHelpPage from "../pages/BranchCashReceiptsHelpPage";
 describe("BranchCashReceiptsHelpPage", () => {
   it("explains receptions, pending days and accumulated balance", () => {
     render(
-      <MemoryRouter initialEntries={["/business/sucursales/cobranza/help"]}>
+      <MemoryRouter initialEntries={["/business/sucursales/conciliacion/help"]}>
         <Routes>
           <Route
-            path="/business/:slug/cobranza/help"
+            path="/business/:slug/conciliacion/help"
             element={<BranchCashReceiptsHelpPage />}
           />
         </Routes>
@@ -17,7 +17,7 @@ describe("BranchCashReceiptsHelpPage", () => {
     );
 
     expect(
-      screen.getByText("Cómo leer Cobranza de sucursales"),
+      screen.getByText("Cómo leer la Conciliación de efectivo"),
     ).toBeTruthy();
     expect(screen.getByText("¿Qué es una recepción?")).toBeTruthy();
     expect(

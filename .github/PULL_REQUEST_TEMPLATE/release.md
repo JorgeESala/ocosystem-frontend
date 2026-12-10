@@ -1,6 +1,7 @@
 ## Release
 
 > The agent may merge this PR only after the human explicitly says "merge to main".
+> Never delete the `dev` branch when merging this release. Use a regular merge and keep `dev` for the next cycle.
 
 <!-- One line: what this release ships and why. -->
 

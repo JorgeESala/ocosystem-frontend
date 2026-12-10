@@ -23,6 +23,14 @@ const sections = [
     title: "¿Cómo se corrige una recepción?",
     body: "Las recepciones no se editan. Si hubo un error, un administrador puede anular la última recepción de la sucursal y registrarla de nuevo. Al anular, se revierten las ventas cubiertas por esa recepción.",
   },
+  {
+    title: "¿Qué muestra el esperado por unidad de negocio?",
+    body: "Es el efectivo esperado por unidad de negocio. Por defecto se muestran los últimos 7 días completos; puedes cambiar el rango con las fechas. El botón alterna entre todo el esperado del rango y solo los días sin recepción. Incluye días ya recibidos y no incluye el saldo anterior; el pendiente por días se muestra en las tarjetas de arriba. Las unidades con importe negativo aparecen en la leyenda y no se grafican. Usa el selector de la tarjeta para ver el mismo desglose de una sola sucursal. El rango solo afecta esta tarjeta, no la tabla de pendientes ni el historial.",
+  },
+  {
+    title: "¿Qué sucursales aparecen?",
+    body: "Se ocultan las sucursales excluidas en Desempeño → Sucursales excluidas. No aparecen en pendientes, historial, configuración ni en el desglose por unidad de negocio.",
+  },
 ];
 
 export default function BranchCashReceiptsHelpPage() {
@@ -33,16 +41,16 @@ export default function BranchCashReceiptsHelpPage() {
       <header className="flex flex-col gap-3 border-b border-slate-800 pb-4 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-white">
-            Cómo leer Cobranza de sucursales
+            Cómo leer la Conciliación de efectivo
           </h1>
           <p className="text-sm text-slate-400">
             Recepciones de efectivo o depósito, días pendientes y diferencias.
           </p>
         </div>
-        <Link to={`/business/${slug}/cobranza`}>
+        <Link to={`/business/${slug}/conciliacion`}>
           <Button color="light" size="sm">
             <HiArrowLeft className="mr-2 h-4 w-4" />
-            Volver a Cobranza
+            Volver a Conciliación de efectivo
           </Button>
         </Link>
       </header>

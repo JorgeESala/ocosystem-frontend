@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BatchTable } from "../features/batch/branch/BatchTable";
 import BatchEntryForm from "../features/batch/branch/BatchEntryForm";
@@ -26,15 +26,45 @@ import { branchBatchesKeys } from "@/features/batch/branch/api/branchBatches.key
 import { batchKeys } from "@/features/batch/api/batch.keys";
 import { getCuentaKey } from "@/features/batch/branch/utils/cuenta";
 
+const parseDateParam = (value: string | null): Date | null => {
+  if (!value) return null;
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const parseBranchParams = (searchParams: URLSearchParams): number[] => {
+  const multi = searchParams.get("branches");
+  if (multi) {
+    return multi
+      .split(",")
+      .map((value) => Number(value))
+      .filter((value) => Number.isInteger(value) && value > 0);
+  }
+  const single = searchParams.get("branch");
+  const id = single ? Number(single) : null;
+  return id != null && Number.isInteger(id) && id > 0 ? [id] : [];
+};
+
 export default function SalesAndBatches() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { slug } = useParams<{ slug: string }>();
+  const branchParams = useMemo(
+    () => parseBranchParams(searchParams),
+    [searchParams],
+  );
   const [openModal, setOpenModal] = useState(false);
   const [startDate, setStartDate] = useState<Date | null>(
-    new Date(new Date().setDate(new Date().getDate() - 30)),
+    () =>
+      parseDateParam(searchParams.get("start")) ??
+      new Date(new Date().setDate(new Date().getDate() - 30)),
   );
-  const [endDate, setEndDate] = useState<Date | null>(new Date());
-  const [hasSearched, setHasSearched] = useState(!!searchParams.get("branch"));
+  const [endDate, setEndDate] = useState<Date | null>(
+    () => parseDateParam(searchParams.get("end")) ?? new Date(),
+  );
+  const [hasSearched, setHasSearched] = useState(
+    () => branchParams.length > 0 || Boolean(searchParams.get("start")),
+  );
   const [expandedBatchId, setExpandedBatchId] = useState<number | null>(null);
   const [showOnlyWithAvailability, setShowOnlyWithAvailability] =
     useState(true);
@@ -45,11 +75,19 @@ export default function SalesAndBatches() {
     return () => clearTimeout(timeout);
   }, [expandedBatchId]);
 
-  const [selectedBranches, setSelectedBranches] = useState<number[]>(
-    searchParams.get("branch") ? [Number(searchParams.get("branch"))] : [],
-  );
+  const [selectedBranches, setSelectedBranches] =
+    useState<number[]>(branchParams);
   const queryClient = useQueryClient();
   const { data: branches } = useBranches();
+
+  const returnTo = searchParams.get("returnTo");
+  const handleBackToProfit = () => {
+    if (returnTo && returnTo.startsWith("/business/")) {
+      navigate(returnTo);
+    } else {
+      navigate(-1);
+    }
+  };
 
   const isReady =
     hasSearched &&
@@ -164,6 +202,9 @@ export default function SalesAndBatches() {
             Entradas y Ventas
           </h1>
 
+          <Button color="light" onClick={handleBackToProfit}>
+            Volver a Ganancias
+          </Button>
           <Button onClick={() => setOpenModal(true)}>Nueva Remesa</Button>
         </div>
 
@@ -188,7 +229,11 @@ export default function SalesAndBatches() {
 
         <div>
           <label>Fin</label>
-          <Datepicker language="es-MX" onChange={(d) => setEndDate(d)} />
+          <Datepicker
+            language="es-MX"
+            value={endDate ?? undefined}
+            onChange={(d) => setEndDate(d)}
+          />
         </div>
         <div className="mt-2">
           <Button fullSized onClick={handleSearch}>

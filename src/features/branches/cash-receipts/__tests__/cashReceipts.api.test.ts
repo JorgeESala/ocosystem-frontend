@@ -21,11 +21,18 @@ describe("cashReceiptsApi", () => {
     put.mockReset().mockResolvedValue({ data: {} } as never);
   });
 
-  it("builds the pending query with repeated branch ids", async () => {
-    await cashReceiptsApi.pending([1, 2], "2026-10-14");
+  it("builds the pending query with branch ids and expected range", async () => {
+    await cashReceiptsApi.pending(
+      [1, 2],
+      "2026-10-14",
+      "2026-10-01",
+      "2026-10-10",
+    );
     expect(get.mock.calls[0][0]).toContain("branchIds=1");
     expect(get.mock.calls[0][0]).toContain("branchIds=2");
     expect(get.mock.calls[0][0]).toContain("asOf=2026-10-14");
+    expect(get.mock.calls[0][0]).toContain("expectedFrom=2026-10-01");
+    expect(get.mock.calls[0][0]).toContain("expectedTo=2026-10-10");
   });
 
   it("builds the preview query", async () => {

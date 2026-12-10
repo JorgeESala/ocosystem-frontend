@@ -1,6 +1,12 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import BranchExpensesPage from "../pages/BranchExpensesPage";
 import type {
   BranchExpenseAnalyticsResponse,
@@ -456,5 +462,57 @@ describe("BranchExpensesPage", () => {
       (cell) => cell.textContent,
     );
     expect(cells).toEqual(["Total de resultados", "$150.00", ""]);
+  });
+
+  it("reads URL filters and returns to the profit report", async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          "/business/sucursales/expenses?branches=1&start=2026-11-01&end=2026-11-10&returnTo=%2Fbusiness%2Fsucursales%2Fprofit",
+        ]}
+      >
+        <Routes>
+          <Route
+            path="/business/:slug/expenses"
+            element={<BranchExpensesPage />}
+          />
+          <Route
+            path="/business/:slug/profit"
+            element={<div>profit-route</div>}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(mocks.useBranchExpensesSearch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          branchIds: [1],
+          startDate: new Date(2026, 10, 1),
+          endDate: new Date(2026, 10, 10),
+        }),
+      ),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Volver a Ganancias" }),
+    );
+    expect(screen.getByText("profit-route")).toBeTruthy();
+  });
+
+  it("accepts the legacy single branch parameter", async () => {
+    render(
+      <MemoryRouter
+        initialEntries={["/business/sucursales/expenses?branch=1"]}
+      >
+        <BranchExpensesPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(mocks.useBranchExpensesSearch).toHaveBeenCalledWith(
+        expect.objectContaining({ branchIds: [1] }),
+      ),
+    );
   });
 });

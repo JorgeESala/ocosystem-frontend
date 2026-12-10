@@ -45,6 +45,8 @@ export interface PendingBranch {
   lastReceivedDate: string | null;
   daysSinceLastReceipt: number | null;
   days: PendingDay[];
+  expectedByBusinessUnit?: BusinessUnitPending[];
+  pendingExpectedByBusinessUnit?: BusinessUnitPending[];
 }
 
 export interface PendingCashReceipts {
@@ -54,6 +56,14 @@ export interface PendingCashReceipts {
   totalPreviousBalance: number;
   totalPending: number;
   totalMissingReportDays: number;
+  expectedByBusinessUnit: BusinessUnitPending[];
+  pendingExpectedByBusinessUnit: BusinessUnitPending[];
+}
+
+export interface BusinessUnitPending {
+  businessUnitId: number;
+  businessUnitName: string;
+  expectedCash: number;
 }
 
 export interface CashReceiptPreview {

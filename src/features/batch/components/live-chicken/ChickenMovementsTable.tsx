@@ -71,8 +71,15 @@ export const ChickenMovementsTable: React.FC<{
         <div className="col-span-2 truncate text-xs text-slate-400">
           {formatHumanDate(mov.date, "short")}
         </div>
-        <div className="col-span-3 truncate text-xs text-white">
-          {mov.concept ?? mov.clientName ?? "Venta directa"}
+        <div className="col-span-3 min-w-0">
+          <p className="truncate text-xs text-white">
+            {mov.concept ?? mov.clientName ?? "Venta directa"}
+          </p>
+          {mov.weightCalculated && (
+            <span className="mt-0.5 inline-block rounded bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-amber-300">
+              Peso calculado
+            </span>
+          )}
         </div>
         <div className="col-span-1 text-right font-mono text-xs text-slate-300">
           {qty.toFixed(0)} aves
