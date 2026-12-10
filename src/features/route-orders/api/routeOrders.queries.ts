@@ -57,15 +57,16 @@ export const useRouteOrderSheet = (
 
 export const useRouteOrderSaleCandidates = (
   date: string | null,
+  batchId?: number | null,
   enabled = true,
 ) => {
   const { slug } = useParams<{ slug: string }>();
 
   return useQuery({
     queryKey: date
-      ? routeOrderKeys.saleCandidatesByDate(slug ?? "", date)
+      ? routeOrderKeys.saleCandidatesByDate(slug ?? "", date, batchId)
       : routeOrderKeys.saleCandidates(),
-    queryFn: () => getRouteOrderSaleCandidates(date!),
+    queryFn: () => getRouteOrderSaleCandidates(date!, batchId),
     enabled: enabled && !!slug && !!date,
     staleTime: 1000 * 30,
   });

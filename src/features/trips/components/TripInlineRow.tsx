@@ -170,6 +170,7 @@ export default function TripInlineRow({
         quantity: sale.quantity ?? 0,
         weight: sale.weight ?? null,
         kgSent: sale.kgSent ?? null,
+        weightCalculated: sale.weightCalculated ?? false,
         saleTotal: sale.saleTotal,
         internalClient: sale.internalClient ?? false,
         tripId: sale.tripId,
