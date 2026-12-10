@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import BranchCashReceiptsPage from "../pages/BranchCashReceiptsPage";
 import type { CashReceipt, PendingCashReceipts } from "../types";
@@ -100,6 +100,10 @@ const pending: PendingCashReceipts = {
         { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 300 },
         { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
       ],
+      pendingExpectedByBusinessUnit: [
+        { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 200 },
+        { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
+      ],
     },
     {
       branchId: 2,
@@ -129,6 +133,7 @@ const pending: PendingCashReceipts = {
       expectedByBusinessUnit: [
         { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 100 },
       ],
+      pendingExpectedByBusinessUnit: [],
     },
     {
       branchId: 3,
@@ -146,6 +151,7 @@ const pending: PendingCashReceipts = {
       daysSinceLastReceipt: 1,
       days: [],
       expectedByBusinessUnit: [],
+      pendingExpectedByBusinessUnit: [],
     },
   ],
   totalExpectedPending: 300,
@@ -154,6 +160,10 @@ const pending: PendingCashReceipts = {
   totalMissingReportDays: 1,
   expectedByBusinessUnit: [
     { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 400 },
+    { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
+  ],
+  pendingExpectedByBusinessUnit: [
+    { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 200 },
     { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 100 },
   ],
 };
@@ -415,6 +425,19 @@ describe("BranchCashReceiptsPage", () => {
       "2026-10-01",
       "2026-10-10",
     ]);
+  });
+
+  it("prefills the expected range with the last seven complete days", async () => {
+    renderPage();
+
+    await waitFor(() =>
+      expect(state.pendingArgs[state.pendingArgs.length - 1]).toEqual([
+        [1, 2, 3],
+        undefined,
+        "2026-10-08",
+        "2026-10-14",
+      ]),
+    );
   });
 
   it("reads the receipt and branch URL params", () => {    const first = renderPage(

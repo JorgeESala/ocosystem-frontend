@@ -18,6 +18,7 @@ import type { BusinessUnitPending, PendingBranch } from "../types";
 
 interface Props {
   items: BusinessUnitPending[];
+  pendingItems: BusinessUnitPending[];
   asOf: string;
   branches?: PendingBranch[];
   expectedFrom: Date | null;
@@ -93,6 +94,7 @@ const renderPercentLabel = (props: PercentLabelProps) => {
 
 export default function ExpectedByUnitCard({
   items,
+  pendingItems,
   asOf,
   branches = [],
   expectedFrom,
@@ -102,6 +104,7 @@ export default function ExpectedByUnitCard({
   isFetching = false,
 }: Props) {
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
+  const [pendingOnly, setPendingOnly] = useState(false);
 
   useEffect(() => {
     if (selectedBranchId == null) return;
@@ -116,8 +119,12 @@ export default function ExpectedByUnitCard({
   const selectedBranch =
     branches.find((branch) => branch.branchId === selectedBranchId) ?? null;
   const scopedItems = selectedBranch
-    ? (selectedBranch.expectedByBusinessUnit ?? [])
-    : items;
+    ? pendingOnly
+      ? (selectedBranch.pendingExpectedByBusinessUnit ?? [])
+      : (selectedBranch.expectedByBusinessUnit ?? [])
+    : pendingOnly
+      ? pendingItems
+      : items;
   const visible = scopedItems.filter((item) => item.expectedCash !== 0);
   const hasRange = expectedFrom != null || expectedTo != null;
   const maxDate = asOf ? stringToDate(asOf) : undefined;
@@ -143,7 +150,14 @@ export default function ExpectedByUnitCard({
           ? `hasta ${formatHumanDate(toLocalDateString(expectedTo))}`
           : null;
 
-  if (!selectedBranch && !hasRange && visible.length === 0) return null;
+  if (
+    !selectedBranch &&
+    !hasRange &&
+    items.length === 0 &&
+    pendingItems.length === 0
+  ) {
+    return null;
+  }
 
   const positive = visible.filter((item) => item.expectedCash > 0);
   const negative = visible.filter((item) => item.expectedCash < 0);
@@ -155,14 +169,19 @@ export default function ExpectedByUnitCard({
   const ordered = [...positive, ...negative];
   const showSelector = branches.length > 1;
   const emptyMessage = selectedBranch
-    ? "Sin esperado para esta sucursal en el rango"
-    : hasRange
-      ? "Sin esperado para el rango seleccionado"
-      : "Sin importes positivos para graficar";
-  const resetRange = () => {
-    onExpectedFromChange(null);
-    onExpectedToChange(null);
-  };
+    ? pendingOnly
+      ? "Sin pendiente para esta sucursal en el rango"
+      : "Sin esperado para esta sucursal en el rango"
+    : pendingOnly
+      ? "Sin pendiente por días en el rango seleccionado"
+      : hasRange
+        ? "Sin esperado para el rango seleccionado"
+        : "Sin importes positivos para graficar";
+  const subtitle = pendingOnly
+    ? `Solo pendiente del rango${rangeLabel ? ` · ${rangeLabel}` : ""}`
+    : hasRange && rangeLabel
+      ? `Rango ${rangeLabel}`
+      : `Rango completo de control hasta ${formatHumanDate(asOf)}`;
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5">
@@ -172,11 +191,9 @@ export default function ExpectedByUnitCard({
             Esperado por unidad de negocio
           </h3>
           <p className="text-xs text-slate-400">
-            {hasRange && rangeLabel
-              ? `Rango ${rangeLabel}`
-              : `Rango completo de control hasta ${formatHumanDate(asOf)}`}
-            {selectedBranch ? ` · ${selectedBranch.branchName}` : ""} · incluye
-            días ya recibidos
+            {subtitle}
+            {selectedBranch ? ` · ${selectedBranch.branchName}` : ""}
+            {pendingOnly ? " · sin saldo anterior" : " · incluye días ya recibidos"}
           </p>
         </div>
         <div className="flex flex-col gap-1 sm:items-end">
@@ -225,11 +242,11 @@ export default function ExpectedByUnitCard({
         </div>
         <Button
           size="xs"
-          color="gray"
-          onClick={resetRange}
-          disabled={!hasRange}
+          color={pendingOnly ? "blue" : "gray"}
+          onClick={() => setPendingOnly((value) => !value)}
+          aria-pressed={pendingOnly}
         >
-          Todo el rango
+          {pendingOnly ? "Ver esperado del rango" : "Ver solo pendiente"}
         </Button>
         {isFetching && (
           <span data-testid="expected-range-loading" className="pb-1">
@@ -282,7 +299,7 @@ export default function ExpectedByUnitCard({
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
-                  Total
+                  {pendingOnly ? "Pendiente" : "Total"}
                 </span>
                 <span className="font-mono text-lg font-semibold text-white">
                   {formatMXN(roundCents(total))}
