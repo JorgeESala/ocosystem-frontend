@@ -315,12 +315,15 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     });
   }, [candidates, regenerationOrderIds, selected, unitType, values]);
 
-  const existingSaleWeightForGroup = (group: RouteGroup): number =>
-    group.rows.reduce((sum, candidate) => {
+  const existingSaleWeightForGroup = (group: RouteGroup): number => {
+    const batchExisting = group.rows[0]?.existingBatchSaleWeight;
+    if (batchExisting != null) return toNumber(batchExisting);
+    return group.rows.reduce((sum, candidate) => {
       if (!candidate.alreadySold) return sum;
       if (candidate.existingSaleBatchId !== batch.id) return sum;
       return sum + toNumber(candidate.existingSaleWeight);
     }, 0);
+  };
 
   const defaultBatchKgLoaded = (group: RouteGroup): string => {
     const existing = existingSaleWeightForGroup(group);
@@ -344,8 +347,8 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
     setSplitErrors((previous) => ({ ...previous, [orderId]: null }));
   };
 
-  const distributeGroup = (group: RouteGroup) => {
-    const total = toNumber(batchKgLoadedFor(group));
+  const distributeGroup = (group: RouteGroup, totalOverride?: number) => {
+    const total = totalOverride ?? toNumber(batchKgLoadedFor(group));
     const rowsToSplit = group.salesRegenerationRequired
       ? candidates.filter((candidate) => candidate.orderId === group.orderId)
       : candidates.filter(
@@ -408,18 +411,23 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
   };
 
   const batchKgLoadedForOrder = (orderId: number): number | null => {
-    const group = groups.find((item) => item.orderId === orderId);
-    if (group) {
-      const value = toNumber(batchKgLoadedFor(group));
-      return value > 0 ? value : null;
-    }
-    const draft = batchKgLoadedDrafts[orderId];
-    if (draft != null) {
-      const value = toNumber(draft);
-      return value > 0 ? value : null;
-    }
-    const fallback = candidates.find((item) => item.orderId === orderId);
-    const value = toNumber(fallback?.batchKgLoaded);
+    const orderCandidates = candidates.filter(
+      (candidate) => candidate.orderId === orderId,
+    );
+    if (orderCandidates.length === 0) return null;
+    const group: RouteGroup = {
+      orderId,
+      routeId: orderCandidates[0].routeId,
+      routeName: orderCandidates[0].routeName,
+      driverId: orderCandidates[0].driverId,
+      driverName: orderCandidates[0].driverName,
+      tripId: orderCandidates[0].tripId,
+      salesRegenerationRequired: orderCandidates.some(
+        (candidate) => candidate.salesRegenerationRequired,
+      ),
+      rows: orderCandidates,
+    };
+    const value = toNumber(batchKgLoadedFor(group));
     return value > 0 ? value : null;
   };
 
@@ -559,6 +567,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
       weightCalculated: false,
       ...(current.kgSentTouched ? {} : { kgSent: value }),
     };
+    setSplitErrors({});
 
     if (current.totalSource === "total" && current.saleTotal.trim() !== "") {
       patch.unitPrice =
@@ -1120,12 +1129,14 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                         step="0.001"
                         value={batchKgLoadedFor(group)}
                         data-testid={`batch-kg-loaded-${group.orderId}`}
-                        onChange={(event) =>
+                        onChange={(event) => {
                           setBatchKgLoadedDraft(
                             group.orderId,
                             event.target.value,
-                          )
-                        }
+                          );
+                          const total = toNumber(event.target.value);
+                          if (total > 0) distributeGroup(group, total);
+                        }}
                         className="w-28 text-right"
                       />
                       <Button
@@ -1173,7 +1184,8 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                       )}
                       {splitErrors[group.orderId] === "no_heads" && (
                         <span className="text-[11px] text-red-300">
-                          No hay aves para repartir los kilos cargados.
+                          No hay clientes sin kilos vendidos para repartir el
+                          total.
                         </span>
                       )}
                     </div>
@@ -1186,11 +1198,11 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                         initialValues(candidate, unitType);
                       const disabled = !selectable(candidate);
                       const total = lineTotal(current, unitType);
+                      const willSubmit =
+                        selected.has(candidate.lineId) ||
+                        regenerationOrderIds.has(candidate.orderId);
                       const missingKgSent =
-                        !result &&
-                        (selected.has(candidate.lineId) ||
-                          regenerationOrderIds.has(candidate.orderId)) &&
-                        isKgSentMissing(current);
+                        !result && willSubmit && isKgSentMissing(current);
                       return (
                         <div
                           key={candidate.lineId}
@@ -1234,7 +1246,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                                   Ya vendido
                                 </Badge>
                               )}
-                              {current.weightCalculated && (
+                              {current.weightCalculated && willSubmit && (
                                 <Badge color="warning" size="xs">
                                   Peso calculado
                                 </Badge>
@@ -1316,7 +1328,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                                   sizing="sm"
                                   type="number"
                                   min="0"
-                                  step="0.01"
+                                  step="0.001"
                                   value={current.weight}
                                   data-testid={`kg-${candidate.lineId}`}
                                   onChange={(event) =>
@@ -1333,7 +1345,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                                   sizing="sm"
                                   type="number"
                                   min="0"
-                                  step="0.01"
+                                  step="0.001"
                                   value={current.kgSent}
                                   data-testid={`kg-sent-${candidate.lineId}`}
                                   className={
@@ -1421,9 +1433,7 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
                 {calculatedCandidates.length} venta
                 {calculatedCandidates.length === 1 ? "" : "s"}{" "}
                 {calculatedCandidates.length === 1 ? "usará" : "usarán"} el peso
-                calculado porque no tiene
-                {calculatedCandidates.length === 1 ? "" : "n"} kilos vendidos
-                registrados.
+                calculado. Revisa las ventas marcadas con «Peso calculado».
               </Alert>
             )}
 

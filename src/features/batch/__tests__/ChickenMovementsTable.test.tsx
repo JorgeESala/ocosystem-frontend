@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => ({
     saleDate: "2026-11-19",
     weight: 370.7,
     kgSent: 370.7,
+    weightCalculated: true,
     quantity: 120,
     saleTotal: 15569.4,
   },
@@ -124,13 +125,14 @@ describe("ChickenMovementsTable - other remesa sales", () => {
   it("marks sales whose weight was calculated", () => {
     renderTable({ weightCalculated: true });
 
-    expect(screen.getByText("Peso calculado")).toBeInTheDocument();
+    expect(screen.getAllByText("Peso calculado").length).toBeGreaterThan(0);
   });
 
   it("labels the other remesa by id and links to it instead of editing", () => {
     renderTable();
 
     expect(screen.getByText("RONELI · Remesa #2")).toBeInTheDocument();
+    expect(screen.getByText("Peso calculado")).toBeInTheDocument();
     expect(
       screen.getByText("Ventas de otras remesas (incluidas en el viaje)"),
     ).toBeInTheDocument();

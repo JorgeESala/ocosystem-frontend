@@ -215,6 +215,7 @@ export interface RouteOrderSaleCandidateDTO {
   batchKgLoaded?: number | null;
   tripTotalKgLoaded?: number | null;
   tripBatchCount?: number | null;
+  existingBatchSaleWeight?: number | null;
   existingSaleBatchId?: number | null;
   existingSaleWeight?: number | null;
   existingSaleWeightCalculated?: boolean | null;
