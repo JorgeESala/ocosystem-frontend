@@ -212,6 +212,12 @@ export interface RouteOrderSaleCandidateDTO {
   unitPrice: number;
   weight?: number | null;
   kgSent?: number | null;
+  batchKgLoaded?: number | null;
+  tripTotalKgLoaded?: number | null;
+  tripBatchCount?: number | null;
+  existingSaleBatchId?: number | null;
+  existingSaleWeight?: number | null;
+  existingSaleWeightCalculated?: boolean | null;
   alreadySold: boolean;
   salesRegenerationRequired?: boolean | null;
 }
@@ -225,6 +231,8 @@ export interface GenerateRouteOrderSaleLineDTO {
   quantity?: number;
   weight?: number;
   kgSent?: number;
+  batchKgLoaded?: number;
+  weightCalculated?: boolean;
   unitPrice?: number;
 }
 

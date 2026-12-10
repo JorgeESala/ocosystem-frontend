@@ -90,7 +90,7 @@ const currentMovement = {
   saleTotal: 10926.3,
 };
 
-function renderTable() {
+function renderTable(overrides: Record<string, unknown> = {}) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -102,7 +102,7 @@ function renderTable() {
             path="/business/:slug/*"
             element={
               <ChickenMovementsTable
-                movements={[currentMovement]}
+                movements={[{ ...currentMovement, ...overrides }]}
                 onEdit={vi.fn()}
                 unitType="LIVE_CHICKEN"
                 batchId={1}
@@ -119,6 +119,12 @@ function renderTable() {
 describe("ChickenMovementsTable - other remesa sales", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("marks sales whose weight was calculated", () => {
+    renderTable({ weightCalculated: true });
+
+    expect(screen.getByText("Peso calculado")).toBeInTheDocument();
   });
 
   it("labels the other remesa by id and links to it instead of editing", () => {

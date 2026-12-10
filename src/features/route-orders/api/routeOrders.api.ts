@@ -40,10 +40,11 @@ export const saveRouteOrder = async (
 
 export const getRouteOrderSaleCandidates = async (
   date: string,
+  batchId?: number | null,
 ): Promise<RouteOrderSaleCandidateDTO[]> => {
   const { data } = await http.get<RouteOrderSaleCandidateDTO[]>(
     `${BASE_URL}/sale-candidates`,
-    { params: { date } },
+    { params: { date, batchId: batchId ?? undefined } },
   );
   return data;
 };

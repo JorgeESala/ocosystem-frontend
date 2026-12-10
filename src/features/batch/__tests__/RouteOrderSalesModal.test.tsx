@@ -926,3 +926,177 @@ describe("RouteOrderSalesModal - kilos enviados opcionales", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("RouteOrderSalesModal - kilos cargados por remesa", () => {
+  beforeEach(() => {
+    mocks.mutate.mockReset();
+  });
+
+  it("prellena los kilos cargados de la remesa", () => {
+    mocks.candidates = [candidate({ batchKgLoaded: 100 })];
+    renderModal();
+
+    expect(screen.getByTestId("batch-kg-loaded-1")).toHaveValue(100);
+  });
+
+  it("usa el total del viaje cuando la remesa aún no tiene kilos", () => {
+    mocks.candidates = [
+      candidate({
+        batchKgLoaded: null,
+        tripTotalKgLoaded: 100,
+        tripBatchCount: 1,
+      }),
+    ];
+    renderModal();
+
+    expect(screen.getByTestId("batch-kg-loaded-1")).toHaveValue(100);
+  });
+
+  it("no usa el total del viaje cuando hay varias remesas", () => {
+    mocks.candidates = [
+      candidate({
+        batchKgLoaded: null,
+        tripTotalKgLoaded: 125,
+        tripBatchCount: 2,
+      }),
+    ];
+    renderModal();
+
+    expect(screen.getByTestId("batch-kg-loaded-1")).toHaveValue(null);
+  });
+
+  it("reparte los kilos cargados por cabezas", () => {
+    mocks.candidates = [
+      candidate({ headCount: 25, weight: null, batchKgLoaded: 100 }),
+      candidate({
+        lineId: 2,
+        clientId: 11,
+        clientName: "Cliente B",
+        headCount: 15,
+        weight: null,
+        batchKgLoaded: 100,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Distribuir" }));
+
+    expect(screen.getByTestId("kg-1")).toHaveValue(62.5);
+    expect(screen.getByTestId("kg-2")).toHaveValue(37.5);
+    expect(screen.getByTestId("total-1")).toHaveValue(2187.5);
+    expect(screen.getByTestId("total-2")).toHaveValue(1312.5);
+    expect(screen.getAllByText("Peso calculado").length).toBeGreaterThanOrEqual(
+      2,
+    );
+  });
+
+  it("respeta los kilos vendidos capturados manualmente al repartir", () => {
+    mocks.candidates = [
+      candidate({ weight: 50, kgSent: 50, batchKgLoaded: 150 }),
+      candidate({
+        lineId: 2,
+        clientId: 11,
+        clientName: "Cliente B",
+        headCount: 10,
+        weight: null,
+        batchKgLoaded: 150,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Distribuir" }));
+
+    expect(screen.getByTestId("kg-1")).toHaveValue(50);
+    expect(screen.getByTestId("kg-2")).toHaveValue(100);
+  });
+
+  it("avisa cuando los kilos manuales superan los kilos cargados", () => {
+    mocks.candidates = [
+      candidate({ weight: 120, kgSent: 120, batchKgLoaded: 100 }),
+      candidate({
+        lineId: 2,
+        clientId: 11,
+        clientName: "Cliente B",
+        headCount: 10,
+        weight: null,
+        batchKgLoaded: 100,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Distribuir" }));
+
+    expect(
+      screen.getByText(/Los kilos vendidos capturados superan/i),
+    ).toBeInTheDocument();
+  });
+
+  it("envía los kilos cargados y la marca de peso calculado", () => {
+    mocks.candidates = [
+      candidate({ headCount: 10, weight: null, batchKgLoaded: 100 }),
+    ];
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Distribuir" }));
+    fireEvent.click(screen.getByRole("button", { name: /Generar ventas/i }));
+
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate.mock.calls[0][0].lines[0]).toMatchObject({
+      batchKgLoaded: 100,
+      weight: 100,
+      weightCalculated: true,
+    });
+  });
+
+  it("avisa cuando ya hay ventas registradas para la remesa", () => {
+    mocks.candidates = [
+      candidate({
+        alreadySold: true,
+        existingSaleBatchId: 10,
+        existingSaleWeight: 25,
+        batchKgLoaded: 25,
+      }),
+    ];
+    renderModal();
+
+    expect(
+      screen.getByText(/Ya hay 25.00 kg registrados/i),
+    ).toBeInTheDocument();
+  });
+
+  it("prellena el total completo al regenerar", () => {
+    mocks.candidates = [
+      candidate({
+        alreadySold: true,
+        existingSaleBatchId: 10,
+        existingSaleWeight: 100,
+        batchKgLoaded: 100,
+        salesRegenerationRequired: true,
+      }),
+    ];
+    renderModal();
+
+    expect(screen.getByTestId("batch-kg-loaded-1")).toHaveValue(100);
+    expect(
+      screen.getByText(/este total reemplaza el registrado/i),
+    ).toBeInTheDocument();
+  });
+
+  it("muestra el total cargado de cada remesa en cada grupo", () => {
+    mocks.candidates = [
+      candidate({ orderId: 1, batchKgLoaded: 100 }),
+      candidate({
+        orderId: 2,
+        lineId: 2,
+        clientId: 11,
+        clientName: "Cliente B",
+        routeName: "Ruta Dos",
+        batchKgLoaded: 25,
+      }),
+    ];
+    renderModal();
+
+    expect(screen.getByTestId("batch-kg-loaded-1")).toHaveValue(100);
+    expect(screen.getByTestId("batch-kg-loaded-2")).toHaveValue(25);
+  });
+});
