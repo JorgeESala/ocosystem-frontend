@@ -383,9 +383,13 @@ export const RouteOrderSalesModal: React.FC<Props> = ({ batch, onClose }) => {
         rows.length === 1 ? "" : "s"
       }: ${rows.map((candidate) => candidate.clientName).join(", ")}.`,
     );
-    const firstInput = document.querySelector(
-      `input[data-testid="kg-${rows[0].lineId}"]`,
-    ) as HTMLInputElement | null;
+    let firstInput: HTMLInputElement | null = null;
+    for (const candidate of rows) {
+      firstInput = document.querySelector(
+        `input[data-testid="kg-${candidate.lineId}"]`,
+      );
+      if (firstInput) break;
+    }
     firstInput?.scrollIntoView?.({
       behavior: "smooth",
       block: "center",

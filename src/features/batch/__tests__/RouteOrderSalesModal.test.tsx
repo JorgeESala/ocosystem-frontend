@@ -990,6 +990,85 @@ describe("RouteOrderSalesModal - kilos cargados por remesa", () => {
 
     expect(screen.getByTestId("kg-1")).toHaveValue(null);
     expect(screen.getByTestId("kg-sent-1")).toHaveValue(null);
+    expect(screen.getByTestId("total-1")).toHaveValue(0);
+    expect(screen.getByTestId("price-1")).toHaveValue(35);
+  });
+
+  it("marca la primera fila visible que le falta kg vendido", () => {
+    mocks.candidates = [
+      candidate({
+        clientName: "Cliente A",
+        headCount: 10,
+        weight: null,
+        batchKgLoaded: 100,
+      }),
+      candidate({
+        lineId: 2,
+        clientId: 11,
+        clientName: "Cliente B",
+        headCount: 10,
+        weight: null,
+        batchKgLoaded: 100,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.change(screen.getByPlaceholderText(/Cliente, negocio o ruta/i), {
+      target: { value: "Cliente B" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generar ventas/i }));
+
+    expect(
+      screen.getByText(/Faltan kilos vendidos en 2 clientes/i),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("kg-2")).toHaveAttribute(
+      "title",
+      "Captura los kilos vendidos",
+    );
+    expect(mocks.mutate).not.toHaveBeenCalled();
+  });
+
+  it("pide capturar los kilos vendidos al regenerar", () => {
+    mocks.candidates = [
+      candidate({
+        alreadySold: true,
+        salesRegenerationRequired: true,
+        weight: null,
+      }),
+    ];
+    renderModal();
+
+    fireEvent.click(screen.getByRole("button", { name: /Regenerar ventas/i }));
+
+    expect(
+      screen.getByText(/Faltan kilos vendidos en 1 cliente: Cliente A/i),
+    ).toBeInTheDocument();
+    expect(mocks.mutate).not.toHaveBeenCalled();
+  });
+
+  it("genera huevo sin pedir kilos vendidos", () => {
+    mocks.candidates = [
+      candidate({
+        unitType: "EGG",
+        quantity: 10,
+        headCount: 0,
+        weight: null,
+        kgSent: null,
+      }),
+    ];
+    render(
+      <RouteOrderSalesModal
+        batch={{ ...batch, type: "EGG" }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Generar ventas/i }));
+
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate.mock.calls[0][0].lines[0]).toMatchObject({
+      quantity: 10,
+    });
   });
 
   it("pide capturar los kilos vendidos al generar", () => {
@@ -1151,6 +1230,7 @@ describe("RouteOrderSalesModal - kilos cargados por remesa", () => {
     renderModal();
 
     expect(screen.getAllByText("Peso calculado").length).toBeGreaterThan(0);
+    expect(screen.getByText(/usará el peso calculado/i)).toBeInTheDocument();
   });
 
   it("muestra el total cargado de cada remesa en cada grupo", () => {
