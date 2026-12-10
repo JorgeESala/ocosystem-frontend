@@ -26,7 +26,7 @@ import BranchMultiSelect from "@/components/BranchMultiSelect";
 import ExcludedBranchesNote from "@/components/ExcludedBranchesNote";
 import { AccountingToast } from "@/features/accounting/components/AccountingToast";
 import { useReportBranches } from "@/features/branches/branch/reportBranches.queries";
-import { formatHumanDate, toLocalDateString } from "@/utils/date.utils";
+import { formatHumanDate, stringToDate, toLocalDateString } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 import {
   useCashReceiptSettings,
@@ -60,6 +60,15 @@ const defaultHistoryFrom = () => {
   const date = new Date();
   date.setDate(date.getDate() - 30);
   return date;
+};
+
+const defaultExpectedRange = () => {
+  const end = new Date();
+  end.setHours(0, 0, 0, 0);
+  end.setDate(end.getDate() - 1);
+  const start = new Date(end);
+  start.setDate(end.getDate() - 6);
+  return { start, end };
 };
 
 const Stat = ({
@@ -170,8 +179,14 @@ export default function BranchCashReceiptsPage() {
   const [historyStatus, setHistoryStatus] = useState<
     CashReceiptStatus | ""
   >("");
-  const [expectedFrom, setExpectedFrom] = useState<Date | null>(null);
-  const [expectedTo, setExpectedTo] = useState<Date | null>(null);
+  const [initialExpectedRange] = useState(defaultExpectedRange);
+  const [expectedFrom, setExpectedFrom] = useState<Date | null>(
+    initialExpectedRange.start,
+  );
+  const [expectedTo, setExpectedTo] = useState<Date | null>(
+    initialExpectedRange.end,
+  );
+  const [expectedRangeTouched, setExpectedRangeTouched] = useState(false);
 
   const effectiveBranchIds = useMemo(
     () =>
@@ -188,6 +203,16 @@ export default function BranchCashReceiptsPage() {
     expectedTo ? toLocalDateString(expectedTo) : undefined,
   );
   const pending = pendingQuery.data;
+
+  useEffect(() => {
+    if (expectedRangeTouched || !pending?.asOf) return;
+    const end = stringToDate(pending.asOf);
+    const start = new Date(end);
+    start.setDate(end.getDate() - 6);
+    setExpectedFrom(start);
+    setExpectedTo(end);
+  }, [pending?.asOf, expectedRangeTouched]);
+
   const historyQuery = useCashReceiptsList(
     {
       branchIds: effectiveBranchIds,
@@ -249,6 +274,15 @@ export default function BranchCashReceiptsPage() {
   const hasPending = pendingBranches.some(
     (branch) => branch.pendingDayCount > 0 || branch.previousBalance !== 0,
   );
+
+  const handleExpectedFromChange = (date: Date | null) => {
+    setExpectedRangeTouched(true);
+    setExpectedFrom(date);
+  };
+  const handleExpectedToChange = (date: Date | null) => {
+    setExpectedRangeTouched(true);
+    setExpectedTo(date);
+  };
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6">
@@ -364,12 +398,13 @@ export default function BranchCashReceiptsPage() {
 
               <ExpectedByUnitCard
                 items={pending?.expectedByBusinessUnit ?? []}
+                pendingItems={pending?.pendingExpectedByBusinessUnit ?? []}
                 asOf={pending?.asOf ?? ""}
                 branches={pendingBranches}
                 expectedFrom={expectedFrom}
                 expectedTo={expectedTo}
-                onExpectedFromChange={setExpectedFrom}
-                onExpectedToChange={setExpectedTo}
+                onExpectedFromChange={handleExpectedFromChange}
+                onExpectedToChange={handleExpectedToChange}
                 isFetching={pendingQuery.isFetching}
               />
 
