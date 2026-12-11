@@ -7,7 +7,6 @@ import {
   HiLightningBolt,
   HiOutlineOfficeBuilding,
   HiQuestionMarkCircle,
-  HiScale,
   HiTrash,
   HiTrendingUp,
 } from "react-icons/hi";
@@ -54,9 +53,8 @@ import { BranchRankingTable, type RankingSort } from "./BranchRankingTable";
 import { CategoryMixCard } from "./CategoryMixCard";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { DataCompletenessBanner } from "./DataCompletenessBanner";
-import { ExpectedSalesSection } from "./ExpectedSalesSection";
-import { ExpectedSalesKpiValue } from "./ExpectedSalesKpiValue";
 import { KPICard } from "./KPICard";
+import { ReferenceProductModal } from "./ReferenceProductModal";
 import { ProductAnalyticsSection } from "./ProductAnalyticsSection";
 import type { MatrixMetric } from "./ProductBranchMatrix";
 import { ProductDetailDrawer } from "./ProductDetailDrawer";
@@ -68,7 +66,6 @@ import {
   deltaPct,
   expectedReportDays,
 } from "../utils/consolidatedMetrics";
-import { formatKg, formatVariance } from "../utils/expectedSales";
 import { peakWeekday, ticketsByWeekday } from "../utils/ticketsByWeekday";
 import { useDebouncedValue } from "../utils/useDebouncedValue";
 import { useTopCategoryFilters } from "../utils/topCategoryFilters";
@@ -118,6 +115,7 @@ export const ConsolidatedSalesDashboard = ({
   const [detailBarcode, setDetailBarcode] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [wasteOpen, setWasteOpen] = useState(false);
+  const [referenceOpen, setReferenceOpen] = useState(false);
   const [rankingSort, setRankingSort] = useState<RankingSort>({
     key: "chickenSales",
     direction: "desc",
@@ -134,7 +132,6 @@ export const ConsolidatedSalesDashboard = ({
 
   const {
     data: expectedSales,
-    isLoading: expectedSalesLoading,
     isError: expectedSalesError,
     refetch: refetchExpectedSales,
   } = useExpectedSalesReport(effectiveBranchIds, dates.start, dates.end);
@@ -548,7 +545,7 @@ export const ConsolidatedSalesDashboard = ({
             expectedDays={expectedDays}
           />
 
-          <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <KPICard
               title="Venta Real"
               value={formatMXNCompact(summary.totalSales)}
@@ -572,35 +569,11 @@ export const ConsolidatedSalesDashboard = ({
                 setRankingSort({ key: "totalSlaughtered", direction: "desc" });
                 scrollToSection("ranking-section");
               }}
-              actionHint="Ver ranking"
+              actionHint="Ver resumen"
               info={
                 <InfoTip title="Pollo Beneficiado">
                   Piezas registradas en la categoría Matados. Sirve para
                   comparar producción contra venta.
-                </InfoTip>
-              }
-            />
-            <KPICard
-              title="Venta Esperada"
-              value={<ExpectedSalesKpiValue summary={expectedSales?.summary} />}
-              color="yellow"
-              icon={HiScale}
-              footnote={
-                expectedSalesError && !expectedSales
-                  ? "No disponible"
-                  : expectedSales?.summary.expectedMoney == null
-                    ? "Sin producto o precio de referencia"
-                    : `Kg esperados: ${formatKg(expectedSales.summary.expectedKg)} · Vendidos: ${formatKg(expectedSales.summary.reportedKg)} · ${formatVariance(expectedSales.summary.variancePct)}`
-              }
-              onClick={() => scrollToSection("expected-sales-section")}
-              actionHint="Ver detalle"
-              info={
-                <InfoTip title="Venta Esperada">
-                  El mínimo en dinero es kg esperados × el último precio de
-                  referencia de cada día. Los kg esperados se calculan con el
-                  peso promedio de cada remesa, menos 250 g de merma por pollo,
-                  por los pollos vendidos. Se compara contra la venta
-                  registrada.
                 </InfoTip>
               }
             />
@@ -649,7 +622,7 @@ export const ConsolidatedSalesDashboard = ({
                 setRankingSort({ key: "daysWithReport", direction: "desc" });
                 scrollToSection("ranking-section");
               }}
-              actionHint="Ver ranking"
+              actionHint="Ver resumen"
               info={
                 <InfoTip title="Sucursales Reportando">
                   Sucursales con al menos un día de reporte. Un día sin reporte
@@ -754,18 +727,10 @@ export const ConsolidatedSalesDashboard = ({
               sort={rankingSort}
               onSortChange={setRankingSort}
               expectedError={expectedSalesError}
-            />
-          </div>
-
-          <div className="mb-8 scroll-mt-4" id="expected-sales-section">
-            <ExpectedSalesSection
-              data={expectedSales}
-              isLoading={expectedSalesLoading}
-              isError={expectedSalesError}
-              onRetry={() => void refetchExpectedSales()}
-              scopeLabel={scopeLabel}
-              asOf={dates.end}
-              canConfigure={isAdmin}
+              onRetryExpected={() => void refetchExpectedSales()}
+              onConfigureReference={
+                isAdmin ? () => setReferenceOpen(true) : undefined
+              }
             />
           </div>
 
@@ -837,6 +802,13 @@ export const ConsolidatedSalesDashboard = ({
             branchIds={effectiveBranchIds}
             dates={dates}
           />
+
+          {referenceOpen && isAdmin && (
+            <ReferenceProductModal
+              asOf={dates.end}
+              onClose={() => setReferenceOpen(false)}
+            />
+          )}
         </>
       )}
     </div>

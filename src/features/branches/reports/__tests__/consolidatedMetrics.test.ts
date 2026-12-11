@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BranchSalesSummaryDTO } from "../api/consolidatedSales.api";
 import {
   buildRankingRows,
+  buildRankingTotals,
   deltaPct,
   expectedReportDays,
   needsReview,
@@ -212,36 +213,144 @@ describe("buildRankingRows", () => {
   });
 });
 
-describe("needsReview", () => {
-  const rankingRow = (
-    overrides: Partial<BranchRankingRow> = {},
-  ): BranchRankingRow => ({
-    ...branch(1, { totalSales: 1000, chickenSales: 1000 }),
-    chickenSales: 1000,
-    chickenShare: 100,
-    chickenSalesDelta: null,
-    missingDays: 0,
-    expectedKg: 1000,
-    expectedReportedKg: 1000,
-    expectedVariancePct: 0,
-    expectedLoaded: true,
-    salesWithoutWeight: 0,
-    salesWithoutReportedKg: 0,
-    expectedBirdsSold: 120,
-    expectedAvgChickenWeight: 1.85,
-    expectedMoney: 1000,
-    expectedComparableMoney: 1000,
-    expectedReportedMoney: 1000,
-    expectedTotalReportedMoney: 1000,
-    expectedMoneyDifference: 0,
-    expectedEffectivePrice: 50,
-    expectedComparableDays: 7,
-    expectedSalesWithoutReportedMoney: 0,
-    referenceProductBarcode: "REF",
-    referencePriceMissing: false,
-    ...overrides,
+const rankingRow = (
+  overrides: Partial<BranchRankingRow> = {},
+): BranchRankingRow => ({
+  ...branch(1, { totalSales: 1000, chickenSales: 1000 }),
+  chickenSales: 1000,
+  chickenShare: 100,
+  chickenSalesDelta: null,
+  missingDays: 0,
+  expectedKg: 1000,
+  expectedReportedKg: 1000,
+  expectedVariancePct: 0,
+  expectedLoaded: true,
+  salesWithoutWeight: 0,
+  salesWithoutReportedKg: 0,
+  expectedBirdsSold: 120,
+  expectedAvgChickenWeight: 1.85,
+  expectedMoney: 1000,
+  expectedComparableMoney: 1000,
+  expectedReportedMoney: 1000,
+  expectedTotalReportedMoney: 1000,
+  expectedMoneyDifference: 0,
+  expectedEffectivePrice: 50,
+  expectedComparableDays: 7,
+  expectedSalesWithoutReportedMoney: 0,
+  referenceProductBarcode: "REF",
+  referencePriceMissing: false,
+  ...overrides,
+});
+
+describe("buildRankingTotals", () => {
+  it("sums sales, kilos and money with weighted compliance", () => {
+    const totals = buildRankingTotals(
+      [
+        rankingRow({
+          chickenSales: 800,
+          totalSlaughtered: 20,
+          mermaQuantity: 1.5,
+          expectedKg: 1000,
+          expectedReportedKg: 1050,
+          expectedComparableMoney: 45000,
+          expectedReportedMoney: 46000,
+          expectedMoneyDifference: 1000,
+          daysWithReport: 7,
+        }),
+        rankingRow({
+          branchId: 2,
+          chickenSales: 200,
+          totalSlaughtered: 10,
+          mermaQuantity: 0.5,
+          expectedKg: 2000,
+          expectedReportedKg: 1800,
+          expectedComparableMoney: 90000,
+          expectedReportedMoney: 85000,
+          expectedMoneyDifference: -5000,
+          daysWithReport: 6,
+          missingDays: 1,
+        }),
+      ],
+      7,
+    );
+
+    expect(totals).toMatchObject({
+      branchCount: 2,
+      chickenSales: 1000,
+      totalSlaughtered: 30,
+      mermaQuantity: 2,
+      expectedKg: 3000,
+      expectedReportedKg: 2850,
+      expectedComparableMoney: 135000,
+      expectedReportedMoney: 131000,
+      expectedMoneyDifference: -4000,
+      comparableMoneyBranches: 2,
+      daysWithReport: 13,
+      expectedDays: 14,
+      hasMissingDays: true,
+    });
+    expect(totals.expectedVariancePct).toBeCloseTo(-5);
+    expect(totals.coveragePct).toBeCloseTo((13 / 14) * 100);
   });
 
+  it("excludes branches without a comparable minimum from the money totals", () => {
+    const totals = buildRankingTotals(
+      [
+        rankingRow({
+          expectedComparableMoney: 1000,
+          expectedReportedMoney: 1200,
+          expectedMoneyDifference: 200,
+        }),
+        rankingRow({
+          branchId: 2,
+          expectedComparableMoney: null,
+          expectedReportedMoney: 5000,
+          expectedMoneyDifference: null,
+          expectedSalesWithoutReportedMoney: 1,
+        }),
+      ],
+      7,
+    );
+
+    expect(totals.expectedComparableMoney).toBe(1000);
+    expect(totals.expectedReportedMoney).toBe(1200);
+    expect(totals.expectedMoneyDifference).toBe(200);
+    expect(totals.comparableMoneyBranches).toBe(1);
+  });
+
+  it("returns null money and kilo totals without comparable data", () => {
+    const totals = buildRankingTotals(
+      [
+        rankingRow({
+          expectedKg: null,
+          expectedReportedKg: null,
+          expectedVariancePct: null,
+          expectedComparableMoney: null,
+          expectedReportedMoney: null,
+          expectedMoneyDifference: null,
+        }),
+      ],
+      7,
+    );
+
+    expect(totals.expectedKg).toBeNull();
+    expect(totals.expectedReportedKg).toBeNull();
+    expect(totals.expectedVariancePct).toBeNull();
+    expect(totals.expectedComparableMoney).toBeNull();
+    expect(totals.expectedReportedMoney).toBeNull();
+    expect(totals.expectedMoneyDifference).toBeNull();
+    expect(totals.comparableMoneyBranches).toBe(0);
+  });
+
+  it("returns a null coverage when the period has no expected days", () => {
+    const totals = buildRankingTotals([rankingRow({ daysWithReport: 0 })], 0);
+
+    expect(totals.expectedDays).toBe(0);
+    expect(totals.coveragePct).toBeNull();
+  });
+});
+
+describe("needsReview", () => {
   it("does not flag a healthy branch", () => {
     expect(needsReview(rankingRow({ expectedVariancePct: 4 }))).toBe(false);
     expect(reviewReasons(rankingRow({ expectedVariancePct: 4 }))).toEqual([]);

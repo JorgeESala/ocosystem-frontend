@@ -17,7 +17,7 @@ export interface HelpFaqItem {
 }
 
 export const REPORTS_INTRO =
-  "Este reporte trabaja de lo general a lo particular: primero el consolidado de todas las sucursales, luego el ranking, después el detalle de una sucursal y al final la información por producto.";
+  "Este reporte trabaja de lo general a lo particular: primero el consolidado de todas las sucursales, luego el resumen por sucursal, después el detalle de una sucursal y al final la información por producto.";
 
 export const REPORTS_METRICS: HelpMetric[] = [
   {
@@ -32,13 +32,15 @@ export const REPORTS_METRICS: HelpMetric[] = [
   },
   {
     id: "ranking-pollo",
-    title: "Ranking de sucursales (solo pollo)",
+    title: "Resumen de sucursales (solo pollo)",
     description:
-      "Ordena las sucursales por la venta de pollo de los reportes de ventas de sucursal. La participación y la comparación contra el periodo anterior también se calculan solo con pollo.",
+      "Ordena las sucursales por la venta de pollo de los reportes de ventas de sucursal y muestra la venta mínima comparable, la venta registrada en esos días y la diferencia. La participación y la comparación contra el periodo anterior también se calculan solo con pollo.",
     details: [
-      "No incluye complementos, Merma ni Matados.",
+      "La diferencia es venta comparable − mínimo comparable. Un valor negativo significa que la sucursal no alcanzó el mínimo.",
+      "El total suma las sucursales; el cumplimiento se pondera por kilos y la diferencia solo incluye sucursales con mínimo y venta comparables.",
+      "El detalle diario de venta esperada está al abrir una sucursal.",
       "Pollo beneficiado, cumplimiento de kilos, merma y cobertura siguen siendo indicadores de pollo.",
-      "La venta de Entradas y ventas se usa en la comparación de la venta esperada, no en este ranking.",
+      "La venta de Entradas y ventas se usa en la comparación de la venta esperada, no en la venta de pollo del resumen.",
     ],
   },
   {
@@ -57,9 +59,10 @@ export const REPORTS_METRICS: HelpMetric[] = [
       "Kilos que deberían venderse según el peso promedio de cada remesa, menos 250 gramos de merma por pollo, multiplicado por los pollos vendidos. En dinero, el mínimo usa el último precio de venta del producto de referencia de cada sucursal.",
     details: [
       "Se calcula por cada venta de remesa. Si un día hay ventas de varias remesas, se suman.",
-      "Solo se incluyen ventas con peso promedio de remesa y kilos vendidos registrados; las demás se avisan en la sección.",
+      "En el consolidado, el resumen por sucursal muestra el mínimo comparable, la venta comparable y la diferencia. El detalle diario y el cambio entre dinero y kilos están al abrir una sucursal.",
+      "Solo se incluyen ventas con peso promedio de remesa y kilos vendidos registrados; las demás se avisan en el detalle de la sucursal.",
       "El mínimo en dinero usa el último precio de venta registrado del producto de referencia de cada día, no el precio más bajo del periodo. La venta total incluye todos los días; la diferencia usa solo los días comparables.",
-      "Se permite 0.5% de tolerancia por redondeo. Las ventas con monto cero y los días sin precio se avisan en la sección.",
+      "Se permite 0.5% de tolerancia por redondeo. Las ventas con monto cero y los días sin precio se avisan en el detalle de la sucursal.",
     ],
   },
   {
@@ -98,7 +101,7 @@ export const REPORTS_SECTIONS: HelpSection[] = [
     id: "flujo",
     title: "Cómo moverse en el reporte",
     content:
-      "Empieza con los indicadores generales y la tendencia. Después revisa el ranking para ver qué sucursal vende más pollo y cuál se movió respecto al periodo anterior. Haz clic en una sucursal para abrir su detalle, y en cualquier producto del catálogo para ver cómo se vende en cada sucursal.",
+      "Empieza con los indicadores generales y la tendencia. Después revisa el resumen por sucursal para ver qué sucursal vende más pollo, cuál se movió respecto al periodo anterior y cuál no alcanzó el mínimo. Haz clic en una sucursal para abrir su detalle, y en cualquier producto del catálogo para ver cómo se vende en cada sucursal.",
   },
   {
     id: "cobertura",
@@ -153,15 +156,15 @@ export const REPORTS_SECTIONS: HelpSection[] = [
 export const REPORTS_FAQ: HelpFaqItem[] = [
   {
     q: "¿Por qué el total no coincide con lo que veo en otra pantalla?",
-    a: "Revisa si el periodo incluye días sin reporte, si hay sucursales excluidas en Desempeño o si las casillas para ocultar pollo/huevo están activas. Los indicadores y el ranking siempre incluyen todas las sucursales activas.",
+    a: "Revisa si el periodo incluye días sin reporte, si hay sucursales excluidas en Desempeño o si las casillas para ocultar pollo/huevo están activas. Los indicadores y el resumen por sucursal siempre incluyen todas las sucursales activas.",
   },
   {
     q: "¿Por qué no encuentro un producto en el top?",
     a: "Los tops excluyen Merma y Matados, y puedes estar ocultando pollo o huevo. Usa la búsqueda o el catálogo para localizarlo.",
   },
   {
-    q: "¿Por qué la venta de pollo del ranking no coincide con la de Sucursales?",
-    a: "El ranking usa los reportes de ventas de sucursal. La tarjeta Venta de pollo de la página Sucursales usa Entradas y ventas. La sección de venta esperada compara ambas fuentes.",
+    q: "¿Por qué la venta de pollo del resumen por sucursal no coincide con la de Sucursales?",
+    a: "El resumen por sucursal usa los reportes de ventas de sucursal. La tarjeta Venta de pollo de la página Sucursales usa Entradas y ventas. El detalle de venta esperada de cada sucursal compara ambas fuentes.",
   },
   {
     q: "¿De dónde salen los datos?",

@@ -12,7 +12,15 @@ import { MockResponsiveContainer } from "@/test/rechartsMock";
 import type { ConsolidatedSalesReportDTO } from "../api/consolidatedSales.api";
 import type { ProductAnalyticsDTO } from "../api/productAnalytics.api";
 import { ConsolidatedSalesDashboard } from "../components/ConsolidatedSalesDashboard";
-import { scrollToSection } from "../utils/scrollToSection";
+
+vi.mock("../components/ReferenceProductModal", () => ({
+  ReferenceProductModal: ({ onClose }: { onClose: () => void }) => (
+    <div>
+      <p>Producto de referencia por sucursal</p>
+      <button onClick={onClose}>Cerrar modal</button>
+    </div>
+  ),
+}));
 
 const expectedSalesState = vi.hoisted(() => ({
   isError: false,
@@ -224,7 +232,7 @@ describe("ConsolidatedSalesDashboard category costs", () => {
     expect(screen.getByText("Costos por categoría:1")).toBeTruthy();
   });
 
-  it("exports expected sales and jumps to the expected section", async () => {
+  it("exports expected sales without the expected section", async () => {
     const writeFile = vi.mocked(XLSX.writeFile);
 
     render(
@@ -239,9 +247,23 @@ describe("ConsolidatedSalesDashboard category costs", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByText(/Vendidos: 1,050 kg/));
+    expect(
+      screen.getByRole("heading", {
+        name: "Resumen de sucursales (solo pollo)",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", { name: /Venta esperada vs vendida/ }),
+    ).toBeNull();
+    expect(screen.queryByText("Venta Esperada")).toBeNull();
 
-    expect(scrollToSection).toHaveBeenCalledWith("expected-sales-section");
+    fireEvent.click(
+      screen.getByRole("button", { name: /Producto de referencia/ }),
+    );
+    expect(
+      screen.getByText("Producto de referencia por sucursal"),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByText("Cerrar modal"));
 
     fireEvent.click(screen.getByText(/Exportar Excel/));
 
@@ -286,9 +308,10 @@ describe("ConsolidatedSalesDashboard category costs", () => {
     expect(
       screen.getAllByText(/No se pudo cargar la venta esperada/).length,
     ).toBeGreaterThan(0);
-    expect(screen.getByText("No disponible")).toBeTruthy();
 
-    fireEvent.click(screen.getByText("Reintentar"));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Reintentar venta esperada/ }),
+    );
 
     expect(expectedSalesState.refetch).toHaveBeenCalledTimes(1);
   });

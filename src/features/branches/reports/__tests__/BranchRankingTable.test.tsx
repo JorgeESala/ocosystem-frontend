@@ -58,26 +58,36 @@ const renderTable = (
     onSortChange?: (sort: RankingSort) => void;
     onSelectBranch?: (branchId: number, branchName: string) => void;
     expectedError?: boolean;
+    expectedDays?: number;
+    onRetryExpected?: () => void;
+    onConfigureReference?: () => void;
   } = {},
 ) =>
   render(
     <BranchRankingTable
       rows={rows}
-      expectedDays={7}
+      expectedDays={overrides.expectedDays ?? 7}
       onSelectBranch={overrides.onSelectBranch ?? vi.fn()}
       sort={overrides.sort ?? defaultSort}
       onSortChange={overrides.onSortChange ?? vi.fn()}
       expectedError={overrides.expectedError}
+      onRetryExpected={overrides.onRetryExpected}
+      onConfigureReference={overrides.onConfigureReference}
     />,
   );
 
 describe("BranchRankingTable", () => {
-  it("renders branch rows, coverage and the new column labels", () => {
+  it("renders branch rows, coverage and the summary column labels", () => {
     renderTable([
       row(1, "Sucursal Centro"),
       row(2, "Sucursal Norte", { daysWithReport: 4, missingDays: 3 }),
     ]);
 
+    expect(
+      screen.getByRole("heading", {
+        name: "Resumen de sucursales (solo pollo)",
+      }),
+    ).toBeTruthy();
     expect(table().getByText("Sucursal Centro")).toBeTruthy();
     expect(table().getByText("Sucursal Norte")).toBeTruthy();
     expect(table().getByText("4/7 días")).toBeTruthy();
@@ -86,6 +96,15 @@ describe("BranchRankingTable", () => {
     ).toBeTruthy();
     expect(table().getByText(/Pollo benef\. \(pzas\)/)).toBeTruthy();
     expect(table().getByText(/Cumplimiento kg/)).toBeTruthy();
+    expect(
+      table().getByRole("columnheader", { name: "Mín. comp." }),
+    ).toBeTruthy();
+    expect(
+      table().getByRole("columnheader", { name: "Venta comp." }),
+    ).toBeTruthy();
+    expect(
+      table().getByRole("columnheader", { name: /Diferencia vs mínimo/ }),
+    ).toBeTruthy();
     expect(table().getByText(/Merma total \(kg\)/)).toBeTruthy();
     expect(table().queryByText(/Ticket promedio/)).toBeNull();
     expect(cards().queryByText(/Ticket promedio/)).toBeNull();
@@ -93,11 +112,11 @@ describe("BranchRankingTable", () => {
 
   it("shows chicken sales instead of total sales", () => {
     renderTable([
-      row(1, "Sucursal Centro", { totalSales: 1000, chickenSales: 800 }),
+      row(1, "Sucursal Centro", { totalSales: 9999, chickenSales: 800 }),
     ]);
 
-    expect(table().getByText("$800.00")).toBeTruthy();
-    expect(table().queryByText("$1,000.00")).toBeNull();
+    expect(table().getAllByText("$800.00").length).toBeGreaterThan(0);
+    expect(table().queryByText("$9,999.00")).toBeNull();
     expect(
       table().queryByRole("columnheader", { name: /Venta real/ }),
     ).toBeNull();
@@ -186,9 +205,9 @@ describe("BranchRankingTable", () => {
       }),
     ]);
 
-    expect(table().getByText(/1,050 vendidos/)).toBeTruthy();
-    expect(table().getByText(/1,000 esperados/)).toBeTruthy();
-    expect(table().getByText("105.0%")).toBeTruthy();
+    expect(table().getAllByText(/1,050 vendidos/).length).toBeGreaterThan(0);
+    expect(table().getAllByText(/1,000 esperados/).length).toBeGreaterThan(0);
+    expect(table().getAllByText("105.0%").length).toBeGreaterThan(0);
   });
 
   it("marks a branch for review when days are missing", () => {
@@ -317,7 +336,7 @@ describe("BranchRankingTable", () => {
     });
   });
 
-  it("shows the money minimum and registered money in the table", () => {
+  it("shows the minimum, comparable sale and difference per branch", () => {
     renderTable([
       row(1, "Sucursal Centro", {
         expectedKg: 1000,
@@ -331,9 +350,168 @@ describe("BranchRankingTable", () => {
       }),
     ]);
 
+    expect(table().getAllByText("$45,000.00").length).toBeGreaterThan(0);
+    expect(table().getAllByText("$46,000.00").length).toBeGreaterThan(0);
+    expect(table().getAllByText("$1,000.00").length).toBeGreaterThan(0);
     expect(
-      table().getByText(/Mín\. comp\. \$45,000 · Comp\. \$46,000/),
+      table().getByLabelText("$45,000.00. Ver cálculo de la venta esperada"),
     ).toBeTruthy();
+  });
+
+  it("shows a total row with weighted compliance and coverage", () => {
+    renderTable([
+      row(1, "Sucursal Centro", {
+        chickenSales: 800,
+        totalSlaughtered: 20,
+        mermaQuantity: 1.5,
+        expectedKg: 1000,
+        expectedReportedKg: 1050,
+        expectedComparableMoney: 45000,
+        expectedReportedMoney: 46000,
+        expectedMoneyDifference: 1000,
+        daysWithReport: 7,
+      }),
+      row(2, "Sucursal Norte", {
+        chickenSales: 200,
+        totalSlaughtered: 10,
+        mermaQuantity: 0.5,
+        expectedKg: 2000,
+        expectedReportedKg: 1800,
+        expectedComparableMoney: 90000,
+        expectedReportedMoney: 85000,
+        expectedMoneyDifference: -5000,
+        daysWithReport: 6,
+        missingDays: 1,
+      }),
+    ]);
+
+    const total = within(screen.getByTestId("ranking-total-row"));
+
+    expect(total.getByText("Total")).toBeTruthy();
+    expect(total.getByText("2 sucursales")).toBeTruthy();
+    expect(total.getByText("$1,000.00")).toBeTruthy();
+    expect(total.getByText("30")).toBeTruthy();
+    expect(total.getByText("2 kg")).toBeTruthy();
+    expect(total.getByText("$135,000.00")).toBeTruthy();
+    expect(total.getByText("$131,000.00")).toBeTruthy();
+    expect(total.getByText("-$4,000.00")).toBeTruthy();
+    expect(total.getByText("95.0%")).toBeTruthy();
+    expect(total.getByText("-5.0%")).toBeTruthy();
+    expect(total.getByText("2,850 vendidos · 3,000 esperados")).toBeTruthy();
+    expect(total.getByText("13/14 días")).toBeTruthy();
+  });
+
+  it("notes when only some branches have a comparable minimum", () => {
+    renderTable([
+      row(1, "Sucursal Centro", {
+        expectedComparableMoney: 1000,
+        expectedReportedMoney: 1200,
+        expectedMoneyDifference: 200,
+      }),
+      row(2, "Sucursal Norte", {
+        expectedComparableMoney: null,
+        expectedReportedMoney: 5000,
+        expectedMoneyDifference: null,
+      }),
+    ]);
+
+    const total = within(screen.getByTestId("ranking-total-row"));
+
+    expect(total.getByText("1 de 2 con mínimo comparable")).toBeTruthy();
+    expect(total.getByText("$1,000.00")).toBeTruthy();
+    expect(total.getByText("$1,200.00")).toBeTruthy();
+    expect(total.getByText("$200.00")).toBeTruthy();
+  });
+
+  it("shows em dashes in the total row without expected data", () => {
+    renderTable(
+      [
+        row(1, "Sucursal Centro", {
+          expectedKg: null,
+          expectedReportedKg: null,
+          expectedVariancePct: null,
+          expectedComparableMoney: null,
+          expectedReportedMoney: null,
+          expectedMoneyDifference: null,
+        }),
+      ],
+      { expectedDays: 0 },
+    );
+
+    const total = within(screen.getByTestId("ranking-total-row"));
+
+    expect(total.getAllByText("—").length).toBeGreaterThanOrEqual(5);
+    expect(total.getByText("0 de 1 con mínimo comparable")).toBeTruthy();
+  });
+
+  it("does not open a branch from the total row", () => {
+    const onSelectBranch = vi.fn();
+    renderTable([row(1, "Sucursal Centro")], { onSelectBranch });
+
+    const total = within(screen.getByTestId("ranking-total-row"));
+    fireEvent.click(total.getByText("Total"));
+
+    expect(onSelectBranch).not.toHaveBeenCalled();
+  });
+
+  it("sorts by difference from the header", () => {
+    const onSortChange = vi.fn();
+    renderTable([row(1, "Sucursal Centro")], { onSortChange });
+
+    fireEvent.click(
+      table().getByRole("columnheader", { name: /Diferencia vs mínimo/ }),
+    );
+
+    expect(onSortChange).toHaveBeenCalledWith({
+      key: "expectedMoneyDifference",
+      direction: "desc",
+    });
+  });
+
+  it("shows the totals above the mobile cards", () => {
+    renderTable([
+      row(1, "Sucursal Centro", {
+        chickenSales: 800,
+        expectedComparableMoney: 45000,
+        expectedReportedMoney: 46000,
+        expectedMoneyDifference: 1000,
+        daysWithReport: 7,
+      }),
+      row(2, "Sucursal Norte", {
+        chickenSales: 200,
+        expectedComparableMoney: 90000,
+        expectedReportedMoney: 85000,
+        expectedMoneyDifference: -5000,
+        daysWithReport: 6,
+        missingDays: 1,
+      }),
+    ]);
+
+    const total = within(screen.getByTestId("ranking-cards-total"));
+
+    expect(total.getByText("Total")).toBeTruthy();
+    expect(total.getByText("2 sucursales")).toBeTruthy();
+    expect(total.getByText("$135,000.00")).toBeTruthy();
+    expect(total.getByText("-$4,000.00")).toBeTruthy();
+    expect(total.getByText("13/14 días")).toBeTruthy();
+  });
+
+  it("offers reference configuration and expected retry", () => {
+    const onConfigureReference = vi.fn();
+    const onRetryExpected = vi.fn();
+    renderTable([row(1, "Sucursal Centro")], {
+      onConfigureReference,
+      onRetryExpected,
+      expectedError: true,
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Producto de referencia/ }),
+    );
+    expect(onConfigureReference).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /Reintentar/ }));
+    expect(onRetryExpected).toHaveBeenCalledTimes(1);
   });
 
   it("flags a branch below the money minimum", () => {
@@ -458,9 +636,8 @@ describe("BranchRankingTable", () => {
       }),
     ]);
 
-    expect(
-      table().getByText(/Mín\. comp\. \$1,000 · Comp\. \$1,000/),
-    ).toBeTruthy();
+    expect(table().getAllByText("$1,000.00").length).toBeGreaterThanOrEqual(2);
+    expect(table().getAllByText("$0.00").length).toBeGreaterThan(0);
     expect(table().getByText("Revisar")).toBeTruthy();
     expect(table().getByTitle("1 venta sin monto registrado.")).toBeTruthy();
     expect(
