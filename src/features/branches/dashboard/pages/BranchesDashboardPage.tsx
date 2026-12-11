@@ -190,6 +190,8 @@ export default function BranchesDashboardPage() {
         rows={dashboardQuery.data?.branches ?? []}
         expectedDays={expectedDays}
         slug={slug ?? "sucursales"}
+        startDate={dashboardQuery.data?.startDate}
+        endDate={dashboardQuery.data?.endDate}
         isLoading={dashboardQuery.isLoading || branchesLoading}
         isError={dashboardQuery.isError}
         onRetry={() => void dashboardQuery.refetch()}

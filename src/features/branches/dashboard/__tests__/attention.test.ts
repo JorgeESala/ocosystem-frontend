@@ -41,11 +41,16 @@ const branch = (
   chickenSales: 500,
   otherProductsSales: 500,
   chickenPosSales: 500,
+  chickenComparableSales: 500,
   posDays: 7,
   chickenDays: 7,
   mermaLossQuantity: 0,
   reconciliationStatus: "MATCH",
   chickenVariancePct: 0,
+  salesVariancePct: 0,
+  quantityVariancePct: 0,
+  chickenPosQuantity: 0,
+  chickenBatchQuantity: 0,
   comparisonTrimmed: false,
   trimmedDays: 0,
   ...overrides,
@@ -122,7 +127,7 @@ describe("buildAttentionItems", () => {
     expect(low?.detail).toContain("2.5%");
     expect(high?.severity).toBe("critical");
     expect(high?.to).toBe(
-      "/business/sucursales/profit?branches=2&start=2026-09-01&end=2026-09-07",
+      "/business/sucursales/profit?branches=2&start=2026-09-01&end=2026-09-07#conciliacion-pollo",
     );
   });
 
