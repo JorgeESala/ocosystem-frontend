@@ -83,6 +83,39 @@ describe("BranchHealthTable", () => {
     expect(screen.getAllByText(/6\/7/).length).toBeGreaterThan(0);
   });
 
+  it("supports multiple missing reports and prevents row navigation from actions", () => {
+    mockNavigate.mockClear();
+    renderTable(
+      <BranchHealthTable
+        rows={[
+          row({
+            posDays: 5,
+            missingPosDates: ["2026-09-06", "2026-09-07"],
+            comparisonTrimmed: true,
+            trimmedDays: 1,
+          }),
+        ]}
+        expectedDays={7}
+        slug="sucursales"
+      />,
+    );
+
+    expect(screen.getByText("sin 1 día")).toBeTruthy();
+    const upload = screen.getByRole("link", {
+      name: /Falta 2 reportes/,
+    });
+    const reconciliation = screen.getByRole("link", {
+      name: /Ver conciliación de Norte/,
+    });
+
+    fireEvent.click(reconciliation);
+    fireEvent.keyDown(reconciliation, { key: "Enter" });
+    fireEvent.click(upload);
+    fireEvent.keyDown(upload, { key: "Enter" });
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it("links the reconciliation status to the profit detail with scope", () => {
     renderTable(
       <BranchHealthTable

@@ -84,6 +84,22 @@ describe("BranchProfitChickenReconciliation", () => {
     expect(screen.getAllByText("Reportes 7/7 días").length).toBeGreaterThan(0);
   });
 
+  it("renders safely when the backend has not shipped missingDates yet", () => {
+    renderSection({
+      report: report({
+        branches: [
+          {
+            ...report().branches[0],
+            missingDates: undefined as unknown as string[],
+          },
+        ],
+      }),
+    });
+
+    expect(screen.getByText("Conciliación de pollo")).toBeTruthy();
+    expect(screen.queryByText(/Falta 1 reporte/)).toBeNull();
+  });
+
   it("auto-expands a quantity difference and shows the daily detail", () => {
     renderSection({
       report: report({
@@ -199,6 +215,60 @@ describe("BranchProfitChickenReconciliation", () => {
     ).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Por día" }));
+    expect(screen.getByText("Días sin reporte POS")).toBeTruthy();
+  });
+
+  it("summarizes multiple missing reports and opens the first missing branch", () => {
+    renderSection({
+      report: report({
+        branches: [
+          {
+            branchId: 1,
+            branchName: "Norte",
+            posSales: 1000,
+            batchSales: 1000,
+            salesDiff: 0,
+            salesVariancePct: 0,
+            posQuantity: 10,
+            batchQuantity: 10,
+            quantityDiff: 0,
+            quantityVariancePct: 0,
+            status: "MATCH",
+            variancePct: 0,
+            daysWithPosReport: 4,
+            daysWithBatchSales: 7,
+            expectedDays: 7,
+            missingDates: ["2026-09-05", "2026-09-06", "2026-09-07"],
+            daily: [],
+          },
+          {
+            branchId: 2,
+            branchName: "Sur",
+            posSales: 500,
+            batchSales: 500,
+            salesDiff: 0,
+            salesVariancePct: 0,
+            posQuantity: 5,
+            batchQuantity: 5,
+            quantityDiff: 0,
+            quantityVariancePct: 0,
+            status: "MATCH",
+            variancePct: 0,
+            daysWithPosReport: 6,
+            daysWithBatchSales: 7,
+            expectedDays: 7,
+            missingDates: ["2026-09-04"],
+            daily: [],
+          },
+        ],
+      }),
+    });
+
+    expect(
+      screen.getByText(/Faltan 4 reportes POS en 2 sucursales/),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver faltantes" }));
     expect(screen.getByText("Días sin reporte POS")).toBeTruthy();
   });
 

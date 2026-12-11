@@ -139,6 +139,9 @@ const formatPct = (value: number | null) =>
 const uploadReportLink = (slug: string, branchId: number) =>
   `/business/${slug}/reports?tab=importar&branch=${branchId}`;
 
+const missingDatesOf = (branch: ChickenReconciliationBranchDTO): string[] =>
+  branch.missingDates ?? [];
+
 const formatMissingDates = (dates: string[]) => {
   const formatted = dates.map((date) => formatHumanDate(date, "short"));
   if (formatted.length <= 2) return formatted.join(", ");
@@ -253,15 +256,15 @@ const BranchRow = ({
       <p className="text-[11px] text-slate-500">
         Reportes {branch.daysWithPosReport}/{branch.expectedDays} días
       </p>
-      {branch.missingDates.length > 0 && (
+      {missingDatesOf(branch).length > 0 && (
         <p
           className="mt-0.5 text-[10px] font-semibold text-amber-300"
-          title={`Días sin reporte: ${branch.missingDates
+          title={`Días sin reporte: ${missingDatesOf(branch)
             .map((date) => formatHumanDate(date, "long"))
             .join(", ")}`}
         >
-          ⚠ {branch.missingDates.length === 1 ? "Falta" : "Faltan"}{" "}
-          {formatMissingDates(branch.missingDates)}
+          ⚠ {missingDatesOf(branch).length === 1 ? "Falta" : "Faltan"}{" "}
+          {formatMissingDates(missingDatesOf(branch))}
           {" · "}
           <Link
             to={uploadReportLink(slug, branch.branchId)}
@@ -340,10 +343,15 @@ const BranchCard = ({
         <p className="text-[11px] text-slate-500">
           Reportes {branch.daysWithPosReport}/{branch.expectedDays} días
         </p>
-        {branch.missingDates.length > 0 && (
-          <p className="mt-0.5 text-[10px] font-semibold text-amber-300">
-            ⚠ {branch.missingDates.length === 1 ? "Falta" : "Faltan"}{" "}
-            {formatMissingDates(branch.missingDates)}
+        {missingDatesOf(branch).length > 0 && (
+          <p
+            className="mt-0.5 text-[10px] font-semibold text-amber-300"
+            title={`Días sin reporte: ${missingDatesOf(branch)
+              .map((date) => formatHumanDate(date, "long"))
+              .join(", ")}`}
+          >
+            ⚠ {missingDatesOf(branch).length === 1 ? "Falta" : "Faltan"}{" "}
+            {formatMissingDates(missingDatesOf(branch))}
             {" · "}
             <Link
               to={uploadReportLink(slug, branch.branchId)}
@@ -437,13 +445,13 @@ export default function BranchProfitChickenReconciliation({
     [report],
   );
   const missingBranches = useMemo(
-    () => branches.filter((branch) => branch.missingDates.length > 0),
+    () => branches.filter((branch) => missingDatesOf(branch).length > 0),
     [branches],
   );
   const missingTotal = useMemo(
     () =>
       missingBranches.reduce(
-        (total, branch) => total + branch.missingDates.length,
+        (total, branch) => total + missingDatesOf(branch).length,
         0,
       ),
     [missingBranches],
@@ -637,7 +645,7 @@ export default function BranchProfitChickenReconciliation({
                 <p className="font-semibold">
                   {missingTotal === 1 && firstMissingBranch
                     ? `Falta el reporte POS del ${formatHumanDate(
-                        firstMissingBranch.missingDates[0],
+                        missingDatesOf(firstMissingBranch)[0],
                         "long",
                       )} en ${firstMissingBranch.branchName}.`
                     : `Faltan ${missingTotal} reportes POS en ${missingBranches.length} ${
@@ -850,13 +858,13 @@ export default function BranchProfitChickenReconciliation({
             </>
           ) : (
             <>
-              {selectedBranch && selectedBranch.missingDates.length > 0 && (
+              {selectedBranch && missingDatesOf(selectedBranch).length > 0 && (
                 <div className="mt-3 rounded-2xl border border-amber-900/60 bg-amber-950/30 p-3">
                   <p className="text-xs font-semibold text-amber-100">
                     Días sin reporte POS
                   </p>
                   <ul className="mt-1 space-y-1">
-                    {selectedBranch.missingDates.map((date) => (
+                    {missingDatesOf(selectedBranch).map((date) => (
                       <li
                         key={date}
                         className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200/90"

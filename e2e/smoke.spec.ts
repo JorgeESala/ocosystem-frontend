@@ -50,7 +50,7 @@ const dashboardDto = {
     chickenPosQuantity: 0,
     chickenBatchQuantity: 0,
     missingPosDates: [],
-    posDays: 0,
+    posDays: 7,
     chickenDays: 0,
     mermaLossQuantity: 0,
     reconciliationStatus: "MATCH",
