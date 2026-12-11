@@ -41,6 +41,7 @@ const branch = (
   chickenSales: 500,
   otherProductsSales: 500,
   chickenPosSales: 500,
+  chickenComparableSales: 500,
   posDays: 7,
   chickenDays: 7,
   mermaLossQuantity: 0,

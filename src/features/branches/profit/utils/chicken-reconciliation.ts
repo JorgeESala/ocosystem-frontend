@@ -117,12 +117,6 @@ export const firstComparableBranch = (
   return sorted.find((branch) => branch.status !== "NO_DATA") ?? sorted[0];
 };
 
-export const hasQuantityDifference = (
-  branch: ChickenReconciliationBranchDTO,
-): boolean =>
-  branch.quantityVariancePct != null &&
-  branch.quantityVariancePct > (branch.salesVariancePct ?? 0);
-
 export const reconciliationVariancePct = (
   posValue: number,
   batchValue: number,

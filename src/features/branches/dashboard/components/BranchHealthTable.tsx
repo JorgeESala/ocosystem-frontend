@@ -80,12 +80,12 @@ const ReconciliationTooltip = ({
       {formatQuantity(row.chickenPosQuantity)} pzas
     </p>
     <p>
-      Entradas y Ventas: {formatMXN(row.chickenSales)} ·{" "}
+      Entradas y Ventas: {formatMXN(row.chickenComparableSales)} ·{" "}
       {formatQuantity(row.chickenBatchQuantity)} pzas
     </p>
     <p>
-      Diferencia: {formatMXN(row.chickenSales - row.chickenPosSales)} ·{" "}
-      {formatQuantity(row.chickenBatchQuantity - row.chickenPosQuantity)} pzas
+      Diferencia: {formatMXN(row.chickenComparableSales - row.chickenPosSales)}{" "}
+      · {formatQuantity(row.chickenBatchQuantity - row.chickenPosQuantity)} pzas
     </p>
     <p className="text-slate-400">
       Reportes: {row.posDays}/{expectedDays} días · Remesas: {row.chickenDays}{" "}
@@ -254,7 +254,7 @@ export default function BranchHealthTable({
                         onClick={(event) => event.stopPropagation()}
                         onKeyDown={(event) => event.stopPropagation()}
                         className="underline decoration-dotted underline-offset-2"
-                        aria-label={`Ver conciliación de ${row.branchName}`}
+                        aria-label={`Ver conciliación de ${row.branchName}: ${reconciliationLabel(row)}${reconciliationMetric(row)}`}
                       >
                         {reconciliationLabel(row)}
                       </Link>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import BranchProfitChickenReconciliation from "../components/BranchProfitChickenReconciliation";
 import type { ChickenReconciliationReportDTO } from "../types";
@@ -144,6 +144,54 @@ describe("BranchProfitChickenReconciliation", () => {
     expect(screen.getByRole("button", { name: "Por día" })).toBeTruthy();
     fireEvent.click(screen.getByRole("switch"));
     expect(screen.getByText("Sin reporte POS")).toBeTruthy();
+  });
+
+  it("shows the failing sales variance in the daily status chip", () => {
+    renderSection({
+      report: report({
+        branches: [
+          {
+            branchId: 1,
+            branchName: "Norte",
+            posSales: 1000,
+            batchSales: 900,
+            salesDiff: -100,
+            salesVariancePct: 10,
+            posQuantity: 10,
+            batchQuantity: 10,
+            quantityDiff: 0,
+            quantityVariancePct: 0,
+            status: "DIFFERENCE",
+            variancePct: 10,
+            daysWithPosReport: 7,
+            daysWithBatchSales: 7,
+            expectedDays: 7,
+            daily: [
+              {
+                date: "2026-09-01",
+                posReported: true,
+                posSales: 1000,
+                batchSales: 900,
+                salesDiff: -100,
+                salesVariancePct: 10,
+                posQuantity: 10,
+                batchQuantity: 10,
+                quantityDiff: 0,
+                quantityVariancePct: 0,
+                status: "DIFFERENCE",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    fireEvent.click(screen.getByText("Ver días"));
+
+    const tables = screen.getAllByRole("table");
+    const dailyTable = tables[tables.length - 1];
+    expect(within(dailyTable).getByText("10.0%")).toBeTruthy();
+    expect(within(dailyTable).queryByText("0.0%")).toBeNull();
   });
 
   it("opens the source screens and handles the error state", () => {

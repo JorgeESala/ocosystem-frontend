@@ -31,6 +31,7 @@ export interface BranchesDashboardBranchDTO {
   chickenSales: number;
   otherProductsSales: number;
   chickenPosSales: number;
+  chickenComparableSales: number;
   posDays: number;
   chickenDays: number;
   mermaLossQuantity: number;

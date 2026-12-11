@@ -24,6 +24,7 @@ const row = (
   chickenSales: 500,
   otherProductsSales: 700,
   chickenPosSales: 490,
+  chickenComparableSales: 500,
   posDays: 7,
   chickenDays: 7,
   mermaLossQuantity: 2,
@@ -77,7 +78,7 @@ describe("BranchHealthTable", () => {
     );
 
     const link = screen.getByRole("link", {
-      name: "Ver conciliación de Norte",
+      name: /Ver conciliación de Norte/,
     });
     expect(link.getAttribute("href")).toBe(
       "/business/sucursales/profit?branches=1&start=2026-09-01&end=2026-09-07#conciliacion-pollo",

@@ -25,6 +25,7 @@ import { formatMXN } from "@/utils/moneyNumbers";
 import { formatHumanDate } from "@/utils/date.utils";
 import type {
   ChickenReconciliationBranchDTO,
+  ChickenReconciliationDailyDTO,
   ChickenReconciliationReportDTO,
   ChickenReconciliationStatus,
 } from "../types";
@@ -84,6 +85,34 @@ const resolveMetricTone = (
   if (status !== "DIFFERENCE") return resolveTone(status, variancePct);
   if (withinTolerance) return "ok";
   return (variancePct ?? 0) >= 5 ? "danger" : "warning";
+};
+
+const resolveDailyMetric = (
+  row: ChickenReconciliationDailyDTO,
+): { variancePct: number | null; tone: Tone } => {
+  if (row.status !== "DIFFERENCE") {
+    const variancePct = row.quantityVariancePct ?? row.salesVariancePct;
+    return { variancePct, tone: resolveTone(row.status, variancePct) };
+  }
+
+  const salesWithin = (row.salesVariancePct ?? 0) <= 1;
+  const maxQuantity = Math.max(row.posQuantity, row.batchQuantity);
+  const quantityTolerance = Math.max(1, maxQuantity * 0.01);
+  const quantityWithin =
+    row.quantityDiff == null || Math.abs(row.quantityDiff) <= quantityTolerance;
+  const failingVariances = [
+    salesWithin ? null : (row.salesVariancePct ?? 0),
+    quantityWithin ? null : (row.quantityVariancePct ?? 0),
+  ].filter((value): value is number => value != null);
+  const variancePct =
+    failingVariances.length > 0
+      ? Math.max(...failingVariances)
+      : (row.quantityVariancePct ?? row.salesVariancePct);
+
+  return {
+    variancePct,
+    tone: resolveMetricTone(row.status, variancePct, false),
+  };
 };
 
 const formatQuantity = (value: number) =>
@@ -500,6 +529,8 @@ export default function BranchProfitChickenReconciliation({
     selectedBranch?.daily ?? [],
     onlyDifferences,
   );
+  const hiddenMissingPosDays =
+    selectedBranch?.daily.filter((row) => !row.posReported).length ?? 0;
 
   return (
     <section
@@ -742,10 +773,8 @@ export default function BranchProfitChickenReconciliation({
                     </TableHead>
                     <TableBody className="divide-y divide-slate-800">
                       {dailyRows.map((row) => {
-                        const rowTone = resolveTone(
-                          row.status,
-                          row.quantityVariancePct ?? row.salesVariancePct,
-                        );
+                        const dailyMetric = resolveDailyMetric(row);
+                        const rowTone = dailyMetric.tone;
                         return (
                           <TableRow key={row.date}>
                             <TableCell className="whitespace-nowrap text-slate-200">
@@ -784,10 +813,7 @@ export default function BranchProfitChickenReconciliation({
                                   label={
                                     row.status === "MATCH"
                                       ? "Coincide"
-                                      : formatPct(
-                                          row.quantityVariancePct ??
-                                            row.salesVariancePct,
-                                        )
+                                      : formatPct(dailyMetric.variancePct)
                                   }
                                 />
                               ) : (
@@ -809,8 +835,15 @@ export default function BranchProfitChickenReconciliation({
                 </div>
               )}
               <p className="mt-2 text-[11px] text-slate-500">
-                Se excluyen las remesas de días sin reporte POS. Activa el
+                Se excluyen las remesas de días sin reporte POS. Desactiva el
                 interruptor para ver todos los días con movimiento.
+                {onlyDifferences && hiddenMissingPosDays > 0
+                  ? ` ${hiddenMissingPosDays} día${
+                      hiddenMissingPosDays === 1 ? "" : "s"
+                    } sin reporte POS queda${
+                      hiddenMissingPosDays === 1 ? "" : "n"
+                    } fuera de esta vista.`
+                  : ""}
               </p>
             </>
           )}
