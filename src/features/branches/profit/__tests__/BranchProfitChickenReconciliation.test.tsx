@@ -1,0 +1,157 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import BranchProfitChickenReconciliation from "../components/BranchProfitChickenReconciliation";
+import type { ChickenReconciliationReportDTO } from "../types";
+
+const report = (
+  overrides: Partial<ChickenReconciliationReportDTO> = {},
+): ChickenReconciliationReportDTO => ({
+  start: "2026-09-01",
+  end: "2026-09-07",
+  expectedDays: 7,
+  branches: [
+    {
+      branchId: 1,
+      branchName: "Norte",
+      posSales: 1000,
+      batchSales: 1000,
+      salesDiff: 0,
+      salesVariancePct: 0,
+      posQuantity: 10,
+      batchQuantity: 10,
+      quantityDiff: 0,
+      quantityVariancePct: 0,
+      status: "MATCH",
+      variancePct: 0,
+      daysWithPosReport: 7,
+      daysWithBatchSales: 7,
+      expectedDays: 7,
+      daily: [
+        {
+          date: "2026-09-01",
+          posReported: true,
+          posSales: 1000,
+          batchSales: 1000,
+          salesDiff: 0,
+          salesVariancePct: 0,
+          posQuantity: 10,
+          batchQuantity: 10,
+          quantityDiff: 0,
+          quantityVariancePct: 0,
+          status: "MATCH",
+        },
+      ],
+    },
+  ],
+  ...overrides,
+});
+
+const renderSection = (
+  props: Partial<
+    React.ComponentProps<typeof BranchProfitChickenReconciliation>
+  > = {},
+) =>
+  render(
+    <MemoryRouter>
+      <BranchProfitChickenReconciliation
+        slug="sucursales"
+        report={report()}
+        scopeLabel="01–07 sep 2026"
+        isLoading={false}
+        isError={false}
+        onRetry={vi.fn()}
+        {...props}
+      />
+    </MemoryRouter>,
+  );
+
+describe("BranchProfitChickenReconciliation", () => {
+  it("keeps the clean state collapsed and opens the branch detail on demand", () => {
+    renderSection();
+
+    expect(screen.getByText("Conciliación de pollo")).toBeTruthy();
+    expect(screen.getByText("Coincide")).toBeTruthy();
+    expect(screen.getAllByText("Pollos (pzas)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Ventas de pollo").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Por sucursal")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
+
+    expect(screen.getByText("Por sucursal")).toBeTruthy();
+    expect(screen.getAllByText("Norte").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Reportes 7/7 días").length).toBeGreaterThan(0);
+  });
+
+  it("auto-expands a quantity difference and shows the daily detail", () => {
+    renderSection({
+      report: report({
+        branches: [
+          {
+            branchId: 1,
+            branchName: "Norte",
+            posSales: 1000,
+            batchSales: 1000,
+            salesDiff: 0,
+            salesVariancePct: 0,
+            posQuantity: 10,
+            batchQuantity: 20,
+            quantityDiff: 10,
+            quantityVariancePct: 50,
+            status: "DIFFERENCE",
+            variancePct: 50,
+            daysWithPosReport: 7,
+            daysWithBatchSales: 7,
+            expectedDays: 7,
+            daily: [
+              {
+                date: "2026-09-01",
+                posReported: true,
+                posSales: 1000,
+                batchSales: 1000,
+                salesDiff: 0,
+                salesVariancePct: 0,
+                posQuantity: 10,
+                batchQuantity: 20,
+                quantityDiff: 10,
+                quantityVariancePct: 50,
+                status: "DIFFERENCE",
+              },
+              {
+                date: "2026-09-02",
+                posReported: false,
+                posSales: 0,
+                batchSales: 200,
+                salesDiff: null,
+                salesVariancePct: null,
+                posQuantity: 0,
+                batchQuantity: 5,
+                quantityDiff: null,
+                quantityVariancePct: null,
+                status: "INCOMPLETE",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    expect(screen.getByText(/Diferencia en piezas/)).toBeTruthy();
+    expect(screen.getByText("Por sucursal")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("Ver días"));
+
+    expect(screen.getByRole("button", { name: "Por día" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch"));
+    expect(screen.getByText("Sin reporte POS")).toBeTruthy();
+  });
+
+  it("opens the source screens and handles the error state", () => {
+    const onRetry = vi.fn();
+    renderSection({ report: null, isError: true, onRetry });
+
+    expect(screen.getByText(/No se pudo cargar la conciliación/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});

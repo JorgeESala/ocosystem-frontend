@@ -6,4 +6,14 @@ export const branchProfitKeys = {
       "report",
       { branchIds, startDate, endDate },
     ] as const,
+  chickenReconciliation: (
+    branchIds: number[],
+    startDate: string,
+    endDate: string,
+  ) =>
+    [
+      ...branchProfitKeys.all,
+      "chicken-reconciliation",
+      { branchIds, startDate, endDate },
+    ] as const,
 };

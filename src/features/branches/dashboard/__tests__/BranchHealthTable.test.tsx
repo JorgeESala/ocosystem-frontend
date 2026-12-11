@@ -31,6 +31,10 @@ const row = (
   trimmedDays: 0,
   reconciliationStatus: "MATCH",
   chickenVariancePct: 0,
+  salesVariancePct: 0,
+  quantityVariancePct: 0,
+  chickenPosQuantity: 0,
+  chickenBatchQuantity: 0,
   ...overrides,
 });
 
@@ -57,8 +61,27 @@ describe("BranchHealthTable", () => {
     expect(screen.getByText("Sur")).toBeTruthy();
     expect(screen.getByText("7/7")).toBeTruthy();
     expect(screen.getByText("3/7")).toBeTruthy();
-    expect(screen.getByText("OK")).toBeTruthy();
+    expect(screen.getByText("Coincide")).toBeTruthy();
     expect(screen.getByText("Diferencia 8.1%")).toBeTruthy();
+  });
+
+  it("links the reconciliation status to the profit detail with scope", () => {
+    renderTable(
+      <BranchHealthTable
+        rows={[row()]}
+        expectedDays={7}
+        slug="sucursales"
+        startDate="2026-09-01"
+        endDate="2026-09-07"
+      />,
+    );
+
+    const link = screen.getByRole("link", {
+      name: "Ver conciliación de Norte",
+    });
+    expect(link.getAttribute("href")).toBe(
+      "/business/sucursales/profit?branches=1&start=2026-09-01&end=2026-09-07#conciliacion-pollo",
+    );
   });
 
   it("marks rows whose comparison excludes missing days", () => {
