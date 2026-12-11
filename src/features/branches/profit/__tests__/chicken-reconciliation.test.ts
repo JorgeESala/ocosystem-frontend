@@ -46,6 +46,7 @@ const branch = (
   daysWithPosReport: 7,
   daysWithBatchSales: 7,
   expectedDays: 7,
+  missingDates: [],
   daily: [daily()],
   ...overrides,
 });
@@ -127,10 +128,17 @@ describe("chicken reconciliation utils", () => {
         status: "DIFFERENCE",
         salesDiff: -20,
       }),
+      daily({
+        date: "2026-09-03",
+        posReported: false,
+        status: "INCOMPLETE",
+        salesDiff: null,
+        quantityDiff: null,
+      }),
     ];
 
-    expect(filterDailyRows(rows, true)).toHaveLength(1);
-    expect(filterDailyRows(rows, false)).toHaveLength(2);
+    expect(filterDailyRows(rows, true)).toHaveLength(2);
+    expect(filterDailyRows(rows, false)).toHaveLength(3);
   });
 
   it("uses the larger total as the variance denominator", () => {

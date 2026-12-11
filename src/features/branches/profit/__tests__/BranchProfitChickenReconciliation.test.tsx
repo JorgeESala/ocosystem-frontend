@@ -27,6 +27,7 @@ const report = (
       daysWithPosReport: 7,
       daysWithBatchSales: 7,
       expectedDays: 7,
+      missingDates: [],
       daily: [
         {
           date: "2026-09-01",
@@ -103,6 +104,7 @@ describe("BranchProfitChickenReconciliation", () => {
             daysWithPosReport: 7,
             daysWithBatchSales: 7,
             expectedDays: 7,
+            missingDates: [],
             daily: [
               {
                 date: "2026-09-01",
@@ -142,8 +144,62 @@ describe("BranchProfitChickenReconciliation", () => {
     fireEvent.click(screen.getByText("Ver días"));
 
     expect(screen.getByRole("button", { name: "Por día" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("switch"));
-    expect(screen.getByText("Sin reporte POS")).toBeTruthy();
+    expect(screen.getByText("Sin reporte POS · excluido")).toBeTruthy();
+  });
+
+  it("surfaces a missing POS report even when the comparable data matches", () => {
+    renderSection({
+      report: report({
+        branches: [
+          {
+            branchId: 1,
+            branchName: "Norte",
+            posSales: 1000,
+            batchSales: 1000,
+            salesDiff: 0,
+            salesVariancePct: 0,
+            posQuantity: 10,
+            batchQuantity: 10,
+            quantityDiff: 0,
+            quantityVariancePct: 0,
+            status: "MATCH",
+            variancePct: 0,
+            daysWithPosReport: 6,
+            daysWithBatchSales: 7,
+            expectedDays: 7,
+            missingDates: ["2026-09-06"],
+            daily: [
+              {
+                date: "2026-09-06",
+                posReported: false,
+                posSales: 0,
+                batchSales: 200,
+                salesDiff: null,
+                salesVariancePct: null,
+                posQuantity: 0,
+                batchQuantity: 5,
+                quantityDiff: null,
+                quantityVariancePct: null,
+                status: "INCOMPLETE",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    expect(screen.getByText(/Falta el reporte POS del/)).toBeTruthy();
+    expect(screen.getByText("Por sucursal")).toBeTruthy();
+
+    const uploadLinks = screen.getAllByRole("link", { name: /Subir/ });
+    expect(
+      uploadLinks.some((link) =>
+        link.getAttribute("href")?.includes("branch=1"),
+      ),
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Por día" }));
+    expect(screen.getByText("Días sin reporte POS")).toBeTruthy();
   });
 
   it("shows the failing sales variance in the daily status chip", () => {
@@ -166,6 +222,7 @@ describe("BranchProfitChickenReconciliation", () => {
             daysWithPosReport: 7,
             daysWithBatchSales: 7,
             expectedDays: 7,
+            missingDates: [],
             daily: [
               {
                 date: "2026-09-01",

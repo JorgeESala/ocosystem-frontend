@@ -74,6 +74,7 @@ export interface ChickenReconciliationBranchDTO {
   daysWithPosReport: number;
   daysWithBatchSales: number;
   expectedDays: number;
+  missingDates: string[];
   daily: ChickenReconciliationDailyDTO[];
 }
 

@@ -49,6 +49,7 @@ const dashboardDto = {
     quantityVariancePct: 0,
     chickenPosQuantity: 0,
     chickenBatchQuantity: 0,
+    missingPosDates: [],
     posDays: 0,
     chickenDays: 0,
     mermaLossQuantity: 0,

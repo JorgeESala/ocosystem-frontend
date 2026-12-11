@@ -78,6 +78,7 @@ vi.mock("../api/branch-profit.queries", () => ({
           daysWithPosReport: 7,
           daysWithBatchSales: 7,
           expectedDays: 7,
+          missingDates: [],
           daily: [],
         },
       ],

@@ -100,7 +100,9 @@ export const filterDailyRows = (
   rows: ChickenReconciliationDailyDTO[],
   onlyDifferences: boolean,
 ): ChickenReconciliationDailyDTO[] =>
-  onlyDifferences ? rows.filter((row) => row.status === "DIFFERENCE") : rows;
+  onlyDifferences
+    ? rows.filter((row) => row.status === "DIFFERENCE" || !row.posReported)
+    : rows;
 
 export const firstComparableBranch = (
   branches: ChickenReconciliationBranchDTO[],

@@ -34,6 +34,7 @@ export interface BranchesDashboardBranchDTO {
   chickenComparableSales: number;
   posDays: number;
   chickenDays: number;
+  missingPosDates: string[];
   mermaLossQuantity: number;
   reconciliationStatus: ReconciliationStatus;
   chickenVariancePct: number | null;

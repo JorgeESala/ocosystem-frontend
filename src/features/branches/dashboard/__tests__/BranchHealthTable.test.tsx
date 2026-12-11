@@ -36,6 +36,7 @@ const row = (
   quantityVariancePct: 0,
   chickenPosQuantity: 0,
   chickenBatchQuantity: 0,
+  missingPosDates: [],
   ...overrides,
 });
 
@@ -64,6 +65,22 @@ describe("BranchHealthTable", () => {
     expect(screen.getByText("3/7")).toBeTruthy();
     expect(screen.getByText("Coincide")).toBeTruthy();
     expect(screen.getByText("Diferencia 8.1%")).toBeTruthy();
+  });
+
+  it("shows missing report coverage with a direct upload link", () => {
+    renderTable(
+      <BranchHealthTable
+        rows={[row({ posDays: 6, missingPosDates: ["2026-09-06"] })]}
+        expectedDays={7}
+        slug="sucursales"
+      />,
+    );
+
+    const upload = screen.getByRole("link", { name: /Falta 1 reporte/ });
+    expect(upload.getAttribute("href")).toBe(
+      "/business/sucursales/reports?tab=importar&branch=1",
+    );
+    expect(screen.getAllByText(/6\/7/).length).toBeGreaterThan(0);
   });
 
   it("links the reconciliation status to the profit detail with scope", () => {

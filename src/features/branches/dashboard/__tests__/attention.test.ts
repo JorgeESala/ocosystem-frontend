@@ -51,6 +51,7 @@ const branch = (
   quantityVariancePct: 0,
   chickenPosQuantity: 0,
   chickenBatchQuantity: 0,
+  missingPosDates: [],
   comparisonTrimmed: false,
   trimmedDays: 0,
   ...overrides,
