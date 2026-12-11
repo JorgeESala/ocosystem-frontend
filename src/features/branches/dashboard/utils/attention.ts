@@ -63,8 +63,8 @@ export const buildAttentionItems = ({
     : null;
   const profitScope = (branchId: number) =>
     periodStart && periodEnd
-      ? `/business/${slug}/profit?${buildScopeSearch([branchId], periodStart, periodEnd)}`
-      : `/business/${slug}/profit`;
+      ? `/business/${slug}/profit?${buildScopeSearch([branchId], periodStart, periodEnd)}#conciliacion-pollo`
+      : `/business/${slug}/profit#conciliacion-pollo`;
 
   for (const branch of dashboard?.branches ?? []) {
     const missingDays =
@@ -88,6 +88,10 @@ export const buildAttentionItems = ({
 
     if (branch.reconciliationStatus === "DIFFERENCE") {
       const variance = branch.chickenVariancePct ?? 0;
+      const metric =
+        (branch.quantityVariancePct ?? 0) > (branch.salesVariancePct ?? 0)
+          ? "piezas"
+          : "ventas";
       items.push({
         id: `CHICKEN_DIFFERENCE-${branch.branchId}`,
         kind: "CHICKEN_DIFFERENCE",
@@ -95,7 +99,7 @@ export const buildAttentionItems = ({
         branchId: branch.branchId,
         branchName: branch.branchName,
         title: "Diferencia de pollo entre fuentes",
-        detail: `${variance.toFixed(1)}% entre Subir reporte y Entradas y ventas`,
+        detail: `${variance.toFixed(1)}% en ${metric} entre Subir reporte y Entradas y ventas`,
         to: profitScope(branch.branchId),
       });
     }
@@ -212,7 +216,12 @@ const scopedGroupLink = (
     params.append("start", ctx.start);
     params.append("end", ctx.end);
   }
-  return `${route}?${params.toString()}`;
+  const hash =
+    items[0].kind === "CHICKEN_DIFFERENCE" ||
+    items[0].kind === "CHICKEN_INCOMPLETE"
+      ? "#conciliacion-pollo"
+      : "";
+  return `${route}?${params.toString()}${hash}`;
 };
 
 const groupLink = (items: AttentionItem[]): string | null => {

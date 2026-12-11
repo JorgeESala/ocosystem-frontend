@@ -56,6 +56,37 @@ vi.mock("../api/branch-profit.queries", () => ({
       isError: false,
     };
   },
+  useChickenReconciliation: () => ({
+    data: {
+      start: "2026-09-01",
+      end: "2026-09-07",
+      expectedDays: 7,
+      branches: [
+        {
+          branchId: 1,
+          branchName: "Norte",
+          posSales: 1000,
+          batchSales: 1000,
+          salesDiff: 0,
+          salesVariancePct: 0,
+          posQuantity: 10,
+          batchQuantity: 10,
+          quantityDiff: 0,
+          quantityVariancePct: 0,
+          status: "MATCH",
+          variancePct: 0,
+          daysWithPosReport: 7,
+          daysWithBatchSales: 7,
+          expectedDays: 7,
+          missingDates: [],
+          daily: [],
+        },
+      ],
+    },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
 }));
 
 vi.mock("@/features/branches/expenses/api/branch-expenses.queries", () => ({
@@ -66,46 +97,25 @@ vi.mock("@/features/branches/expenses/api/branch-expenses.queries", () => ({
   }),
 }));
 
-vi.mock(
-  "@/features/branches/cash-receipts/api/cashReceipts.queries",
-  () => ({
-    usePendingCashReceipts: () => ({
-      data: {
-        asOf: "2026-09-07",
-        branches: [
-          {
-            branchId: 1,
-            branchName: "Norte",
-            pendingDayCount: 1,
-            previousBalance: 0,
-          },
-        ],
-        totalExpectedPending: 100,
-        totalPreviousBalance: 0,
-        totalPending: 100,
-        totalMissingReportDays: 1,
-      },
-      isLoading: false,
-      isError: false,
-    }),
-  }),
-);
-
-vi.mock("../api/useImportedSalesByBranches", () => ({
-  useImportedSalesByBranches: () => ({
-    byBranch: [],
-    dailyTotalsByBranch: new Map(),
-    dailyMatadosByBranch: new Map(),
+vi.mock("@/features/branches/cash-receipts/api/cashReceipts.queries", () => ({
+  usePendingCashReceipts: () => ({
+    data: {
+      asOf: "2026-09-07",
+      branches: [
+        {
+          branchId: 1,
+          branchName: "Norte",
+          pendingDayCount: 1,
+          previousBalance: 0,
+        },
+      ],
+      totalExpectedPending: 100,
+      totalPreviousBalance: 0,
+      totalPending: 100,
+      totalMissingReportDays: 1,
+    },
     isLoading: false,
     isError: false,
-  }),
-}));
-
-vi.mock("../api/useBatchSalesByDateRange", () => ({
-  useBatchSalesByDateRange: () => ({
-    dailyTotals: new Map(),
-    dailyQuantityByDate: new Map(),
-    dailyQuantityByBranch: new Map(),
   }),
 }));
 
@@ -181,9 +191,7 @@ describe("BranchProfitReportPage scope params", () => {
     );
 
     expect(await screen.findByText(/Resumen Ejecutivo/)).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: /Generar reporte/ }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: /Generar reporte/ }));
 
     await waitFor(() => {
       const location = screen.getByTestId("location").textContent ?? "";
@@ -210,7 +218,9 @@ describe("BranchProfitReportPage scope params", () => {
     renderPage("/business/sucursales/profit");
 
     await waitFor(() =>
-      expect(mocks.reportCalls.find((filters) => filters !== null)).toBeTruthy(),
+      expect(
+        mocks.reportCalls.find((filters) => filters !== null),
+      ).toBeTruthy(),
     );
     const restored = mocks.reportCalls.find((filters) => filters !== null);
     expect(restored?.branchIds).toEqual([1]);

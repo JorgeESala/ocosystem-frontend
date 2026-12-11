@@ -16,11 +16,15 @@ import { useReportBranches } from "@/features/branches/branch/reportBranches.que
 import ExcludedBranchesNote from "@/components/ExcludedBranchesNote";
 import { formatDateRange, getLastDays } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
+import BranchProfitChickenReconciliation from "../components/BranchProfitChickenReconciliation";
 import BranchProfitEmptyState from "../components/BranchProfitEmptyState";
 import BranchProfitFilters from "../components/BranchProfitFilters";
 import BranchProfitSummary from "../components/BranchProfitSummary";
 import { parseScopeParams } from "@/utils/scopeParams";
-import { useBranchProfitReport } from "../api/branch-profit.queries";
+import {
+  useBranchProfitReport,
+  useChickenReconciliation,
+} from "../api/branch-profit.queries";
 import { usePendingCashReceipts } from "@/features/branches/cash-receipts/api/cashReceipts.queries";
 import type { BranchProfitFilters as BranchProfitFiltersDTO } from "../types";
 import { buildBranchProfitSummary } from "../utils/profit-summary";
@@ -76,10 +80,7 @@ export default function BranchProfitReportPage() {
     setStartDate(filters.startDate);
     setEndDate(filters.endDate);
     setActiveFilters(filters);
-    sessionStorage.setItem(
-      filtersStorageKey,
-      serializeProfitFilters(filters),
-    );
+    sessionStorage.setItem(filtersStorageKey, serializeProfitFilters(filters));
   }, [loadingBranches, branches, searchParams, filtersStorageKey]);
 
   useEffect(() => {
@@ -92,6 +93,7 @@ export default function BranchProfitReportPage() {
   }, [excluded]);
 
   const reportQuery = useBranchProfitReport(activeFilters);
+  const reconciliationQuery = useChickenReconciliation(activeFilters);
   const report = reportQuery.data ?? null;
   const pendingQuery = usePendingCashReceipts(activeFilters?.branchIds ?? []);
   const pending = pendingQuery.data;
@@ -158,10 +160,7 @@ export default function BranchProfitReportPage() {
     };
     setActiveFilters(filters);
     setSearchParams(buildProfitScopeParams(filters), { replace: true });
-    sessionStorage.setItem(
-      filtersStorageKey,
-      serializeProfitFilters(filters),
-    );
+    sessionStorage.setItem(filtersStorageKey, serializeProfitFilters(filters));
   };
 
   const handleClearFilters = () => {
@@ -229,6 +228,15 @@ export default function BranchProfitReportPage() {
         </Alert>
       ) : report ? (
         <>
+          <BranchProfitChickenReconciliation
+            slug={slug ?? "sucursales"}
+            report={reconciliationQuery.data ?? null}
+            scopeLabel={scopeLabel}
+            isLoading={reconciliationQuery.isLoading}
+            isError={reconciliationQuery.isError}
+            onRetry={() => void reconciliationQuery.refetch()}
+          />
+
           <BranchProfitSummary
             summary={summary}
             scopeLabel={scopeLabel}

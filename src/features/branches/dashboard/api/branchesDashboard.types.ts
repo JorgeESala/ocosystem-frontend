@@ -31,11 +31,17 @@ export interface BranchesDashboardBranchDTO {
   chickenSales: number;
   otherProductsSales: number;
   chickenPosSales: number;
+  chickenComparableSales: number;
   posDays: number;
   chickenDays: number;
+  missingPosDates: string[];
   mermaLossQuantity: number;
   reconciliationStatus: ReconciliationStatus;
   chickenVariancePct: number | null;
+  salesVariancePct: number | null;
+  quantityVariancePct: number | null;
+  chickenPosQuantity: number;
+  chickenBatchQuantity: number;
   comparisonTrimmed: boolean;
   trimmedDays: number;
 }

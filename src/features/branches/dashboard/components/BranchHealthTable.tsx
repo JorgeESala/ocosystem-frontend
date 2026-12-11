@@ -6,27 +6,35 @@ import {
   TableHead,
   TableHeadCell,
   TableRow,
+  Tooltip,
 } from "flowbite-react";
 import { Link, useNavigate } from "react-router-dom";
 import { HiExclamationCircle } from "react-icons/hi";
+import { InfoTip } from "@/components/InfoTip";
 import { deltaPct } from "@/features/branches/reports/utils/consolidatedMetrics";
 import DeltaWithValues from "./DeltaWithValues";
-import { formatMXNCompact } from "@/utils/moneyNumbers";
+import { formatMXN, formatMXNCompact } from "@/utils/moneyNumbers";
+import { formatHumanDate } from "@/utils/date.utils";
 import type { BranchesDashboardBranchDTO } from "../api/branchesDashboard.types";
 
 interface Props {
   rows: BranchesDashboardBranchDTO[];
   expectedDays: number;
   slug: string;
+  startDate?: string;
+  endDate?: string;
   isLoading?: boolean;
   isError?: boolean;
   onRetry?: () => void;
 }
 
+const formatQuantity = (value: number) =>
+  value.toLocaleString("es-MX", { maximumFractionDigits: 2 });
+
 const reconciliationLabel = (row: BranchesDashboardBranchDTO): string => {
   switch (row.reconciliationStatus) {
     case "MATCH":
-      return "OK";
+      return "Coincide";
     case "DIFFERENCE":
       return `Diferencia ${(row.chickenVariancePct ?? 0).toFixed(1)}%`;
     case "INCOMPLETE":
@@ -41,7 +49,9 @@ const reconciliationClass = (row: BranchesDashboardBranchDTO): string => {
     case "MATCH":
       return "text-emerald-300";
     case "DIFFERENCE":
-      return "text-amber-300";
+      return (row.chickenVariancePct ?? 0) >= 5
+        ? "text-rose-300"
+        : "text-amber-300";
     case "INCOMPLETE":
       return "text-slate-400";
     default:
@@ -49,10 +59,68 @@ const reconciliationClass = (row: BranchesDashboardBranchDTO): string => {
   }
 };
 
+const reconciliationMetric = (row: BranchesDashboardBranchDTO): string => {
+  if (row.reconciliationStatus !== "DIFFERENCE") return "";
+  const quantityVariance = row.quantityVariancePct ?? 0;
+  const salesVariance = row.salesVariancePct ?? 0;
+  if (quantityVariance > salesVariance) return " · piezas";
+  return " · ventas";
+};
+
+const ReconciliationTooltip = ({
+  row,
+  expectedDays,
+}: {
+  row: BranchesDashboardBranchDTO;
+  expectedDays: number;
+}) => {
+  const comparableSales = row.chickenComparableSales ?? row.chickenSales;
+  const batchQuantity = row.chickenBatchQuantity ?? 0;
+  const posQuantity = row.chickenPosQuantity ?? 0;
+  const missingDates = row.missingPosDates ?? [];
+
+  return (
+    <div className="max-w-xs space-y-1 text-left text-xs">
+      <p className="font-semibold text-white">Conciliación de pollo</p>
+      <p>
+        Subir reporte: {formatMXN(row.chickenPosSales)} ·{" "}
+        {formatQuantity(posQuantity)} pzas
+      </p>
+      <p>
+        Entradas y Ventas: {formatMXN(comparableSales)} ·{" "}
+        {formatQuantity(batchQuantity)} pzas
+      </p>
+      <p>
+        Diferencia: {formatMXN(comparableSales - row.chickenPosSales)} ·{" "}
+        {formatQuantity(batchQuantity - posQuantity)} pzas
+      </p>
+      <p className="text-slate-400">
+        Reportes: {row.posDays}/{expectedDays} días · Remesas: {row.chickenDays}{" "}
+        días
+      </p>
+      {missingDates.length > 0 && (
+        <p className="font-semibold text-amber-300">
+          Falta reporte:{" "}
+          {missingDates
+            .map((date) => formatHumanDate(date, "short"))
+            .join(", ")}
+        </p>
+      )}
+      <p className="text-slate-400">
+        {row.reconciliationStatus === "INCOMPLETE"
+          ? "Falta una de las dos fuentes para comparar."
+          : "Se excluyen remesas de días sin reporte POS."}
+      </p>
+    </div>
+  );
+};
+
 export default function BranchHealthTable({
   rows,
   expectedDays,
   slug,
+  startDate,
+  endDate,
   isLoading = false,
   isError = false,
   onRetry,
@@ -61,6 +129,14 @@ export default function BranchHealthTable({
 
   const openBranchReport = (branchId: number) => {
     navigate(`/business/${slug}/reports?branch=${branchId}`);
+  };
+
+  const reconciliationTo = (branchId: number) => {
+    const params = new URLSearchParams();
+    params.set("branches", String(branchId));
+    if (startDate) params.set("start", startDate);
+    if (endDate) params.set("end", endDate);
+    return `/business/${slug}/profit?${params.toString()}#conciliacion-pollo`;
   };
   if (isError) {
     return (
@@ -110,74 +186,138 @@ export default function BranchHealthTable({
                 <TableHeadCell>Pollo</TableHeadCell>
                 <TableHeadCell>Otros</TableHeadCell>
                 <TableHeadCell>Reportes</TableHeadCell>
-                <TableHeadCell>Conciliación</TableHeadCell>
+                <TableHeadCell>
+                  <span className="inline-flex items-center gap-1">
+                    Conciliación pollo
+                    <InfoTip title="Conciliación de pollo">
+                      Compara las ventas y piezas de pollo de Subir reporte
+                      contra las registradas en Entradas y Ventas. Se excluyen
+                      las remesas de días sin reporte POS. Se considera
+                      coincidencia una diferencia de hasta 1% (o 1 pieza).
+                    </InfoTip>
+                  </span>
+                </TableHeadCell>
                 <TableHeadCell>Pérdida neta (merma)</TableHeadCell>
               </TableRow>
             </TableHead>
             <TableBody className="divide-y divide-slate-800">
-              {rows.map((row) => (
-                <TableRow
-                  key={row.branchId}
-                  className="cursor-pointer bg-transparent hover:bg-slate-800/60"
-                  onClick={() => openBranchReport(row.branchId)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      openBranchReport(row.branchId);
-                    }
-                  }}
-                  tabIndex={0}
-                >
-                  <TableCell className="font-medium text-white">
-                    <Link
-                      to={`/business/${slug}/reports?branch=${row.branchId}`}
-                      className="hover:text-blue-300 hover:underline"
-                    >
-                      {row.branchName}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-slate-200">
-                    {formatMXNCompact(row.totalSales)}
-                  </TableCell>
-                  <TableCell>
-                    <DeltaWithValues
-                      value={deltaPct(row.totalSales, row.previousTotalSales)}
-                      current={row.totalSales}
-                      previous={row.previousTotalSales}
-                      trimmedDays={row.comparisonTrimmed ? row.trimmedDays : 0}
-                      suffix=""
-                    />
-                    {row.comparisonTrimmed && (
-                      <span
-                        title="Esta comparativa excluye los días sin reporte y los mismos días de la semana del periodo anterior"
-                        className="mt-0.5 block text-[10px] font-semibold text-amber-300"
-                      >
-                        sin {row.trimmedDays}{" "}
-                        {row.trimmedDays === 1 ? "día" : "días"}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-slate-300">
-                    {formatMXNCompact(row.chickenSales)}
-                  </TableCell>
-                  <TableCell className="text-slate-300">
-                    {formatMXNCompact(row.otherProductsSales)}
-                  </TableCell>
-                  <TableCell className="text-slate-300">
-                    {row.posDays}/{expectedDays}
-                  </TableCell>
-                  <TableCell
-                    className={`font-medium ${reconciliationClass(row)}`}
+              {rows.map((row) => {
+                const missingCount = row.missingPosDates?.length ?? 0;
+                return (
+                  <TableRow
+                    key={row.branchId}
+                    className="cursor-pointer bg-transparent hover:bg-slate-800/60"
+                    onClick={() => openBranchReport(row.branchId)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        openBranchReport(row.branchId);
+                      }
+                    }}
+                    tabIndex={0}
                   >
-                    {reconciliationLabel(row)}
-                  </TableCell>
-                  <TableCell className="text-slate-300">
-                    {row.mermaLossQuantity.toLocaleString("es-MX", {
-                      maximumFractionDigits: 1,
-                    })}
-                  </TableCell>
-                </TableRow>
-              ))}
+                    <TableCell className="font-medium text-white">
+                      <Link
+                        to={`/business/${slug}/reports?branch=${row.branchId}`}
+                        className="hover:text-blue-300 hover:underline"
+                      >
+                        {row.branchName}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-slate-200">
+                      {formatMXNCompact(row.totalSales)}
+                    </TableCell>
+                    <TableCell>
+                      <DeltaWithValues
+                        value={deltaPct(row.totalSales, row.previousTotalSales)}
+                        current={row.totalSales}
+                        previous={row.previousTotalSales}
+                        trimmedDays={
+                          row.comparisonTrimmed ? row.trimmedDays : 0
+                        }
+                        suffix=""
+                      />
+                      {row.comparisonTrimmed && (
+                        <span
+                          title="Esta comparativa excluye los días sin reporte y los mismos días de la semana del periodo anterior"
+                          className="mt-0.5 block text-[10px] font-semibold text-amber-300"
+                        >
+                          sin {row.trimmedDays}{" "}
+                          {row.trimmedDays === 1 ? "día" : "días"}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-slate-300">
+                      {formatMXNCompact(row.chickenSales)}
+                    </TableCell>
+                    <TableCell className="text-slate-300">
+                      {formatMXNCompact(row.otherProductsSales)}
+                    </TableCell>
+                    <TableCell
+                      className={
+                        missingCount > 0
+                          ? "font-semibold text-amber-300"
+                          : "text-slate-300"
+                      }
+                      title={
+                        missingCount > 0
+                          ? `Falta el reporte de: ${row.missingPosDates
+                              .map((date) => formatHumanDate(date, "long"))
+                              .join(", ")}`
+                          : undefined
+                      }
+                    >
+                      {row.posDays}/{expectedDays}
+                      {missingCount > 0 ? " ⚠" : ""}
+                    </TableCell>
+                    <TableCell
+                      className={`font-medium ${reconciliationClass(row)}`}
+                    >
+                      <Tooltip
+                        content={
+                          <ReconciliationTooltip
+                            row={row}
+                            expectedDays={expectedDays}
+                          />
+                        }
+                        placement="top"
+                        className="max-w-xs"
+                      >
+                        <Link
+                          to={reconciliationTo(row.branchId)}
+                          onClick={(event) => event.stopPropagation()}
+                          onKeyDown={(event) => event.stopPropagation()}
+                          className="underline decoration-dotted underline-offset-2"
+                          aria-label={`Ver conciliación de ${row.branchName}: ${reconciliationLabel(row)}${reconciliationMetric(row)}`}
+                        >
+                          {reconciliationLabel(row)}
+                        </Link>
+                      </Tooltip>
+                      {reconciliationMetric(row) && (
+                        <span className="ml-1 text-[10px] font-normal text-slate-500">
+                          {reconciliationMetric(row)}
+                        </span>
+                      )}
+                      {missingCount > 0 && (
+                        <Link
+                          to={`/business/${slug}/reports?tab=importar&branch=${row.branchId}`}
+                          onClick={(event) => event.stopPropagation()}
+                          onKeyDown={(event) => event.stopPropagation()}
+                          className="mt-1 block text-[10px] font-semibold text-amber-300 hover:text-amber-200"
+                        >
+                          Falta {missingCount}{" "}
+                          {missingCount === 1 ? "reporte" : "reportes"} · Subir
+                        </Link>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-slate-300">
+                      {row.mermaLossQuantity.toLocaleString("es-MX", {
+                        maximumFractionDigits: 1,
+                      })}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>

@@ -171,7 +171,7 @@ describe("groupAttentionItems", () => {
 
     expect(groups).toHaveLength(1);
     expect(groups[0].to).toBe(
-      "/business/sucursales/profit?branches=2%2C5&start=2026-09-01&end=2026-09-07",
+      "/business/sucursales/profit?branches=2%2C5&start=2026-09-01&end=2026-09-07#conciliacion-pollo",
     );
   });
 

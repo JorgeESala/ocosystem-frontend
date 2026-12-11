@@ -15,3 +15,20 @@ export const useBranchProfitReport = (filters: BranchProfitFilters | null) =>
     queryFn: () => branchProfitApi.getReport(filters!),
     enabled: Boolean(filters && filters.branchIds.length > 0),
   });
+
+export const useChickenReconciliation = (filters: BranchProfitFilters | null) =>
+  useQuery({
+    queryKey: filters
+      ? branchProfitKeys.chickenReconciliation(
+          [...filters.branchIds].sort((a, b) => a - b),
+          filters.startDate.toISOString(),
+          filters.endDate.toISOString(),
+        )
+      : ([
+          ...branchProfitKeys.all,
+          "chicken-reconciliation",
+          "disabled",
+        ] as const),
+    queryFn: () => branchProfitApi.getChickenReconciliation(filters!),
+    enabled: Boolean(filters && filters.branchIds.length > 0),
+  });
