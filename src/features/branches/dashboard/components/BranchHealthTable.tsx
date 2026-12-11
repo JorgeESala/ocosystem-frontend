@@ -72,32 +72,38 @@ const ReconciliationTooltip = ({
 }: {
   row: BranchesDashboardBranchDTO;
   expectedDays: number;
-}) => (
-  <div className="max-w-xs space-y-1 text-left text-xs">
-    <p className="font-semibold text-white">Conciliación de pollo</p>
-    <p>
-      Subir reporte: {formatMXN(row.chickenPosSales)} ·{" "}
-      {formatQuantity(row.chickenPosQuantity)} pzas
-    </p>
-    <p>
-      Entradas y Ventas: {formatMXN(row.chickenComparableSales)} ·{" "}
-      {formatQuantity(row.chickenBatchQuantity)} pzas
-    </p>
-    <p>
-      Diferencia: {formatMXN(row.chickenComparableSales - row.chickenPosSales)}{" "}
-      · {formatQuantity(row.chickenBatchQuantity - row.chickenPosQuantity)} pzas
-    </p>
-    <p className="text-slate-400">
-      Reportes: {row.posDays}/{expectedDays} días · Remesas: {row.chickenDays}{" "}
-      días
-    </p>
-    <p className="text-slate-400">
-      {row.reconciliationStatus === "INCOMPLETE"
-        ? "Falta una de las dos fuentes para comparar."
-        : "Se excluyen remesas de días sin reporte POS."}
-    </p>
-  </div>
-);
+}) => {
+  const comparableSales = row.chickenComparableSales ?? row.chickenSales;
+  const batchQuantity = row.chickenBatchQuantity ?? 0;
+  const posQuantity = row.chickenPosQuantity ?? 0;
+
+  return (
+    <div className="max-w-xs space-y-1 text-left text-xs">
+      <p className="font-semibold text-white">Conciliación de pollo</p>
+      <p>
+        Subir reporte: {formatMXN(row.chickenPosSales)} ·{" "}
+        {formatQuantity(posQuantity)} pzas
+      </p>
+      <p>
+        Entradas y Ventas: {formatMXN(comparableSales)} ·{" "}
+        {formatQuantity(batchQuantity)} pzas
+      </p>
+      <p>
+        Diferencia: {formatMXN(comparableSales - row.chickenPosSales)} ·{" "}
+        {formatQuantity(batchQuantity - posQuantity)} pzas
+      </p>
+      <p className="text-slate-400">
+        Reportes: {row.posDays}/{expectedDays} días · Remesas: {row.chickenDays}{" "}
+        días
+      </p>
+      <p className="text-slate-400">
+        {row.reconciliationStatus === "INCOMPLETE"
+          ? "Falta una de las dos fuentes para comparar."
+          : "Se excluyen remesas de días sin reporte POS."}
+      </p>
+    </div>
+  );
+};
 
 export default function BranchHealthTable({
   rows,
