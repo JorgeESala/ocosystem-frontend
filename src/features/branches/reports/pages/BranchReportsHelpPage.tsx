@@ -20,8 +20,8 @@ export default function BranchReportsHelpPage() {
               Cómo leer los reportes de sucursales
             </h1>
             <p className="text-sm text-gray-400">
-              Guía para entender el consolidado, el ranking, el catálogo de
-              productos y las comparaciones por periodo.
+              Guía para entender el consolidado, el resumen por sucursal, el
+              catálogo de productos y las comparaciones por periodo.
             </p>
           </div>
           <Link to={`/business/${slug}/reports`}>
