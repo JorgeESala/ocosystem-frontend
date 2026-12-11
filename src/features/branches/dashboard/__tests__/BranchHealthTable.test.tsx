@@ -36,6 +36,7 @@ const row = (
   quantityVariancePct: 0,
   chickenPosQuantity: 0,
   chickenBatchQuantity: 0,
+  missingPosDates: [],
   ...overrides,
 });
 
@@ -64,6 +65,55 @@ describe("BranchHealthTable", () => {
     expect(screen.getByText("3/7")).toBeTruthy();
     expect(screen.getByText("Coincide")).toBeTruthy();
     expect(screen.getByText("Diferencia 8.1%")).toBeTruthy();
+  });
+
+  it("shows missing report coverage with a direct upload link", () => {
+    renderTable(
+      <BranchHealthTable
+        rows={[row({ posDays: 6, missingPosDates: ["2026-09-06"] })]}
+        expectedDays={7}
+        slug="sucursales"
+      />,
+    );
+
+    const upload = screen.getByRole("link", { name: /Falta 1 reporte/ });
+    expect(upload.getAttribute("href")).toBe(
+      "/business/sucursales/reports?tab=importar&branch=1",
+    );
+    expect(screen.getAllByText(/6\/7/).length).toBeGreaterThan(0);
+  });
+
+  it("supports multiple missing reports and prevents row navigation from actions", () => {
+    mockNavigate.mockClear();
+    renderTable(
+      <BranchHealthTable
+        rows={[
+          row({
+            posDays: 5,
+            missingPosDates: ["2026-09-06", "2026-09-07"],
+            comparisonTrimmed: true,
+            trimmedDays: 1,
+          }),
+        ]}
+        expectedDays={7}
+        slug="sucursales"
+      />,
+    );
+
+    expect(screen.getByText("sin 1 día")).toBeTruthy();
+    const upload = screen.getByRole("link", {
+      name: /Falta 2 reportes/,
+    });
+    const reconciliation = screen.getByRole("link", {
+      name: /Ver conciliación de Norte/,
+    });
+
+    fireEvent.click(reconciliation);
+    fireEvent.keyDown(reconciliation, { key: "Enter" });
+    fireEvent.click(upload);
+    fireEvent.keyDown(upload, { key: "Enter" });
+
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it("links the reconciliation status to the profit detail with scope", () => {

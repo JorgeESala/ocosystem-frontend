@@ -136,6 +136,18 @@ const formatSignedQuantity = (value: number) => {
 const formatPct = (value: number | null) =>
   value == null ? "—" : `${value.toFixed(1)}%`;
 
+const uploadReportLink = (slug: string, branchId: number) =>
+  `/business/${slug}/reports?tab=importar&branch=${branchId}`;
+
+const missingDatesOf = (branch: ChickenReconciliationBranchDTO): string[] =>
+  branch.missingDates ?? [];
+
+const formatMissingDates = (dates: string[]) => {
+  const formatted = dates.map((date) => formatHumanDate(date, "short"));
+  if (formatted.length <= 2) return formatted.join(", ");
+  return `${formatted.slice(0, 2).join(", ")} +${formatted.length - 2}`;
+};
+
 const aggregateStatusLabel = (
   status: ChickenReconciliationStatus,
   hasSalesDifference: boolean,
@@ -228,10 +240,12 @@ const StatusChip = ({ tone, label }: { tone: Tone; label: string }) => (
 );
 
 const BranchRow = ({
+  slug,
   branch,
   tone,
   onOpenDaily,
 }: {
+  slug: string;
   branch: ChickenReconciliationBranchDTO;
   tone: Tone;
   onOpenDaily: () => void;
@@ -242,6 +256,24 @@ const BranchRow = ({
       <p className="text-[11px] text-slate-500">
         Reportes {branch.daysWithPosReport}/{branch.expectedDays} días
       </p>
+      {missingDatesOf(branch).length > 0 && (
+        <p
+          className="mt-0.5 text-[10px] font-semibold text-amber-300"
+          title={`Días sin reporte: ${missingDatesOf(branch)
+            .map((date) => formatHumanDate(date, "long"))
+            .join(", ")}`}
+        >
+          ⚠ {missingDatesOf(branch).length === 1 ? "Falta" : "Faltan"}{" "}
+          {formatMissingDates(missingDatesOf(branch))}
+          {" · "}
+          <Link
+            to={uploadReportLink(slug, branch.branchId)}
+            className="underline decoration-dotted underline-offset-2 hover:text-amber-200"
+          >
+            Subir
+          </Link>
+        </p>
+      )}
     </TableCell>
     <TableCell className="text-right font-mono text-slate-300">
       {formatMXN(branch.posSales)}
@@ -294,10 +326,12 @@ const BranchRow = ({
 );
 
 const BranchCard = ({
+  slug,
   branch,
   tone,
   onOpenDaily,
 }: {
+  slug: string;
   branch: ChickenReconciliationBranchDTO;
   tone: Tone;
   onOpenDaily: () => void;
@@ -309,6 +343,24 @@ const BranchCard = ({
         <p className="text-[11px] text-slate-500">
           Reportes {branch.daysWithPosReport}/{branch.expectedDays} días
         </p>
+        {missingDatesOf(branch).length > 0 && (
+          <p
+            className="mt-0.5 text-[10px] font-semibold text-amber-300"
+            title={`Días sin reporte: ${missingDatesOf(branch)
+              .map((date) => formatHumanDate(date, "long"))
+              .join(", ")}`}
+          >
+            ⚠ {missingDatesOf(branch).length === 1 ? "Falta" : "Faltan"}{" "}
+            {formatMissingDates(missingDatesOf(branch))}
+            {" · "}
+            <Link
+              to={uploadReportLink(slug, branch.branchId)}
+              className="underline decoration-dotted underline-offset-2 hover:text-amber-200"
+            >
+              Subir
+            </Link>
+          </p>
+        )}
       </div>
       <StatusChip
         tone={tone}
@@ -392,6 +444,20 @@ export default function BranchProfitChickenReconciliation({
     () => aggregateReconciliation(report?.branches ?? []),
     [report],
   );
+  const missingBranches = useMemo(
+    () => branches.filter((branch) => missingDatesOf(branch).length > 0),
+    [branches],
+  );
+  const missingTotal = useMemo(
+    () =>
+      missingBranches.reduce(
+        (total, branch) => total + missingDatesOf(branch).length,
+        0,
+      ),
+    [missingBranches],
+  );
+  const hasMissingReports = missingBranches.length > 0;
+  const firstMissingBranch = missingBranches[0] ?? null;
   const salesVariance = useMemo(
     () =>
       reconciliationVariancePct(
@@ -424,7 +490,9 @@ export default function BranchProfitChickenReconciliation({
     salesVariance <= 1,
   );
   const autoExpanded =
-    aggregate.status === "DIFFERENCE" || aggregate.status === "INCOMPLETE";
+    aggregate.status === "DIFFERENCE" ||
+    aggregate.status === "INCOMPLETE" ||
+    hasMissingReports;
   const isExpanded = expanded ?? autoExpanded;
 
   const selectedBranch = useMemo(
@@ -524,13 +592,16 @@ export default function BranchProfitChickenReconciliation({
     aggregate.branchesIncomplete > 0
       ? `${aggregate.branchesIncomplete} incompleta${aggregate.branchesIncomplete === 1 ? "" : "s"}`
       : null,
+    missingBranches.length > 0
+      ? `${missingBranches.length} con reporte faltante`
+      : null,
   ].filter(Boolean);
   const dailyRows = filterDailyRows(
     selectedBranch?.daily ?? [],
     onlyDifferences,
   );
-  const hiddenMissingPosDays =
-    selectedBranch?.daily.filter((row) => !row.posReported).length ?? 0;
+  const missingLabel =
+    missingTotal === 1 ? "Falta 1 reporte" : `Faltan ${missingTotal} reportes`;
 
   return (
     <section
@@ -549,6 +620,9 @@ export default function BranchProfitChickenReconciliation({
                 Conciliación de pollo
               </h3>
               <StatusChip tone={tone} label={statusLabel} />
+              {hasMissingReports && (
+                <StatusChip tone="warning" label={missingLabel} />
+              )}
               {isError && (
                 <span className="text-[11px] text-amber-300">
                   Datos sin actualizar
@@ -565,6 +639,44 @@ export default function BranchProfitChickenReconciliation({
                   ? ` · ${aggregate.branchesMatch} coinciden`
                   : ""}
               </p>
+            )}
+            {hasMissingReports && (
+              <div className="mt-2 rounded-xl border border-amber-900/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-100">
+                <p className="font-semibold">
+                  {missingTotal === 1 && firstMissingBranch
+                    ? `Falta el reporte POS del ${formatHumanDate(
+                        missingDatesOf(firstMissingBranch)[0],
+                        "long",
+                      )} en ${firstMissingBranch.branchName}.`
+                    : `Faltan ${missingTotal} reportes POS en ${missingBranches.length} ${
+                        missingBranches.length === 1 ? "sucursal" : "sucursales"
+                      }.`}
+                </p>
+                <p className="mt-0.5 text-amber-200/80">
+                  Las remesas de esos días no se incluyen en la comparación.{" "}
+                  {missingTotal === 1 && firstMissingBranch ? (
+                    <Link
+                      to={uploadReportLink(slug, firstMissingBranch.branchId)}
+                      className="font-semibold underline decoration-dotted underline-offset-2 hover:text-white"
+                    >
+                      Subir reporte
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!firstMissingBranch) return;
+                        setSelectedBranchId(firstMissingBranch.branchId);
+                        setTab("daily");
+                        setExpanded(true);
+                      }}
+                      className="font-semibold underline decoration-dotted underline-offset-2 hover:text-white"
+                    >
+                      Ver faltantes
+                    </button>
+                  )}
+                </p>
+              </div>
             )}
           </div>
         </div>
@@ -672,7 +784,7 @@ export default function BranchProfitChickenReconciliation({
                 )}
                 <ToggleSwitch
                   checked={onlyDifferences}
-                  label="Solo días con diferencia"
+                  label="Solo diferencias de datos"
                   onChange={setOnlyDifferences}
                 />
               </div>
@@ -715,6 +827,7 @@ export default function BranchProfitChickenReconciliation({
                     {branches.map((branch) => (
                       <BranchRow
                         key={branch.branchId}
+                        slug={slug}
                         branch={branch}
                         tone={resolveTone(branch.status, branch.variancePct)}
                         onOpenDaily={() => {
@@ -731,6 +844,7 @@ export default function BranchProfitChickenReconciliation({
                 {branches.map((branch) => (
                   <BranchCard
                     key={branch.branchId}
+                    slug={slug}
                     branch={branch}
                     tone={resolveTone(branch.status, branch.variancePct)}
                     onOpenDaily={() => {
@@ -744,6 +858,32 @@ export default function BranchProfitChickenReconciliation({
             </>
           ) : (
             <>
+              {selectedBranch && missingDatesOf(selectedBranch).length > 0 && (
+                <div className="mt-3 rounded-2xl border border-amber-900/60 bg-amber-950/30 p-3">
+                  <p className="text-xs font-semibold text-amber-100">
+                    Días sin reporte POS
+                  </p>
+                  <ul className="mt-1 space-y-1">
+                    {missingDatesOf(selectedBranch).map((date) => (
+                      <li
+                        key={date}
+                        className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200/90"
+                      >
+                        <span>{formatHumanDate(date, "long")}</span>
+                        <Link
+                          to={uploadReportLink(slug, selectedBranch.branchId)}
+                          className="font-semibold underline decoration-dotted underline-offset-2 hover:text-white"
+                        >
+                          Subir reporte
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-[11px] text-amber-200/70">
+                    Las remesas de estos días no se incluyen en la comparación.
+                  </p>
+                </div>
+              )}
               {selectedBranch && (
                 <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-800">
                   <Table>
@@ -817,8 +957,11 @@ export default function BranchProfitChickenReconciliation({
                                   }
                                 />
                               ) : (
-                                <span className="inline-flex rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                                  Sin reporte POS
+                                <span
+                                  className="inline-flex rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-slate-300"
+                                  title="No se incluye en la comparación"
+                                >
+                                  Sin reporte POS · excluido
                                 </span>
                               )}
                             </TableCell>
@@ -835,15 +978,8 @@ export default function BranchProfitChickenReconciliation({
                 </div>
               )}
               <p className="mt-2 text-[11px] text-slate-500">
-                Se excluyen las remesas de días sin reporte POS. Desactiva el
-                interruptor para ver todos los días con movimiento.
-                {onlyDifferences && hiddenMissingPosDays > 0
-                  ? ` ${hiddenMissingPosDays} día${
-                      hiddenMissingPosDays === 1 ? "" : "s"
-                    } sin reporte POS queda${
-                      hiddenMissingPosDays === 1 ? "" : "n"
-                    } fuera de esta vista.`
-                  : ""}
+                Los días sin reporte POS se muestran siempre y no se incluyen en
+                la comparación.
               </p>
             </>
           )}

@@ -57,6 +57,7 @@ export const PROFIT_METRICS: ProfitHelpMetric[] = [
     details: [
       "Las piezas comparan la categoría Matados del reporte contra los pollos vendidos en las remesas.",
       "Se excluyen las remesas de días sin reporte POS para no inflar la diferencia.",
+      "Si falta el reporte de un día, se marca en ámbar y se puede subir desde la misma sección.",
       "Se considera coincidencia una diferencia de hasta 1% en ventas o de una pieza en cantidades.",
     ],
   },
@@ -84,6 +85,10 @@ export const PROFIT_FAQ: ProfitHelpFaqItem[] = [
   {
     q: "¿Por qué la conciliación de pollo aparece incompleta?",
     a: "Falta una de las dos fuentes del periodo. Sube el reporte POS o registra las ventas de remesa para poder comparar.",
+  },
+  {
+    q: "¿Qué hago si falta el reporte de un día?",
+    a: "La conciliación lo marca como reporte faltante en ámbar. Usa el enlace Subir reporte de ese día y, al cargarlo, el día vuelve a la comparación.",
   },
   {
     q: "¿Por qué la conciliación no coincide con lo que vendí?",
