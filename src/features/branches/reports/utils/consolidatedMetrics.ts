@@ -45,7 +45,6 @@ export interface BranchRankingTotals {
   comparableMoneyBranches: number;
   daysWithReport: number;
   expectedDays: number;
-  coveragePct: number | null;
   hasMissingDays: boolean;
 }
 
@@ -144,15 +143,14 @@ export const buildRankingTotals = (
     (row) =>
       row.expectedComparableMoney != null && row.expectedReportedMoney != null,
   );
-  const expectedKgRows = rows.filter((row) => row.expectedKg != null);
-  const expectedReportedKgRows = rows.filter(
-    (row) => row.expectedReportedKg != null,
+  const comparableKgRows = rows.filter(
+    (row) => row.expectedKg != null && row.expectedReportedKg != null,
   );
-  const expectedKg = expectedKgRows.length
-    ? sum(expectedKgRows.map((row) => row.expectedKg ?? 0))
+  const expectedKg = comparableKgRows.length
+    ? sum(comparableKgRows.map((row) => row.expectedKg ?? 0))
     : null;
-  const expectedReportedKg = expectedReportedKgRows.length
-    ? sum(expectedReportedKgRows.map((row) => row.expectedReportedKg ?? 0))
+  const expectedReportedKg = comparableKgRows.length
+    ? sum(comparableKgRows.map((row) => row.expectedReportedKg ?? 0))
     : null;
   const expectedComparableMoney = comparableMoneyRows.length
     ? sum(comparableMoneyRows.map((row) => row.expectedComparableMoney ?? 0))
@@ -181,8 +179,6 @@ export const buildRankingTotals = (
     comparableMoneyBranches: comparableMoneyRows.length,
     daysWithReport,
     expectedDays: totalExpectedDays,
-    coveragePct:
-      totalExpectedDays > 0 ? (daysWithReport / totalExpectedDays) * 100 : null,
     hasMissingDays: rows.some((row) => row.missingDays > 0),
   };
 };

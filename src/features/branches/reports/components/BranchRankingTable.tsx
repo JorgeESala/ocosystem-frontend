@@ -34,7 +34,6 @@ import {
   formatKgValue,
   formatMoney,
   formatVariance,
-  moneyComparisonState,
 } from "../utils/expectedSales";
 
 export type RankingSortKey =
@@ -109,13 +108,9 @@ const missingMoneyLabel = (row: BranchRankingRow): string | null => {
   return "Sin precio de referencia";
 };
 
-const moneyStateClass = (
-  state: ReturnType<typeof moneyComparisonState>,
-): string => {
-  if (state === "below") return "text-red-400";
-  if (state === "within") return "text-amber-400";
-  if (state === "above") return "text-green-400";
-  return "text-gray-500";
+const differenceColor = (value: number | null | undefined): string => {
+  if (value == null) return "text-gray-500";
+  return value < 0 ? "text-red-400" : "text-green-400";
 };
 
 const compliancePct = (row: BranchRankingRow): number | null => {
@@ -280,17 +275,13 @@ const totalCompliancePct = (totals: BranchRankingTotals): number | null => {
 
 const RankingTotalsRow = ({ totals }: { totals: BranchRankingTotals }) => {
   const compliance = totalCompliancePct(totals);
-  const moneyState = moneyComparisonState(
-    totals.expectedComparableMoney,
-    totals.expectedReportedMoney,
-  );
 
   return (
     <TableRow
       data-testid="ranking-total-row"
       className="border-t-2 border-gray-600 bg-gray-900/80"
     >
-      <TableCell className="sticky left-0 z-10 bg-inherit">
+      <TableCell className="sticky left-0 z-10 bg-gray-900">
         <div className="flex flex-col">
           <span className="font-semibold text-white">Total</span>
           <span className="text-xs text-gray-400">
@@ -335,8 +326,8 @@ const RankingTotalsRow = ({ totals }: { totals: BranchRankingTotals }) => {
       <TableCell className="text-right">
         <div className="flex flex-col items-end">
           <span
-            className={`text-sm font-semibold tabular-nums ${moneyStateClass(
-              moneyState,
+            className={`text-sm font-semibold tabular-nums ${differenceColor(
+              totals.expectedMoneyDifference,
             )}`}
           >
             {formatMoney(totals.expectedMoneyDifference)}
@@ -344,7 +335,7 @@ const RankingTotalsRow = ({ totals }: { totals: BranchRankingTotals }) => {
           {totals.comparableMoneyBranches < totals.branchCount && (
             <span className="text-xs text-gray-500">
               {totals.comparableMoneyBranches} de {totals.branchCount} con
-              mínimo comparable
+              mínimo y venta comparables
             </span>
           )}
         </div>
@@ -366,10 +357,7 @@ const RankingTotalsRow = ({ totals }: { totals: BranchRankingTotals }) => {
 };
 
 const MobileTotalsCard = ({ totals }: { totals: BranchRankingTotals }) => {
-  const moneyState = moneyComparisonState(
-    totals.expectedComparableMoney,
-    totals.expectedReportedMoney,
-  );
+  const compliance = totalCompliancePct(totals);
 
   return (
     <div
@@ -399,6 +387,27 @@ const MobileTotalsCard = ({ totals }: { totals: BranchRankingTotals }) => {
             {formatPieces(totals.totalSlaughtered)} pzas
           </p>
         </div>
+        <div className="col-span-2">
+          <p className="mb-1 text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
+            Cumplimiento kg
+          </p>
+          <div className="flex items-center gap-2">
+            <span
+              className={`text-sm font-semibold tabular-nums ${complianceColor(
+                totals.expectedVariancePct,
+              )}`}
+            >
+              {compliance != null ? `${compliance.toFixed(1)}%` : "—"}
+            </span>
+            <span className="text-xs text-gray-400 tabular-nums">
+              {formatVariance(totals.expectedVariancePct)}
+            </span>
+          </div>
+          <p className="text-xs text-gray-400">
+            {formatKgValue(totals.expectedReportedKg)} vendidos ·{" "}
+            {formatKgValue(totals.expectedKg)} esperados
+          </p>
+        </div>
         <div>
           <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
             Mín. comp.
@@ -419,7 +428,9 @@ const MobileTotalsCard = ({ totals }: { totals: BranchRankingTotals }) => {
           <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
             Diferencia
           </p>
-          <p className={`font-semibold ${moneyStateClass(moneyState)}`}>
+          <p
+            className={`font-semibold ${differenceColor(totals.expectedMoneyDifference)}`}
+          >
             {formatMoney(totals.expectedMoneyDifference)}
           </p>
         </div>
@@ -443,7 +454,7 @@ const MobileTotalsCard = ({ totals }: { totals: BranchRankingTotals }) => {
           {totals.comparableMoneyBranches < totals.branchCount && (
             <p className="mt-1 text-xs text-gray-500">
               {totals.comparableMoneyBranches} de {totals.branchCount} con
-              mínimo comparable
+              mínimo y venta comparables
             </p>
           )}
         </div>
@@ -462,8 +473,8 @@ const legend = (
       Mín. comp. = kg esperados × el último precio de venta del producto de
       referencia de cada día, solo en días comparables (con precio y monto
       registrado). Venta comp. = venta registrada en esos días. Diferencia =
-      venta comp. − mín. comp.; un valor negativo significa que no se alcanzó el
-      mínimo. Se permite 0.5% de tolerancia por redondeo.
+      venta comp. − mín. comp.; rojo si es negativa, verde si es cero o
+      positiva. La tolerancia de 0.5% por redondeo aplica al aviso de Revisar.
     </p>
     <p>
       Cumplimiento = kg vendidos / kg esperados. Esperado = (peso promedio de la
@@ -732,11 +743,8 @@ export const BranchRankingTable = ({
                 <TableCell className="text-right">
                   {row.expectedMoneyDifference != null ? (
                     <span
-                      className={`text-sm font-semibold tabular-nums ${moneyStateClass(
-                        moneyComparisonState(
-                          row.expectedComparableMoney,
-                          row.expectedReportedMoney,
-                        ),
+                      className={`text-sm font-semibold tabular-nums ${differenceColor(
+                        row.expectedMoneyDifference,
                       )}`}
                     >
                       {formatMoney(row.expectedMoneyDifference)}
@@ -853,19 +861,9 @@ export const BranchRankingTable = ({
                             </p>
                           )}
                         <p
-                          className={`text-xs ${
-                            moneyComparisonState(
-                              row.expectedComparableMoney,
-                              row.expectedReportedMoney,
-                            ) === "below"
-                              ? "text-red-400"
-                              : moneyComparisonState(
-                                    row.expectedComparableMoney,
-                                    row.expectedReportedMoney,
-                                  ) === "within"
-                                ? "text-amber-400"
-                                : "text-green-400"
-                          }`}
+                          className={`text-xs ${differenceColor(
+                            row.expectedMoneyDifference,
+                          )}`}
                         >
                           Diferencia {formatMoney(row.expectedMoneyDifference)}
                         </p>

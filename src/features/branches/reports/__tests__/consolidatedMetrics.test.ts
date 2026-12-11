@@ -290,7 +290,29 @@ describe("buildRankingTotals", () => {
       hasMissingDays: true,
     });
     expect(totals.expectedVariancePct).toBeCloseTo(-5);
-    expect(totals.coveragePct).toBeCloseTo((13 / 14) * 100);
+  });
+
+  it("computes kilo totals only over branches with both kilo values", () => {
+    const totals = buildRankingTotals(
+      [
+        rankingRow({ expectedKg: 1000, expectedReportedKg: null }),
+        rankingRow({
+          branchId: 2,
+          expectedKg: null,
+          expectedReportedKg: 500,
+        }),
+        rankingRow({
+          branchId: 3,
+          expectedKg: 2000,
+          expectedReportedKg: 1800,
+        }),
+      ],
+      7,
+    );
+
+    expect(totals.expectedKg).toBe(2000);
+    expect(totals.expectedReportedKg).toBe(1800);
+    expect(totals.expectedVariancePct).toBeCloseTo(-10);
   });
 
   it("excludes branches without a comparable minimum from the money totals", () => {
@@ -342,11 +364,11 @@ describe("buildRankingTotals", () => {
     expect(totals.comparableMoneyBranches).toBe(0);
   });
 
-  it("returns a null coverage when the period has no expected days", () => {
+  it("returns zero expected days when the period has no expected days", () => {
     const totals = buildRankingTotals([rankingRow({ daysWithReport: 0 })], 0);
 
     expect(totals.expectedDays).toBe(0);
-    expect(totals.coveragePct).toBeNull();
+    expect(totals.daysWithReport).toBe(0);
   });
 });
 
