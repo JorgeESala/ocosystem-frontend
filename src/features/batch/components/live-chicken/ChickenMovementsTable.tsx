@@ -74,6 +74,11 @@ export const ChickenMovementsTable: React.FC<{
         <div className="col-span-3 min-w-0">
           <p className="truncate text-xs text-white">
             {mov.concept ?? mov.clientName ?? "Venta directa"}
+            {mov.ally && (
+              <span className="ml-2 inline-flex items-center rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
+                Aliado
+              </span>
+            )}
           </p>
           {mov.weightCalculated && (
             <span className="mt-0.5 inline-block rounded bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-amber-300">

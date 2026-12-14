@@ -12,6 +12,7 @@ import {
 import { HiCheck, HiChevronDown, HiPlus, HiX } from "react-icons/hi";
 import {
   useClient,
+  useCreateAllyClient,
   useCreateClient,
   useCreateInternalClient,
   useUpdateClient,
@@ -47,12 +48,15 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({
 
   const createMutation = useCreateClient();
   const createInternalMutation = useCreateInternalClient();
+  const createAllyMutation = useCreateAllyClient();
   const updateMutation = useUpdateClient();
   const isSaving =
     createMutation.isPending ||
     createInternalMutation.isPending ||
+    createAllyMutation.isPending ||
     updateMutation.isPending;
   const [isInternal, setIsInternal] = useState(false);
+  const [isAlly, setIsAlly] = useState(false);
 
   useEffect(() => {
     if (!show) {
@@ -62,6 +66,7 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({
       setLocalityOpen(false);
       setIsAddingLocality(false);
       setIsInternal(false);
+      setIsAlly(false);
       return;
     }
     if (isEdit && editingClient) {
@@ -149,11 +154,14 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({
         });
       } else if (isInternal) {
         await createInternalMutation.mutateAsync(payload);
+      } else if (isAlly) {
+        await createAllyMutation.mutateAsync(payload);
       } else {
         await createMutation.mutateAsync({
           ...payload,
           isInternalBranch: false,
           isInternalClient: false,
+          isAlly: false,
         });
       }
       onClose();
@@ -182,21 +190,44 @@ export const ClientFormModal: React.FC<ClientFormModalProps> = ({
               negocio.
             </p>
             {!isEdit && (
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
-                <input
-                  type="checkbox"
-                  checked={isInternal}
-                  onChange={(e) => setIsInternal(e.target.checked)}
-                  disabled={isSaving}
-                  className="h-4 w-4 rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-blue-500"
-                />
-                <span>
-                  Cliente interno{" "}
-                  <span className="text-xs text-gray-500">
-                    (genera cuenta por cobrar)
+              <div className="space-y-2">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={isInternal}
+                    onChange={(e) => {
+                      setIsInternal(e.target.checked);
+                      if (e.target.checked) setIsAlly(false);
+                    }}
+                    disabled={isSaving}
+                    className="h-4 w-4 rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span>
+                    Cliente interno{" "}
+                    <span className="text-xs text-gray-500">
+                      (genera cuenta por cobrar)
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={isAlly}
+                    onChange={(e) => {
+                      setIsAlly(e.target.checked);
+                      if (e.target.checked) setIsInternal(false);
+                    }}
+                    disabled={isSaving}
+                    className="h-4 w-4 rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span>
+                    Aliado{" "}
+                    <span className="text-xs text-gray-500">
+                      (su venta se descuenta de la remesa)
+                    </span>
+                  </span>
+                </label>
+              </div>
             )}
             <div>
               <Label htmlFor="client-name">Nombre del cliente</Label>

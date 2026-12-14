@@ -18,9 +18,10 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
     initialAves > 0 && weightReal > 0 ? weightReal / initialAves : 0;
 
   const totalCost = Number(batch.totalAmount || 0);
+  const primaryCost = Number(batch.primaryCost ?? batch.totalAmount ?? 0);
   const priceProvider = weightDeclared > 0 ? totalCost / weightDeclared : 0;
 
-  const priceReal = weightReal > 0 ? totalCost / weightReal : 0;
+  const priceReal = weightReal > 0 ? primaryCost / weightReal : 0;
   const moneyDiffArrival = weightDiffArrival * priceProvider;
 
   return (
@@ -54,12 +55,7 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatItem
-          label="Costo Remesa"
-          value={formatMXN(totalCost)}
-          className="font-semibold text-white"
-        />
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <StatItem
           label="Precio Proveedor"
           value={`${formatMXN(priceProvider)}/kg`}

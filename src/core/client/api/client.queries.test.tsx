@@ -1,10 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useClient, useClients } from "./client.queries";
-import { getClient, getClients } from "./client.api";
+import { useClient, useClients, useCreateAllyClient } from "./client.queries";
+import { createAllyClient, getClient, getClients } from "./client.api";
 
 vi.mock("./client.api", () => ({
   getClients: vi.fn(async () => []),
@@ -15,6 +15,7 @@ vi.mock("./client.api", () => ({
   })),
   createClient: vi.fn(),
   createInternalClient: vi.fn(),
+  createAllyClient: vi.fn(),
   updateClient: vi.fn(),
   deleteClient: vi.fn(),
   reactivateClient: vi.fn(),
@@ -127,5 +128,50 @@ describe("useClients tenant scoping", () => {
       .getAll()
       .map((query) => query.queryKey);
     expect(keys).toContainEqual(["clients", "detail", "huevo", 5]);
+  });
+
+  it("crea un aliado e invalida la caché de clientes", async () => {
+    const qc = newQueryClient();
+    const invalidateSpy = vi.spyOn(qc, "invalidateQueries");
+    vi.mocked(createAllyClient).mockResolvedValue({
+      id: 9,
+      name: "Angel",
+      isInternalBranch: false,
+      isAlly: true,
+    });
+
+    const { result } = renderHook(() => useCreateAllyClient(), {
+      wrapper: createWrapper(qc, "huevo"),
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({ name: "Angel" });
+    });
+
+    expect(createAllyClient).toHaveBeenCalledWith({ name: "Angel" });
+    expect(invalidateSpy).toHaveBeenCalled();
+  });
+
+  it("traduce el error 403 al crear un aliado y propaga otros errores", async () => {
+    const qc = newQueryClient();
+    vi.mocked(createAllyClient).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 403 },
+    });
+
+    const { result } = renderHook(() => useCreateAllyClient(), {
+      wrapper: createWrapper(qc, "huevo"),
+    });
+
+    await expect(result.current.mutateAsync({ name: "Angel" })).rejects.toThrow(
+      "Los aliados no están habilitados en este negocio",
+    );
+
+    vi.mocked(createAllyClient).mockRejectedValueOnce(
+      new Error("Error inesperado"),
+    );
+    await expect(result.current.mutateAsync({ name: "Angel" })).rejects.toThrow(
+      "Error inesperado",
+    );
   });
 });

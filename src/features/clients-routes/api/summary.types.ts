@@ -37,6 +37,8 @@ export interface ClientTypeCounts {
   branchesInactive: number;
   internalActive: number;
   internalInactive: number;
+  allyActive: number;
+  allyInactive: number;
   externalActive: number;
   externalInactive: number;
 }

@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BatchMovementModal } from "../components/BatchMovementModal";
 import type { RouteOrderSheetDTO } from "@/features/route-orders/types/routeOrder.types";
@@ -28,6 +34,7 @@ const clientMocks = vi.hoisted(() => ({
   useClients: vi.fn(),
   useCreateClient: vi.fn(),
   useCreateInternalClient: vi.fn(),
+  useCreateAllyClient: vi.fn(),
 }));
 
 const orderMocks = vi.hoisted(() => ({
@@ -49,6 +56,7 @@ vi.mock("@/core/client/api/client.queries", () => ({
   useClients: clientMocks.useClients,
   useCreateClient: clientMocks.useCreateClient,
   useCreateInternalClient: clientMocks.useCreateInternalClient,
+  useCreateAllyClient: clientMocks.useCreateAllyClient,
 }));
 
 vi.mock("@/core/locality/api/locality.queries", () => ({
@@ -91,6 +99,10 @@ beforeEach(() => {
     isPending: false,
   });
   clientMocks.useCreateInternalClient.mockReturnValue({
+    mutate: vi.fn(),
+    isPending: false,
+  });
+  clientMocks.useCreateAllyClient.mockReturnValue({
     mutate: vi.fn(),
     isPending: false,
   });
@@ -582,7 +594,67 @@ describe("BatchMovementModal - Recogida en CEDIS", () => {
   it("ofrece marcar al cliente nuevo como interno", () => {
     renderModal(chickenBatch);
     fireEvent.click(screen.getByRole("button", { name: "Nuevo Cliente" }));
-    expect(screen.getByText("Cliente interno")).toBeInTheDocument();
+    expect(screen.getByText(/Cliente interno/)).toBeInTheDocument();
+  });
+
+  const allyClient = {
+    id: 10,
+    name: "Angel",
+    businessName: "Tienda Angel",
+    localityName: "Centro",
+    isInternalBranch: false,
+    isInternalClient: false,
+    isAlly: true,
+  };
+
+  it("agrupa a los aliados y muestra la opción de recogida", () => {
+    clientMocks.useClients.mockReturnValue({ data: [allyClient] });
+    renderModal(chickenBatch);
+    fireEvent.focus(
+      screen.getByPlaceholderText("Escribe para buscar cliente..."),
+    );
+    expect(screen.getByText("Aliados")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Angel"));
+    expect(screen.getByText("Aliado")).toBeInTheDocument();
+    expect(screen.getByText("Recoge en CEDIS")).toBeInTheDocument();
+  });
+
+  it("ofrece marcar al cliente nuevo como aliado", () => {
+    renderModal(chickenBatch);
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo Cliente" }));
+    expect(screen.getByText(/Aliado/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/Cliente interno/));
+    fireEvent.click(screen.getByLabelText(/Aliado/));
+    fireEvent.click(screen.getByLabelText(/Cliente interno/));
+  });
+
+  it("crea un cliente aliado desde el alta rápida", () => {
+    const mutate = vi.fn();
+    clientMocks.useCreateAllyClient.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+    renderModal(chickenBatch);
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo Cliente" }));
+    fireEvent.click(screen.getByLabelText(/Aliado/));
+    fireEvent.change(
+      screen.getByPlaceholderText("Nombre del nuevo cliente..."),
+      {
+        target: { value: "Angel" },
+      },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(mutate).toHaveBeenCalledWith(
+      { name: "Angel", localityId: null },
+      expect.objectContaining({
+        onSuccess: expect.any(Function),
+        onError: expect.any(Function),
+      }),
+    );
+    act(() => {
+      mutate.mock.calls[0][1].onSuccess({ id: 99 });
+    });
   });
 });
 

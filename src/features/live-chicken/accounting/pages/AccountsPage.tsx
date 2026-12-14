@@ -97,7 +97,7 @@ export const AccountsPage = () => {
   const { data: suppliers = [] } = useSuppliers();
 
   const internalClients = clients.filter(
-    (c) => c.isInternalBranch || c.isInternalClient,
+    (c) => c.isInternalBranch || c.isInternalClient || c.isAlly,
   );
 
   const receivable = viewMode === "RECEIVABLE";

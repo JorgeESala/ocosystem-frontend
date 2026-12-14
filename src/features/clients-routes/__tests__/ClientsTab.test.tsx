@@ -33,6 +33,10 @@ vi.mock("@/core/client/api/client.queries", () => ({
     mutateAsync: vi.fn(),
     isPending: false,
   })),
+  useCreateAllyClient: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
   useUpdateClient: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useDeleteClient: mocks.useDeleteClient,
   useReactivateClient: mocks.useReactivateClient,
@@ -338,6 +342,45 @@ describe("ClientsTab", () => {
 
     expect(screen.getByText("Cliente Interno")).toBeInTheDocument();
     expect(screen.queryByText("Abarrotes Don Pepe")).not.toBeInTheDocument();
+  });
+
+  it("filtra y etiqueta a los clientes aliados", () => {
+    mocks.useClients.mockReturnValue({
+      data: [
+        activeClient,
+        {
+          id: 10,
+          name: "Angel",
+          businessName: null,
+          localityId: 1,
+          localityName: "Centro",
+          isInternalBranch: false,
+          isInternalClient: false,
+          isAlly: true,
+          active: true,
+          lastPurchaseDate: null,
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+
+    render(<ClientsTab unitType="EGG" />);
+
+    expect(screen.getByText("Aliado")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Tipo de cliente"), {
+      target: { value: "ally" },
+    });
+
+    expect(screen.getByText("Angel")).toBeInTheDocument();
+    expect(screen.queryByText("Abarrotes Don Pepe")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Tipo de cliente"), {
+      target: { value: "external" },
+    });
+    expect(screen.getByText("Abarrotes Don Pepe")).toBeInTheDocument();
+    expect(screen.queryByText("Angel")).not.toBeInTheDocument();
   });
 
   it("ordena por última compra", () => {

@@ -43,7 +43,9 @@ export const buildClientsExportRows = (
         ? "Sucursal"
         : client.isInternalClient
           ? "Cliente interno"
-          : "Externo",
+          : client.isAlly
+            ? "Aliado"
+            : "Externo",
       client.active === false ? "Inactivo" : "Activo",
       client.lastPurchaseDate
         ? formatHumanDate(client.lastPurchaseDate, "short")

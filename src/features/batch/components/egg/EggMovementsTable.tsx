@@ -77,6 +77,11 @@ export const EggMovementsTable: React.FC<{
         </div>
         <div className="col-span-4 truncate text-xs text-white">
           {mov.concept ?? mov.clientName ?? "Venta directa"}
+          {mov.ally && (
+            <span className="ml-2 inline-flex items-center rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
+              Aliado
+            </span>
+          )}
           {isBrokenEggs && (
             <span className="ml-2 inline-flex items-center rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
               🥚 Roto

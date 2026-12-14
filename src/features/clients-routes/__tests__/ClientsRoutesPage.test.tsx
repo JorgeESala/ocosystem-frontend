@@ -40,6 +40,10 @@ vi.mock("@/core/client/api/client.queries", () => ({
   useClients: mocks.useClients,
   useClient: vi.fn(() => ({ data: undefined, isLoading: false })),
   useCreateClient: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useCreateAllyClient: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
   useCreateInternalClient: vi.fn(() => ({
     mutateAsync: vi.fn(),
     isPending: false,
@@ -161,6 +165,8 @@ const summary = {
       branchesActive: 0,
       branchesInactive: 0,
       internalActive: 0,
+      allyActive: 0,
+      allyInactive: 0,
       internalInactive: 0,
       externalActive: 2,
       externalInactive: 0,
