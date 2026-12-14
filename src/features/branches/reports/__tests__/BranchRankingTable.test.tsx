@@ -100,11 +100,12 @@ describe("BranchRankingTable", () => {
       table().getByRole("columnheader", { name: "Mín. comp." }),
     ).toBeTruthy();
     expect(
-      table().getByRole("columnheader", { name: "Venta comp." }),
-    ).toBeTruthy();
+      table().queryByRole("columnheader", { name: "Venta comp." }),
+    ).toBeNull();
     expect(
       table().getByRole("columnheader", { name: /Diferencia vs mínimo/ }),
     ).toBeTruthy();
+    expect(table().getAllByRole("columnheader")).toHaveLength(8);
     expect(table().getByText(/Merma total \(kg\)/)).toBeTruthy();
     expect(table().queryByText(/Ticket promedio/)).toBeNull();
     expect(cards().queryByText(/Ticket promedio/)).toBeNull();
@@ -351,11 +352,34 @@ describe("BranchRankingTable", () => {
     ]);
 
     expect(table().getAllByText("$45,000.00").length).toBeGreaterThan(0);
-    expect(table().getAllByText("$46,000.00").length).toBeGreaterThan(0);
+    expect(table().getAllByText(/Comp\. \$46,000\.00/).length).toBeGreaterThan(
+      0,
+    );
     expect(table().getAllByText("$1,000.00").length).toBeGreaterThan(0);
     expect(
       table().getByLabelText("$45,000.00. Ver cálculo de la venta esperada"),
     ).toBeTruthy();
+  });
+
+  it("shows the comparable sale only when it differs from chicken sales", () => {
+    renderTable([
+      row(1, "Sucursal Centro", {
+        chickenSales: 800,
+        expectedComparableMoney: 700,
+        expectedReportedMoney: 800,
+        expectedMoneyDifference: 100,
+      }),
+      row(2, "Sucursal Norte", {
+        chickenSales: 200,
+        expectedComparableMoney: 100,
+        expectedReportedMoney: 150,
+        expectedMoneyDifference: 50,
+      }),
+    ]);
+
+    expect(table().queryByText(/Comp\. \$800\.00/)).toBeNull();
+    expect(table().getByText(/Comp\. \$150\.00/)).toBeTruthy();
+    expect(table().getByText(/Comp\. \$950\.00/)).toBeTruthy();
   });
 
   it("shows a total row with weighted compliance and coverage", () => {
@@ -393,7 +417,7 @@ describe("BranchRankingTable", () => {
     expect(total.getByText("30")).toBeTruthy();
     expect(total.getByText("2 kg")).toBeTruthy();
     expect(total.getByText("$135,000.00")).toBeTruthy();
-    expect(total.getByText("$131,000.00")).toBeTruthy();
+    expect(total.getByText(/Comp\. \$131,000\.00/)).toBeTruthy();
     expect(total.getByText("-$4,000.00")).toBeTruthy();
     expect(total.getByText("95.0%")).toBeTruthy();
     expect(total.getByText("-5.0%")).toBeTruthy();
@@ -421,7 +445,7 @@ describe("BranchRankingTable", () => {
       total.getByText("1 de 2 con mínimo y venta comparables"),
     ).toBeTruthy();
     expect(total.getByText("$1,000.00")).toBeTruthy();
-    expect(total.getByText("$1,200.00")).toBeTruthy();
+    expect(total.getByText(/Comp\. \$1,200\.00/)).toBeTruthy();
     expect(total.getByText("$200.00")).toBeTruthy();
   });
 
@@ -523,8 +547,27 @@ describe("BranchRankingTable", () => {
     expect(total.getByText("-5.0%")).toBeTruthy();
     expect(total.getByText("2,850 vendidos · 3,000 esperados")).toBeTruthy();
     expect(total.getByText("$135,000.00")).toBeTruthy();
+    expect(total.getByText(/Comp\. \$131,000\.00/)).toBeTruthy();
     expect(total.getByText("-$4,000.00")).toBeTruthy();
     expect(total.getByText("13/14 días")).toBeTruthy();
+    expect(total.queryByText("Venta comp.")).toBeNull();
+  });
+
+  it("does not repeat the comparable sale in the mobile card when it matches", () => {
+    renderTable([
+      row(1, "Sucursal Centro", {
+        chickenSales: 1000,
+        expectedKg: 1000,
+        expectedReportedKg: 1000,
+        expectedVariancePct: 0,
+        expectedComparableMoney: 900,
+        expectedReportedMoney: 1000,
+        expectedMoneyDifference: 100,
+      }),
+    ]);
+
+    expect(cards().queryByText(/Comp\. \$1,000\.00/)).toBeNull();
+    expect(cards().getByText(/Mín\. comp\. \$900\.00/)).toBeTruthy();
   });
 
   it("offers reference configuration and expected retry", () => {

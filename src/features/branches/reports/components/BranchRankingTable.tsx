@@ -113,6 +113,12 @@ const differenceColor = (value: number | null | undefined): string => {
   return value < 0 ? "text-red-400" : "text-green-400";
 };
 
+const comparableDiffers = (
+  chickenSales: number,
+  comparableSale: number | null | undefined,
+): boolean =>
+  comparableSale != null && Math.abs(comparableSale - chickenSales) >= 0.01;
+
 const compliancePct = (row: BranchRankingRow): number | null => {
   if (
     row.expectedKg == null ||
@@ -290,9 +296,22 @@ const RankingTotalsRow = ({ totals }: { totals: BranchRankingTotals }) => {
         </div>
       </TableCell>
       <TableCell>
-        <span className="font-semibold text-white">
-          {formatMXN(totals.chickenSales)}
-        </span>
+        <div className="flex flex-col">
+          <span className="font-semibold text-white">
+            {formatMXN(totals.chickenSales)}
+          </span>
+          {comparableDiffers(
+            totals.chickenSales,
+            totals.expectedReportedMoney,
+          ) && (
+            <span
+              className="text-xs text-gray-400"
+              title="Venta registrada en los días comparables (con precio y monto registrado)."
+            >
+              Comp. {formatMoney(totals.expectedReportedMoney)}
+            </span>
+          )}
+        </div>
       </TableCell>
       <TableCell className="text-right font-semibold text-white tabular-nums">
         {formatPieces(totals.totalSlaughtered)}
@@ -320,15 +339,18 @@ const RankingTotalsRow = ({ totals }: { totals: BranchRankingTotals }) => {
       <TableCell className="text-right font-semibold text-white tabular-nums">
         {formatMoney(totals.expectedComparableMoney)}
       </TableCell>
-      <TableCell className="text-right font-semibold text-white tabular-nums">
-        {formatMoney(totals.expectedReportedMoney)}
-      </TableCell>
       <TableCell className="text-right">
         <div className="flex flex-col items-end">
           <span
             className={`text-sm font-semibold tabular-nums ${differenceColor(
               totals.expectedMoneyDifference,
             )}`}
+            title={
+              totals.expectedComparableMoney != null &&
+              totals.expectedReportedMoney != null
+                ? `Venta comparable ${formatMoney(totals.expectedReportedMoney)} − mínimo comparable ${formatMoney(totals.expectedComparableMoney)}`
+                : undefined
+            }
           >
             {formatMoney(totals.expectedMoneyDifference)}
           </span>
@@ -378,6 +400,17 @@ const MobileTotalsCard = ({ totals }: { totals: BranchRankingTotals }) => {
           <p className="font-semibold text-white">
             {formatMXN(totals.chickenSales)}
           </p>
+          {comparableDiffers(
+            totals.chickenSales,
+            totals.expectedReportedMoney,
+          ) && (
+            <p
+              className="text-xs text-gray-400"
+              title="Venta registrada en los días comparables (con precio y monto registrado)."
+            >
+              Comp. {formatMoney(totals.expectedReportedMoney)}
+            </p>
+          )}
         </div>
         <div>
           <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
@@ -414,14 +447,6 @@ const MobileTotalsCard = ({ totals }: { totals: BranchRankingTotals }) => {
           </p>
           <p className="text-white">
             {formatMoney(totals.expectedComparableMoney)}
-          </p>
-        </div>
-        <div>
-          <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
-            Venta comp.
-          </p>
-          <p className="text-white">
-            {formatMoney(totals.expectedReportedMoney)}
           </p>
         </div>
         <div>
@@ -472,9 +497,10 @@ const legend = (
     <p>
       Mín. comp. = kg esperados × el último precio de venta del producto de
       referencia de cada día, solo en días comparables (con precio y monto
-      registrado). Venta comp. = venta registrada en esos días. Diferencia =
-      venta comp. − mín. comp.; rojo si es negativa, verde si es cero o
-      positiva. La tolerancia de 0.5% por redondeo aplica al aviso de Revisar.
+      registrado). Comp. es la venta registrada en esos días y solo se muestra
+      cuando difiere de la venta de pollo. Diferencia = venta comp. − mín.
+      comp.; rojo si es negativa, verde si es cero o positiva. La tolerancia de
+      0.5% por redondeo aplica al aviso de Revisar.
     </p>
     <p>
       Cumplimiento = kg vendidos / kg esperados. Esperado = (peso promedio de la
@@ -612,7 +638,7 @@ export const BranchRankingTable = ({
         className="hidden overflow-x-auto lg:block"
         data-testid="ranking-table"
       >
-        <Table hoverable className="dark min-w-[1100px]">
+        <Table hoverable className="dark min-w-[1000px]">
           <TableHead>
             <TableRow>
               <TableHeadCell className="sticky left-0 z-10 bg-gray-700">
@@ -641,12 +667,6 @@ export const BranchRankingTable = ({
                 title="Mínimo esperado en los días comparables, con precio y monto registrado."
               >
                 Mín. comp.
-              </TableHeadCell>
-              <TableHeadCell
-                className="text-right"
-                title="Venta registrada en los días comparables."
-              >
-                Venta comp.
               </TableHeadCell>
               <TableHeadCell
                 className="cursor-pointer text-right hover:bg-gray-700"
@@ -703,6 +723,17 @@ export const BranchRankingTable = ({
                         suffix="vs. anterior"
                       />
                     </div>
+                    {comparableDiffers(
+                      row.chickenSales,
+                      row.expectedReportedMoney,
+                    ) && (
+                      <span
+                        className="text-xs text-gray-400"
+                        title="Venta registrada en los días comparables (con precio y monto registrado)."
+                      >
+                        Comp. {formatMoney(row.expectedReportedMoney)}
+                      </span>
+                    )}
                     <ShareBar share={row.chickenShare} />
                   </div>
                 </TableCell>
@@ -730,22 +761,17 @@ export const BranchRankingTable = ({
                   )}
                 </TableCell>
                 <TableCell className="text-right">
-                  <span
-                    className={
-                      row.expectedReportedMoney != null
-                        ? "text-white tabular-nums"
-                        : "text-sm text-gray-500"
-                    }
-                  >
-                    {formatMoney(row.expectedReportedMoney)}
-                  </span>
-                </TableCell>
-                <TableCell className="text-right">
                   {row.expectedMoneyDifference != null ? (
                     <span
                       className={`text-sm font-semibold tabular-nums ${differenceColor(
                         row.expectedMoneyDifference,
                       )}`}
+                      title={
+                        row.expectedComparableMoney != null &&
+                        row.expectedReportedMoney != null
+                          ? `Venta comparable ${formatMoney(row.expectedReportedMoney)} − mínimo comparable ${formatMoney(row.expectedComparableMoney)}`
+                          : undefined
+                      }
                     >
                       {formatMoney(row.expectedMoneyDifference)}
                     </span>
@@ -847,9 +873,14 @@ export const BranchRankingTable = ({
                               Mín. comp.{" "}
                               {formatMXN(row.expectedComparableMoney)}
                             </span>
-                            <span>
-                              Comp. {formatMXN(row.expectedReportedMoney)}
-                            </span>
+                            {comparableDiffers(
+                              row.chickenSales,
+                              row.expectedReportedMoney,
+                            ) && (
+                              <span>
+                                Comp. {formatMXN(row.expectedReportedMoney)}
+                              </span>
+                            )}
                           </span>
                         </CalculationTooltip>
                         {row.expectedTotalReportedMoney != null &&
