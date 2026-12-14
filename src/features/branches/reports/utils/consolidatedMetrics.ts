@@ -1,6 +1,10 @@
 import type { BranchSalesSummaryDTO } from "../api/consolidatedSales.api";
 import type { BranchExpectedSalesDTO } from "../api/expectedSales.api";
-import { comparableExpectedMoney, isBelowMinimum } from "./expectedSales";
+import {
+  comparableExpectedMoney,
+  expectedVariancePct,
+  isBelowMinimum,
+} from "./expectedSales";
 
 export interface BranchRankingRow extends BranchSalesSummaryDTO {
   chickenSales: number;
@@ -25,6 +29,23 @@ export interface BranchRankingRow extends BranchSalesSummaryDTO {
   expectedSalesWithoutReportedMoney: number;
   referenceProductBarcode: string | null;
   referencePriceMissing: boolean;
+}
+
+export interface BranchRankingTotals {
+  branchCount: number;
+  chickenSales: number;
+  totalSlaughtered: number;
+  mermaQuantity: number;
+  expectedKg: number | null;
+  expectedReportedKg: number | null;
+  expectedVariancePct: number | null;
+  expectedComparableMoney: number | null;
+  expectedReportedMoney: number | null;
+  expectedMoneyDifference: number | null;
+  comparableMoneyBranches: number;
+  daysWithReport: number;
+  expectedDays: number;
+  hasMissingDays: boolean;
 }
 
 export const REVIEW_VARIANCE_THRESHOLD_PCT = 10;
@@ -110,6 +131,56 @@ export const buildRankingRows = (
       };
     })
     .sort((a, b) => b.chickenSales - a.chickenSales);
+};
+
+const sum = (values: number[]) => values.reduce((acc, value) => acc + value, 0);
+
+export const buildRankingTotals = (
+  rows: BranchRankingRow[],
+  expectedDays: number,
+): BranchRankingTotals => {
+  const comparableMoneyRows = rows.filter(
+    (row) =>
+      row.expectedComparableMoney != null && row.expectedReportedMoney != null,
+  );
+  const comparableKgRows = rows.filter(
+    (row) => row.expectedKg != null && row.expectedReportedKg != null,
+  );
+  const expectedKg = comparableKgRows.length
+    ? sum(comparableKgRows.map((row) => row.expectedKg ?? 0))
+    : null;
+  const expectedReportedKg = comparableKgRows.length
+    ? sum(comparableKgRows.map((row) => row.expectedReportedKg ?? 0))
+    : null;
+  const expectedComparableMoney = comparableMoneyRows.length
+    ? sum(comparableMoneyRows.map((row) => row.expectedComparableMoney ?? 0))
+    : null;
+  const expectedReportedMoney = comparableMoneyRows.length
+    ? sum(comparableMoneyRows.map((row) => row.expectedReportedMoney ?? 0))
+    : null;
+  const expectedMoneyDifference =
+    expectedComparableMoney != null && expectedReportedMoney != null
+      ? expectedReportedMoney - expectedComparableMoney
+      : null;
+  const daysWithReport = sum(rows.map((row) => row.daysWithReport));
+  const totalExpectedDays = expectedDays * rows.length;
+
+  return {
+    branchCount: rows.length,
+    chickenSales: sum(rows.map((row) => row.chickenSales)),
+    totalSlaughtered: sum(rows.map((row) => row.totalSlaughtered)),
+    mermaQuantity: sum(rows.map((row) => row.mermaQuantity)),
+    expectedKg,
+    expectedReportedKg,
+    expectedVariancePct: expectedVariancePct(expectedKg, expectedReportedKg),
+    expectedComparableMoney,
+    expectedReportedMoney,
+    expectedMoneyDifference,
+    comparableMoneyBranches: comparableMoneyRows.length,
+    daysWithReport,
+    expectedDays: totalExpectedDays,
+    hasMissingDays: rows.some((row) => row.missingDays > 0),
+  };
 };
 
 export const reviewReasons = (row: BranchRankingRow): string[] => {

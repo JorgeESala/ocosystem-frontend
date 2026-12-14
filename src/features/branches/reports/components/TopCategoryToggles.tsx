@@ -34,8 +34,8 @@ export const TopCategoryToggles = ({
       El pollo y el huevo son los principales vendedores y suelen ocupar los
       primeros lugares. Actívalos para ocultarlos de Productos Estrella, la
       matriz, el catálogo y el rendimiento por producto y ver qué sigue en la
-      lista. Los totales, el ranking y la mezcla por categoría no cambian. La
-      preferencia se recuerda en este equipo.
+      lista. Los totales, el resumen por sucursal y la mezcla por categoría no
+      cambian. La preferencia se recuerda en este equipo.
     </InfoTip>
   </div>
 );
