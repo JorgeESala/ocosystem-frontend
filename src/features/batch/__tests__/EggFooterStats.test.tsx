@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { EggFooterStats } from "../components/egg/EggFooterStats";
 import type { BatchResponseDTO } from "../types.batch";
+import { formatMXN } from "@/utils/moneyNumbers";
 
 const batch = {
   id: 1,
@@ -24,5 +25,35 @@ describe("EggFooterStats", () => {
     expect(screen.getByText("Índice de Bajas")).toBeInTheDocument();
     expect(screen.getByText(/podredumbre/)).toBeInTheDocument();
     expect(screen.getByText("1.39%")).toBeInTheDocument();
+  });
+
+  it("muestra ventas reales y ganancia proporcional sin la venta del aliado", () => {
+    render(
+      <EggFooterStats
+        batch={
+          {
+            ...batch,
+            initialQuantity: "1080",
+            soldQuantity: "720",
+            adjustedQuantity: "0",
+            totalAmount: "1000",
+            totalSalesAmount: "1300",
+            allyQuantity: "360",
+            allySalesAmount: "400",
+            primaryCost: "600",
+            realSoldQuantity: "360",
+            realSalesAmount: "900",
+          } as unknown as BatchResponseDTO
+        }
+      />,
+    );
+
+    expect(screen.queryByTestId("ally-sale-summary")).not.toBeInTheDocument();
+    expect(screen.queryByText("Inversión Total")).not.toBeInTheDocument();
+    expect(screen.getByText("Total Ventas ($)")).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(900))).toBeInTheDocument();
+    expect(screen.getByText("Precio Prom. Venta")).toBeInTheDocument();
+    expect(screen.getByText(`${formatMXN(2.5)} /pz`)).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(500))).toBeInTheDocument();
   });
 });

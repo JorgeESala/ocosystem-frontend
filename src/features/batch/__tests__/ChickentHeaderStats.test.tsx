@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ChickenHeaderStats } from "../components/live-chicken/ChickentHeaderStats";
 import type { BatchResponseDTO } from "../types.batch";
+import { formatMXN } from "@/utils/moneyNumbers";
 
 const batch = (
   overrides: Partial<BatchResponseDTO> = {},
@@ -63,5 +64,52 @@ describe("ChickentHeaderStats", () => {
     expect(screen.getByText("5 aves")).toBeInTheDocument();
     expect(screen.getByText("Disponible")).toBeInTheDocument();
     expect(screen.getByText("75 aves")).toBeInTheDocument();
+  });
+
+  it("muestra costo primario, precio real por kg y venta asociado", () => {
+    render(
+      <ChickenHeaderStats
+        batch={batch({
+          primaryCost: "600",
+          allyQuantity: "10",
+          allyWeight: "20",
+          allySalesAmount: "400",
+        })}
+      />,
+    );
+
+    expect(screen.queryByText("Costo Remesa")).not.toBeInTheDocument();
+    expect(screen.getByText("Costo primario de remesa")).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
+    expect(screen.getByText("Precio Real / Kg")).toBeInTheDocument();
+    expect(screen.getByText(`${formatMXN(600 / 215)}/kg`)).toBeInTheDocument();
+    expect(screen.getByTestId("ally-sale-summary")).toBeInTheDocument();
+    expect(screen.getByText("Venta asociado")).toBeInTheDocument();
+    expect(screen.getByText("10 aves")).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(400))).toBeInTheDocument();
+  });
+
+  it("calcula el costo primario como pagado menos venta asociado si no viene el costo primario", () => {
+    render(
+      <ChickenHeaderStats
+        batch={batch({
+          primaryCost: undefined,
+          totalAmount: "1000",
+          allyQuantity: "10",
+          allyWeight: "20",
+          allySalesAmount: "400",
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Costo primario de remesa")).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
+    expect(screen.queryByText(formatMXN(1000))).not.toBeInTheDocument();
+  });
+
+  it("oculta la venta asociado cuando no hay ventas de aliado", () => {
+    render(<ChickenHeaderStats batch={batch()} />);
+
+    expect(screen.queryByTestId("ally-sale-summary")).not.toBeInTheDocument();
   });
 });

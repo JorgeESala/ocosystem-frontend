@@ -50,7 +50,7 @@ interface ClientsTabProps {
 
 type RouteFilter = "all" | "none" | number;
 
-type ClientTypeFilter = "all" | "branch" | "internal" | "external";
+type ClientTypeFilter = "all" | "branch" | "internal" | "ally" | "external";
 
 type SortField = "name" | "lastPurchase" | "lastPrice";
 
@@ -132,7 +132,14 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
       if (clientTypeFilter === "internal") {
         return !client.isInternalBranch && client.isInternalClient === true;
       }
-      return !client.isInternalBranch && !client.isInternalClient;
+      if (clientTypeFilter === "ally") {
+        return !client.isInternalBranch && client.isAlly === true;
+      }
+      return (
+        !client.isInternalBranch &&
+        !client.isInternalClient &&
+        client.isAlly !== true
+      );
     },
     [clientTypeFilter],
   );
@@ -318,6 +325,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
             <option value="all">Todos los tipos</option>
             <option value="branch">Sucursales</option>
             <option value="internal">Clientes internos</option>
+            <option value="ally">Aliados</option>
             <option value="external">Externos</option>
           </Select>
         </div>
@@ -508,6 +516,10 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
                       ) : client.isInternalClient ? (
                         <span className="rounded bg-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
                           Cliente interno
+                        </span>
+                      ) : client.isAlly ? (
+                        <span className="rounded bg-amber-800 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                          Aliado
                         </span>
                       ) : (
                         <span className="text-xs text-gray-500">Externo</span>

@@ -29,6 +29,7 @@ import { useEmployees } from "@/features/employee/api/employees.queries";
 import { useRouteOrderSheet } from "@/features/route-orders/api/routeOrders.queries";
 import {
   useClients,
+  useCreateAllyClient,
   useCreateClient,
   useCreateInternalClient,
 } from "@/core/client/api/client.queries";
@@ -49,6 +50,7 @@ export const BatchMovementModal: React.FC<{
   const MovementFields = config.movementFormFields;
   const BRANCH_BADGE = "Sucursal";
   const INTERNAL_BADGE = "Cliente interno";
+  const ALLY_BADGE = "Aliado";
   const supportsPickup = batch.type === "LIVE_CHICKEN" || batch.type === "EGG";
 
   // --- ESTADOS PARA CREACIÓN RÁPIDA DE CLIENTE ---
@@ -62,10 +64,13 @@ export const BatchMovementModal: React.FC<{
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [prefillMessage, setPrefillMessage] = useState<string | null>(null);
   const [isNewClientInternal, setIsNewClientInternal] = useState(false);
+  const [isNewClientAlly, setIsNewClientAlly] = useState(false);
   const { mutate: createClient, isPending: isCreatingClient } =
     useCreateClient();
   const { mutate: createInternalClient, isPending: isCreatingInternalClient } =
     useCreateInternalClient();
+  const { mutate: createAllyClient, isPending: isCreatingAllyClient } =
+    useCreateAllyClient();
   const { data: localities = [] } = useLocalities();
 
   const filteredLocalities = localities.filter((l) =>
@@ -165,11 +170,14 @@ export const BatchMovementModal: React.FC<{
     return name.includes(term) || business.includes(term);
   });
   const branchClients = matchingClients.filter((c: any) => c.isInternalBranch);
+  const allyClients = matchingClients.filter(
+    (c: any) => !c.isInternalBranch && c.isAlly === true,
+  );
   const internalClients = matchingClients.filter(
-    (c: any) => !c.isInternalBranch && c.isInternalClient,
+    (c: any) => !c.isInternalBranch && c.isAlly !== true && c.isInternalClient,
   );
   const regularClients = matchingClients.filter(
-    (c: any) => !c.isInternalBranch && !c.isInternalClient,
+    (c: any) => !c.isInternalBranch && c.isAlly !== true && !c.isInternalClient,
   );
 
   // Obtener el nombre del cliente seleccionado actualmente para mostrarlo en el input
@@ -180,7 +188,10 @@ export const BatchMovementModal: React.FC<{
   const selectedIsInternalClient =
     selectedClient?.isInternalClient === true &&
     !selectedClient?.isInternalBranch;
-  const showPickupOption = supportsPickup && selectedIsInternalClient;
+  const selectedIsAlly =
+    selectedClient?.isAlly === true && !selectedClient?.isInternalBranch;
+  const canPickup = selectedIsInternalClient || selectedIsAlly;
+  const showPickupOption = supportsPickup && canPickup;
   const lastPrefillRef = useRef<string | null>(null);
   useEffect(() => {
     if (
@@ -257,10 +268,10 @@ export const BatchMovementModal: React.FC<{
     watchMovementType,
   ]);
   useEffect(() => {
-    if (!selectedIsInternalClient && watchIsPickup) {
+    if (!canPickup && watchIsPickup) {
       setValue("isPickup", false);
     }
-  }, [selectedIsInternalClient, watchIsPickup, setValue]);
+  }, [canPickup, watchIsPickup, setValue]);
   useEffect(() => {
     if (isEditing && !isLoadingEmployees && employees.length > 0) {
       // Volvemos a setear los valores iniciales.
@@ -391,6 +402,7 @@ export const BatchMovementModal: React.FC<{
     setIsLocalityDropdownOpen(false);
     setIsAddingLocality(false);
     setIsNewClientInternal(false);
+    setIsNewClientAlly(false);
     setClientError(null);
   };
   const handleQuickClientSubmit = (e: React.FormEvent) => {
@@ -418,10 +430,30 @@ export const BatchMovementModal: React.FC<{
       return;
     }
 
+    if (isNewClientAlly) {
+      createAllyClient(
+        {
+          name: newClientName.trim(),
+          localityId: newClientLocalityId ? Number(newClientLocalityId) : null,
+        },
+        {
+          onSuccess: (savedClient) => {
+            resetQuickClientForm();
+            setValue("clientId", savedClient.id);
+          },
+          onError: (error: Error) => {
+            setClientError(error.message || "No se pudo crear el cliente");
+          },
+        },
+      );
+      return;
+    }
+
     const payload: ClientCreateRequestDTO = {
       name: newClientName.trim(),
       isInternalBranch: false,
       isInternalClient: false,
+      isAlly: false,
       accountingEntityId: null,
       localityId: newClientLocalityId ? Number(newClientLocalityId) : null,
     };
@@ -436,7 +468,8 @@ export const BatchMovementModal: React.FC<{
       },
     });
   };
-  const isSavingClient = isCreatingClient || isCreatingInternalClient;
+  const isSavingClient =
+    isCreatingClient || isCreatingInternalClient || isCreatingAllyClient;
 
   return (
     <Modal show={true} onClose={onClose} size="lg">
@@ -559,12 +592,16 @@ export const BatchMovementModal: React.FC<{
                           {BRANCH_BADGE}
                         </span>
                       )}
-                      {selectedClient?.isInternalClient &&
-                        !selectedClient?.isInternalBranch && (
-                          <span className="rounded bg-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
-                            {INTERNAL_BADGE}
-                          </span>
-                        )}
+                      {selectedIsInternalClient && (
+                        <span className="rounded bg-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
+                          {INTERNAL_BADGE}
+                        </span>
+                      )}
+                      {selectedIsAlly && (
+                        <span className="rounded bg-amber-800 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                          {ALLY_BADGE}
+                        </span>
+                      )}
                       <div className="relative flex-1">
                         {/* Input de búsqueda simulando el Select */}
                         <div className="relative flex items-center">
@@ -634,6 +671,7 @@ export const BatchMovementModal: React.FC<{
 
                           {/* Opciones filtradas, agrupadas por tipo */}
                           {branchClients.length +
+                            allyClients.length +
                             internalClients.length +
                             regularClients.length >
                           0 ? (
@@ -655,6 +693,41 @@ export const BatchMovementModal: React.FC<{
                                       <div className="flex items-center gap-1.5">
                                         <span className="rounded bg-blue-800 px-1.5 py-0.5 text-[10px] font-semibold text-blue-200">
                                           {BRANCH_BADGE}
+                                        </span>
+                                        <div className="leading-tight">
+                                          {c.name}
+                                        </div>
+                                      </div>
+                                      {(c.businessName || c.localityName) && (
+                                        <div className="ml-[42px] text-[10px] text-gray-500">
+                                          {c.businessName}
+                                          {c.businessName &&
+                                            c.localityName &&
+                                            " · "}
+                                          {c.localityName}
+                                        </div>
+                                      )}
+                                    </li>
+                                  ))}
+                                </>
+                              )}
+                              {allyClients.length > 0 && (
+                                <>
+                                  <li className="px-3 pt-2 pb-1 text-[10px] font-semibold tracking-[0.18em] text-gray-500 uppercase">
+                                    Aliados
+                                  </li>
+                                  {allyClients.map((c: any) => (
+                                    <li
+                                      key={c.id}
+                                      className={`cursor-pointer rounded px-3 py-2 text-xs text-gray-300 hover:bg-blue-600 hover:text-white ${Number(selectedClientId) === c.id ? "bg-blue-600/20 font-semibold text-blue-400" : ""}`}
+                                      onClick={() => {
+                                        setValue("clientId", c.id);
+                                        setIsDropdownOpen(false);
+                                      }}
+                                    >
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="rounded bg-amber-800 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                                          {ALLY_BADGE}
                                         </span>
                                         <div className="leading-tight">
                                           {c.name}
@@ -765,15 +838,32 @@ export const BatchMovementModal: React.FC<{
                     <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-300">
                       <Checkbox
                         checked={isNewClientInternal}
-                        onChange={(e) =>
-                          setIsNewClientInternal(e.target.checked)
-                        }
+                        onChange={(e) => {
+                          setIsNewClientInternal(e.target.checked);
+                          if (e.target.checked) setIsNewClientAlly(false);
+                        }}
                         disabled={isSavingClient}
                       />
                       <span>
                         Cliente interno{" "}
                         <span className="text-gray-500">
                           (genera cuenta por cobrar)
+                        </span>
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-300">
+                      <Checkbox
+                        checked={isNewClientAlly}
+                        onChange={(e) => {
+                          setIsNewClientAlly(e.target.checked);
+                          if (e.target.checked) setIsNewClientInternal(false);
+                        }}
+                        disabled={isSavingClient}
+                      />
+                      <span>
+                        Aliado{" "}
+                        <span className="text-gray-500">
+                          (su venta se descuenta de la remesa)
                         </span>
                       </span>
                     </label>

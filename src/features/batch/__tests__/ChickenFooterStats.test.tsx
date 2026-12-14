@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ChickenFooterStats } from "../components/live-chicken/ChickenFooterStats";
 import type { BatchResponseDTO } from "../types.batch";
+import { formatMXN } from "@/utils/moneyNumbers";
 
 const batch = (
   overrides: Partial<BatchResponseDTO> = {},
@@ -44,5 +45,34 @@ describe("ChickenFooterStats", () => {
 
     expect(screen.getByText("Aves Restantes")).toBeInTheDocument();
     expect(screen.getByText("75 aves")).toBeInTheDocument();
+  });
+
+  it("muestra ventas reales y ganancia proporcional sin la venta del aliado", () => {
+    render(
+      <ChickenFooterStats
+        batch={batch({
+          soldQuantity: "60",
+          weightSold: "120",
+          totalSalesAmount: "2200",
+          allyQuantity: "20",
+          allyWeight: "40",
+          allySalesAmount: "900",
+          primaryCost: "1100",
+          realSoldQuantity: "40",
+          realSalesAmount: "1300",
+        })}
+      />,
+    );
+
+    expect(screen.queryByTestId("ally-sale-summary")).not.toBeInTheDocument();
+    expect(screen.queryByText("Inversión Total")).not.toBeInTheDocument();
+    expect(screen.getByText("40 aves")).toBeInTheDocument();
+    expect(screen.getByText("80.00 kg")).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(1300))).toBeInTheDocument();
+    expect(screen.getByText("Precio Prom. Venta")).toBeInTheDocument();
+    expect(screen.getByText(`${formatMXN(16.25)}/kg`)).toBeInTheDocument();
+    expect(
+      screen.getByText(formatMXN(1300 - 130 * (1100 / 215))),
+    ).toBeInTheDocument();
   });
 });

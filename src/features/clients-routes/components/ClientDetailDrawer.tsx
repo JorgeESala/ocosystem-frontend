@@ -79,7 +79,9 @@ export const ClientDetailDrawer: React.FC<ClientDetailDrawerProps> = ({
                     ? "Sucursal"
                     : client.isInternalClient
                       ? "Cliente interno"
-                      : "Externo"}
+                      : client.isAlly
+                        ? "Aliado"
+                        : "Externo"}
                 </span>
                 <span
                   className={`rounded px-1.5 py-0.5 text-xs ${

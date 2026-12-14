@@ -23,6 +23,10 @@ vi.mock("@/core/client/api/client.queries", () => ({
   useClients: vi.fn(() => ({ data: [], isLoading: false })),
   useClient: vi.fn(() => ({ data: undefined, isLoading: false })),
   useCreateClient: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useCreateAllyClient: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
   useCreateInternalClient: vi.fn(() => ({
     mutateAsync: vi.fn(),
     isPending: false,

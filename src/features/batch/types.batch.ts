@@ -46,6 +46,12 @@ export interface BatchResponseDTO {
   // --- KPIs Financieros (BI) ---
   amountDiff?: string;
   totalSalesAmount?: string;
+  allyQuantity?: string;
+  allyWeight?: string;
+  allySalesAmount?: string;
+  primaryCost?: string;
+  realSoldQuantity?: string;
+  realSalesAmount?: string;
   averagePricePerKg?: string;
   estimatedProfit?: string;
   realPricePerKg?: string;
@@ -94,6 +100,7 @@ export interface Movement {
   // Campos opcionales según el tipo de movimiento
   clientId?: number;
   internalClient?: boolean;
+  ally?: boolean;
   employeeId?: number;
   saleTotal?: number;
   reason?: string;
@@ -196,6 +203,9 @@ export interface WeeklySalesData {
   totalQuantity: number;
   totalSales: number;
   supplierBreakdown: SupplierBreakdownItem[];
+  allyQuantity: number;
+  allyWeight: number;
+  allySales: number;
 }
 
 export interface SalesByClientData {
@@ -203,6 +213,7 @@ export interface SalesByClientData {
   clientName: string;
   isInternalBranch: boolean;
   isInternalClient?: boolean;
+  isAlly?: boolean;
   totalQuantity: number;
   totalSales: number;
 }

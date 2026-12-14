@@ -52,6 +52,10 @@ vi.mock("@/core/locality/api/locality.queries", () => ({
 vi.mock("@/core/client/api/client.queries", () => ({
   useClient: vi.fn(() => ({ data: undefined, isLoading: false })),
   useCreateClient: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useCreateAllyClient: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
   useCreateInternalClient: vi.fn(() => ({
     mutateAsync: vi.fn(),
     isPending: false,

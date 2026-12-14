@@ -89,6 +89,7 @@ export interface Client {
   localityName?: string;
   isInternalBranch: boolean;
   isInternalClient?: boolean;
+  isAlly?: boolean;
   businessName?: string;
   phone?: string | null;
   address?: string | null;
@@ -99,5 +100,6 @@ export interface Client {
 }
 
 export const isInternalClientAccount = (
-  c: Pick<Client, "isInternalBranch" | "isInternalClient">,
-): boolean => c.isInternalBranch || c.isInternalClient === true;
+  c: Pick<Client, "isInternalBranch" | "isInternalClient" | "isAlly">,
+): boolean =>
+  c.isInternalBranch || c.isInternalClient === true || c.isAlly === true;

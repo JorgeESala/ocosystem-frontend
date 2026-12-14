@@ -163,7 +163,7 @@ export const EggAccountsPage = () => {
   const { data: eggCedisEntities = [] } = useAccountingEntities("EGGCEDIS");
 
   const internalClients = clients.filter(
-    (c) => c.isInternalBranch || c.isInternalClient,
+    (c) => c.isInternalBranch || c.isInternalClient || c.isAlly,
   );
   const eggCedisOptions = useMemo(
     () => toEggCedisOptions(eggCedisEntities),
