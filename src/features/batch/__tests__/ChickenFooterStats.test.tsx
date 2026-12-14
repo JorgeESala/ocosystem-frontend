@@ -73,5 +73,10 @@ describe("ChickenFooterStats", () => {
     expect(screen.getByText(formatMXN(1300))).toBeInTheDocument();
     expect(screen.getByText("Inversión Total")).toBeInTheDocument();
     expect(screen.getByText(formatMXN(1100))).toBeInTheDocument();
+    expect(screen.getByText("Precio Prom. Venta")).toBeInTheDocument();
+    expect(screen.getByText(`${formatMXN(16.25)}/kg`)).toBeInTheDocument();
+    expect(
+      screen.getByText(formatMXN(1300 - 130 * (1100 / 215))),
+    ).toBeInTheDocument();
   });
 });

@@ -57,5 +57,8 @@ describe("EggFooterStats", () => {
     expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
     expect(screen.getByText("Total Ventas ($)")).toBeInTheDocument();
     expect(screen.getByText(formatMXN(900))).toBeInTheDocument();
+    expect(screen.getByText("Precio Prom. Venta")).toBeInTheDocument();
+    expect(screen.getByText(`${formatMXN(2.5)} /pz`)).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(500))).toBeInTheDocument();
   });
 });
