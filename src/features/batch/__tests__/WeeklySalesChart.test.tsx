@@ -77,10 +77,12 @@ describe("WeeklySalesChart", () => {
     expect(
       screen.getByRole("heading", { name: "Aliados" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByTestId("weekly-sales-clients-chart"),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("weekly-sales-ally-chart")).toBeInTheDocument();
+    const clientsChart = screen.getByTestId("weekly-sales-clients-chart");
+    const allyChart = screen.getByTestId("weekly-sales-ally-chart");
+    expect(clientsChart).toBeInTheDocument();
+    expect(allyChart).toBeInTheDocument();
+    expect(clientsChart).toHaveAttribute("data-y-max", "900");
+    expect(allyChart).toHaveAttribute("data-y-max", "900");
     expect(screen.getByText("Total Vendido")).toBeInTheDocument();
     expect(screen.getByText("Total Ventas")).toBeInTheDocument();
     expect(screen.getByText("Por proveedor")).toBeInTheDocument();

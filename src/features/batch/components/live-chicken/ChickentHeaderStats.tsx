@@ -23,7 +23,10 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
     initialAves > 0 && weightReal > 0 ? weightReal / initialAves : 0;
 
   const totalCost = Number(batch.totalAmount || 0);
-  const primaryCost = Number(batch.primaryCost ?? batch.totalAmount ?? 0);
+  const primaryCost =
+    batch.primaryCost != null
+      ? Number(batch.primaryCost)
+      : totalCost - allySalesAmount;
   const priceProvider = weightDeclared > 0 ? totalCost / weightDeclared : 0;
 
   const priceReal = weightReal > 0 ? primaryCost / weightReal : 0;

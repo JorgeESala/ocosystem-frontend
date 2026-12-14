@@ -65,7 +65,8 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
           <EggQuantityDisplay totalPieces={quantity} className="text-[10px]" />
         ) : (
           <span className="font-medium text-white">
-            {quantity.toLocaleString("es-MX")} aves
+            {quantity.toLocaleString("es-MX")}{" "}
+            {unitType === "LIVE_CHICKEN" ? "aves" : "unid."}
           </span>
         )}
         <span className="text-[10px] text-gray-500">
@@ -217,7 +218,7 @@ export const WeeklySalesChart: React.FC<WeeklySalesChartProps> = ({
           Ventas por Semana
         </h3>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div data-testid="weekly-sales-clients-chart">
+          <div data-testid="weekly-sales-clients-chart" data-y-max={sharedMax}>
             <h4 className="mb-2 text-center text-xs font-semibold text-gray-300">
               Clientes
             </h4>
@@ -261,7 +262,7 @@ export const WeeklySalesChart: React.FC<WeeklySalesChartProps> = ({
             </ResponsiveContainer>
           </div>
 
-          <div data-testid="weekly-sales-ally-chart">
+          <div data-testid="weekly-sales-ally-chart" data-y-max={sharedMax}>
             <h4 className="mb-2 text-center text-xs font-semibold text-gray-300">
               Aliados
             </h4>

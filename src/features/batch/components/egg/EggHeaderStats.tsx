@@ -7,11 +7,15 @@ import React from "react";
 export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
   batch,
 }) => {
-  const primaryCost = Number(batch.primaryCost ?? batch.totalAmount ?? 0);
+  const totalCost = Number(batch.totalAmount || 0);
   const initialPieces = Number(batch.initialQuantity || 0);
   const soldPieces = Number(batch.soldQuantity || 0);
   const allyQuantity = Number(batch.allyQuantity || 0);
   const allySalesAmount = Number(batch.allySalesAmount || 0);
+  const primaryCost =
+    batch.primaryCost != null
+      ? Number(batch.primaryCost)
+      : totalCost - allySalesAmount;
   const hasAllySale = allyQuantity > 0 || allySalesAmount > 0;
 
   const totalBoxesInitial = initialPieces / 360;

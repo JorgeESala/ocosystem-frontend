@@ -47,7 +47,7 @@ describe("ChickenFooterStats", () => {
     expect(screen.getByText("75 aves")).toBeInTheDocument();
   });
 
-  it("muestra la venta del aliado, la inversión total y las ventas reales", () => {
+  it("muestra ventas reales y ganancia proporcional sin la venta del aliado", () => {
     render(
       <ChickenFooterStats
         batch={batch({

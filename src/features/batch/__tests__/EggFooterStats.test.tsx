@@ -27,7 +27,7 @@ describe("EggFooterStats", () => {
     expect(screen.getByText("1.39%")).toBeInTheDocument();
   });
 
-  it("muestra la venta del aliado, la inversión total y ventas reales", () => {
+  it("muestra ventas reales y ganancia proporcional sin la venta del aliado", () => {
     render(
       <EggFooterStats
         batch={

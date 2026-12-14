@@ -46,6 +46,24 @@ describe("EggHeaderStats", () => {
     expect(within(ally).getByText(formatMXN(400))).toBeInTheDocument();
   });
 
+  it("calcula el costo primario como pagado menos venta asociado si no viene el costo primario", () => {
+    render(
+      <EggHeaderStats
+        batch={{
+          ...batch,
+          primaryCost: undefined,
+          totalAmount: "1000",
+          allyQuantity: "360",
+          allySalesAmount: "400",
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Costo primario de remesa")).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
+    expect(screen.queryByText(formatMXN(1000))).not.toBeInTheDocument();
+  });
+
   it("oculta la venta asociado cuando no hay ventas de aliado", () => {
     render(
       <EggHeaderStats
