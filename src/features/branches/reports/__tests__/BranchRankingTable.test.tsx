@@ -106,6 +106,20 @@ describe("BranchRankingTable", () => {
       table().getByRole("columnheader", { name: /Diferencia vs mínimo/ }),
     ).toBeTruthy();
     expect(table().getAllByRole("columnheader")).toHaveLength(8);
+    expect(
+      table()
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent?.trim()),
+    ).toEqual([
+      "Sucursal",
+      "Pollo benef. (pzas)",
+      "Venta de pollo",
+      "Mín. comp.",
+      "Diferencia vs mínimo",
+      "Cumplimiento kg",
+      "Merma total (kg)",
+      "Cobertura",
+    ]);
     expect(table().getByText(/Merma total \(kg\)/)).toBeTruthy();
     expect(table().queryByText(/Ticket promedio/)).toBeNull();
     expect(cards().queryByText(/Ticket promedio/)).toBeNull();
@@ -123,6 +137,20 @@ describe("BranchRankingTable", () => {
     ).toBeNull();
     expect(cards().getByText("$800.00")).toBeTruthy();
     expect(cards().queryByText("$1,000.00")).toBeNull();
+  });
+
+  it("puts pollo beneficiado before venta de pollo in the row", () => {
+    renderTable([
+      row(1, "Sucursal Centro", { totalSlaughtered: 20, chickenSales: 800 }),
+    ]);
+
+    const branchRow = table().getByRole("row", {
+      name: "Ver detalle de Sucursal Centro",
+    });
+    const cells = within(branchRow).getAllByRole("cell");
+
+    expect(cells[1].textContent).toContain("20");
+    expect(cells[2].textContent).toContain("$800.00");
   });
 
   it("calls onSelectBranch when a table row is clicked", () => {
@@ -262,6 +290,20 @@ describe("BranchRankingTable", () => {
     expect(cards().getAllByText("Sucursal Centro").length).toBeGreaterThan(0);
     expect(cards().getByText(/1,050 vendidos/)).toBeTruthy();
     expect(cards().getByText("7/7 días")).toBeTruthy();
+  });
+
+  it("puts pollo beneficiado before venta de pollo in the mobile card", () => {
+    renderTable([row(1, "Sucursal Centro")]);
+
+    const card = cards().getByRole("button", {
+      name: "Ver detalle de Sucursal Centro",
+    });
+    const labels = within(card).getAllByText(
+      /^(Pollo beneficiado|Venta de pollo)$/,
+    );
+
+    expect(labels[0].textContent).toBe("Pollo beneficiado");
+    expect(labels[1].textContent).toBe("Venta de pollo");
   });
 
   it("shows the money comparison before kg compliance in the card", () => {
@@ -410,6 +452,12 @@ describe("BranchRankingTable", () => {
     ]);
 
     const total = within(screen.getByTestId("ranking-total-row"));
+    const cells = total.getAllByRole("cell");
+
+    expect(cells[1].textContent).toContain("30");
+    expect(cells[2].textContent).toContain("$1,000.00");
+    expect(cells[3].textContent).toContain("$135,000.00");
+    expect(cells[4].textContent).toContain("-$4,000.00");
 
     expect(total.getByText("Total")).toBeTruthy();
     expect(total.getByText("2 sucursales")).toBeTruthy();
@@ -540,7 +588,10 @@ describe("BranchRankingTable", () => {
     ]);
 
     const total = within(screen.getByTestId("ranking-cards-total"));
+    const labels = total.getAllByText(/^(Pollo beneficiado|Venta de pollo)$/);
 
+    expect(labels[0].textContent).toBe("Pollo beneficiado");
+    expect(labels[1].textContent).toBe("Venta de pollo");
     expect(total.getByText("Total")).toBeTruthy();
     expect(total.getByText("2 sucursales")).toBeTruthy();
     expect(total.getByText("95.0%")).toBeTruthy();

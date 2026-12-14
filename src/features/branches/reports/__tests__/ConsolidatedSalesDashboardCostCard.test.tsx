@@ -232,6 +232,25 @@ describe("ConsolidatedSalesDashboard category costs", () => {
     expect(screen.getByText("Costos por categoría:1")).toBeTruthy();
   });
 
+  it("defaults the branch summary sort to pollo beneficiado", () => {
+    render(
+      <MemoryRouter>
+        <ConsolidatedSalesDashboard
+          dates={{ start: new Date(2026, 5, 1), end: new Date(2026, 5, 7) }}
+          onDatesChange={() => undefined}
+          selectedBranchIds={[]}
+          onSelectedBranchIdsChange={() => undefined}
+          onSelectBranch={() => undefined}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByLabelText("Ordenar por")).toHaveValue(
+      "totalSlaughtered",
+    );
+    expect(screen.getByText("Mayor a menor")).toBeTruthy();
+  });
+
   it("exports expected sales without the expected section", async () => {
     const writeFile = vi.mocked(XLSX.writeFile);
 
