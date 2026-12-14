@@ -29,6 +29,7 @@ interface TooltipPayloadItem {
     clientName: string;
     isInternalBranch: boolean;
     isInternalClient?: boolean;
+    isAlly?: boolean;
     totalSales: number;
   };
 }
@@ -55,6 +56,10 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({
         {data.isInternalBranch ? (
           <span className="rounded bg-blue-800 px-1.5 py-0.5 text-[10px] font-semibold text-blue-200">
             Sucursal
+          </span>
+        ) : data.isAlly ? (
+          <span className="rounded bg-amber-800 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+            Aliado
           </span>
         ) : (
           data.isInternalClient && (
@@ -110,7 +115,8 @@ export const SalesByClientChart: React.FC<SalesByClientChartProps> = ({
   const isInternal = (c: {
     isInternalBranch: boolean;
     isInternalClient?: boolean;
-  }) => c.isInternalBranch || c.isInternalClient === true;
+    isAlly?: boolean;
+  }) => c.isInternalBranch || c.isInternalClient === true || c.isAlly === true;
 
   const branchClients = useMemo(
     () =>

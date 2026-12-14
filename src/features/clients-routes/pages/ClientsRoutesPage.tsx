@@ -14,7 +14,7 @@ type TabKey = "summary" | "clients" | "routes";
 
 type ClientsRouteFilter = "all" | "none" | number;
 
-type ClientsTypeFilter = "all" | "branch" | "internal" | "external";
+type ClientsTypeFilter = "all" | "branch" | "internal" | "ally" | "external";
 
 interface ClientsRoutesPageProps {
   unitType: ClientsRoutesUnitType;
@@ -70,7 +70,7 @@ export const ClientsRoutesPage: React.FC<ClientsRoutesPageProps> = ({
   };
 
   const showClientsByType = (
-    clientType: "branch" | "internal" | "external",
+    clientType: "branch" | "internal" | "ally" | "external",
   ) => {
     setClientsInitialRouteFilter("all");
     setClientsInitialDormantDays(null);

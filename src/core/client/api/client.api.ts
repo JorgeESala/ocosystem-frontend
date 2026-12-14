@@ -7,6 +7,7 @@ export interface ClientCreateRequestDTO {
   localityId?: number | null;
   isInternalBranch?: boolean;
   isInternalClient?: boolean;
+  isAlly?: boolean;
   businessName?: string | null;
   phone?: string | null;
   address?: string | null;
@@ -69,6 +70,13 @@ export const createInternalClient = async (
   client: InternalClientCreateRequestDTO,
 ): Promise<Client> => {
   const { data } = await http.post<Client>(`${BASE_URL}/internal`, client);
+  return data;
+};
+
+export const createAllyClient = async (
+  client: InternalClientCreateRequestDTO,
+): Promise<Client> => {
+  const { data } = await http.post<Client>(`${BASE_URL}/ally`, client);
   return data;
 };
 

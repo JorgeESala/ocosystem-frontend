@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   useClient: vi.fn(),
   useCreateClient: vi.fn(),
   useCreateInternalClient: vi.fn(),
+  useCreateAllyClient: vi.fn(),
   useUpdateClient: vi.fn(),
   useLocalities: vi.fn(),
   useCreateLocality: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock("@/core/client/api/client.queries", () => ({
   useClient: mocks.useClient,
   useCreateClient: mocks.useCreateClient,
   useCreateInternalClient: mocks.useCreateInternalClient,
+  useCreateAllyClient: mocks.useCreateAllyClient,
   useUpdateClient: mocks.useUpdateClient,
 }));
 
@@ -38,6 +40,10 @@ describe("ClientFormModal", () => {
       isPending: false,
     });
     mocks.useCreateInternalClient.mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    });
+    mocks.useCreateAllyClient.mockReturnValue({
       mutateAsync: vi.fn(),
       isPending: false,
     });
@@ -91,6 +97,56 @@ describe("ClientFormModal", () => {
         address: "Av. Reforma 100",
         isInternalBranch: false,
         isInternalClient: false,
+        isAlly: false,
+      }),
+    );
+  });
+
+  it("crea un cliente interno y desmarca aliado al alternar el tipo", async () => {
+    const createInternalMutate = vi.fn().mockResolvedValue({});
+    mocks.useCreateInternalClient.mockReturnValue({
+      mutateAsync: createInternalMutate,
+      isPending: false,
+    });
+
+    render(<ClientFormModal show clientIdToEdit={null} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByLabelText(/Aliado/));
+    fireEvent.click(screen.getByLabelText(/Cliente interno/));
+    fireEvent.change(screen.getByLabelText("Nombre del cliente"), {
+      target: { value: "Cliente Interno" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar" }));
+
+    await waitFor(() =>
+      expect(createInternalMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "Cliente Interno" }),
+      ),
+    );
+  });
+
+  it("crea un cliente aliado desde el formulario", async () => {
+    const createAllyMutate = vi.fn().mockResolvedValue({});
+    mocks.useCreateAllyClient.mockReturnValue({
+      mutateAsync: createAllyMutate,
+      isPending: false,
+    });
+
+    render(<ClientFormModal show clientIdToEdit={null} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByLabelText(/Aliado/));
+    fireEvent.change(screen.getByLabelText("Nombre del cliente"), {
+      target: { value: "Angel" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar" }));
+
+    await waitFor(() =>
+      expect(createAllyMutate).toHaveBeenCalledWith({
+        name: "Angel",
+        localityId: null,
+        businessName: null,
+        phone: null,
+        address: null,
       }),
     );
   });

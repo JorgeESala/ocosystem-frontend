@@ -112,6 +112,30 @@ export const useCreateInternalClient = () => {
   });
 };
 
+export const useCreateAllyClient = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (
+      payload: InternalClientCreateRequestDTO,
+    ): Promise<Client> => {
+      try {
+        return await api.createAllyClient(payload);
+      } catch (error) {
+        if (axios.isAxiosError(error) && error.response?.status === 403) {
+          return Promise.reject(
+            new Error("Los aliados no están habilitados en este negocio"),
+          );
+        }
+        throw translateClientError(error);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: clientKeys.all });
+    },
+  });
+};
+
 export const useUpdateClient = () => {
   const queryClient = useQueryClient();
 

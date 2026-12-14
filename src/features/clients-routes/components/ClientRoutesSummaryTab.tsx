@@ -27,7 +27,9 @@ interface ClientRoutesSummaryTabProps {
   onShowDormantClients: (dormantDays: number) => void;
   onShowRoutesWithoutActivity: (period: { from: Date; to: Date }) => void;
   onShowRoutesWithoutLocalities: () => void;
-  onShowClientsByType: (clientType: "branch" | "internal" | "external") => void;
+  onShowClientsByType: (
+    clientType: "branch" | "internal" | "ally" | "external",
+  ) => void;
   onShowRouteDetail: (routeId: number) => void;
 }
 
@@ -392,7 +394,7 @@ export const ClientRoutesSummaryTab: React.FC<ClientRoutesSummaryTabProps> = ({
                 content={<ClientTypesHelpContent />}
               />
             </h3>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <button
                 type="button"
                 onClick={() => onShowClientsByType("branch")}
@@ -413,6 +415,17 @@ export const ClientRoutesSummaryTab: React.FC<ClientRoutesSummaryTabProps> = ({
                   label="Internos"
                   active={data.clients.byType.internalActive}
                   inactive={data.clients.byType.internalInactive}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => onShowClientsByType("ally")}
+                className="text-left"
+              >
+                <ClientTypeCard
+                  label="Aliados"
+                  active={data.clients.byType.allyActive}
+                  inactive={data.clients.byType.allyInactive}
                 />
               </button>
               <button

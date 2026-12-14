@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ChickenHeaderStats } from "../components/live-chicken/ChickentHeaderStats";
 import type { BatchResponseDTO } from "../types.batch";
+import { formatMXN } from "@/utils/moneyNumbers";
 
 const batch = (
   overrides: Partial<BatchResponseDTO> = {},
@@ -63,5 +64,17 @@ describe("ChickentHeaderStats", () => {
     expect(screen.getByText("5 aves")).toBeInTheDocument();
     expect(screen.getByText("Disponible")).toBeInTheDocument();
     expect(screen.getByText("75 aves")).toBeInTheDocument();
+  });
+
+  it("quita el costo de la remesa del encabezado y usa el costo primario por kg", () => {
+    render(
+      <ChickenHeaderStats
+        batch={batch({ primaryCost: "600", allySalesAmount: "400" })}
+      />,
+    );
+
+    expect(screen.queryByText("Costo Remesa")).not.toBeInTheDocument();
+    expect(screen.getByText("Precio Real / Kg")).toBeInTheDocument();
+    expect(screen.getByText(`${formatMXN(600 / 215)}/kg`)).toBeInTheDocument();
   });
 });

@@ -135,6 +135,10 @@ export const ClientTypesHelpContent = () => (
       cuenta propia que generan cuentas por cobrar al venderles.
     </p>
     <p>
+      <span className="font-semibold text-white">Aliados</span>: clientes con
+      cuenta propia cuya venta se descuenta del costo de la remesa.
+    </p>
+    <p>
       <span className="font-semibold text-white">Externos</span>: el resto de
       los clientes.
     </p>

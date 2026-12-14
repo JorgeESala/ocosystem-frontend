@@ -6,14 +6,15 @@ import React from "react";
 export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
   batch,
 }) => {
-  const totalCost = Number(batch.totalAmount || 0);
+  const primaryCost = Number(batch.primaryCost ?? batch.totalAmount ?? 0);
   const initialPieces = Number(batch.initialQuantity || 0);
   const soldPieces = Number(batch.soldQuantity || 0);
 
   const totalBoxesInitial = initialPieces / 360;
-  const costPerBox = totalBoxesInitial > 0 ? totalCost / totalBoxesInitial : 0;
+  const costPerBox =
+    totalBoxesInitial > 0 ? primaryCost / totalBoxesInitial : 0;
 
-  const costPerPiece = initialPieces > 0 ? totalCost / initialPieces : 0;
+  const costPerPiece = initialPieces > 0 ? primaryCost / initialPieces : 0;
   const totalOut = soldPieces + Number(batch.adjustedQuantity || 0);
   const salesProgress =
     initialPieces > 0 ? (totalOut / initialPieces) * 100 : 0;
@@ -36,12 +37,7 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatItem
-          label="Inversión Huevo"
-          value={formatMXN(totalCost)}
-          className="font-semibold text-white"
-        />
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <StatItem
           label="Costo por Caja"
           value={`${formatMXN(costPerBox)} /cj`}

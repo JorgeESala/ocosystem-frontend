@@ -67,6 +67,8 @@ const summary = {
       branchesInactive: 0,
       internalActive: 5,
       internalInactive: 1,
+      allyActive: 1,
+      allyInactive: 0,
       externalActive: 33,
       externalInactive: 4,
     },
@@ -263,6 +265,7 @@ describe("ClientRoutesSummaryTab", () => {
     expect(types.getAllByText("Sucursales").length).toBeGreaterThan(0);
     expect(types.getByText("2 activos · 0 inactivos")).toBeInTheDocument();
     expect(types.getByText("5 activos · 1 inactivo")).toBeInTheDocument();
+    expect(types.getByText("1 activo · 0 inactivos")).toBeInTheDocument();
     expect(types.getByText("33 activos · 4 inactivos")).toBeInTheDocument();
     expect(
       types.getByLabelText("¿Qué tipos de cliente hay?"),
@@ -277,6 +280,11 @@ describe("ClientRoutesSummaryTab", () => {
     );
 
     expect(handlers.onShowClientsByType).toHaveBeenCalledWith("branch");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /1 activo · 0 inactivos/ }),
+    );
+    expect(handlers.onShowClientsByType).toHaveBeenCalledWith("ally");
   });
 
   it("muestra las rutas de hoy y permite abrir su detalle", () => {
