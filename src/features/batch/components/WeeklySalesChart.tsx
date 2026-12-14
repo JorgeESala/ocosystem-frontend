@@ -7,7 +7,6 @@ import {
   Tooltip,
   CartesianGrid,
   ResponsiveContainer,
-  Cell,
 } from "recharts";
 import { Spinner } from "flowbite-react";
 import type { BusinessUnitType } from "../types.batch";
@@ -28,7 +27,9 @@ interface TooltipPayloadItem {
   name: string;
   dataKey: string;
   payload?: {
+    totalQuantity?: number;
     totalSales?: number;
+    allyQuantity?: number;
     allySales?: number;
     allyWeight?: number;
   };
@@ -51,47 +52,29 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
 }) => {
   if (!active || !payload?.length) return null;
   const data = payload[0].payload;
-  const sales = Number(ally ? data?.allySales : data?.totalSales) || 0;
+  const amount = Number(payload[0].value) || 0;
+  const quantity = Number(ally ? data?.allyQuantity : data?.totalQuantity) || 0;
   const weight = Number(data?.allyWeight) || 0;
 
   return (
     <div className="rounded-lg border border-gray-600 bg-gray-900 p-3 shadow-xl">
-      <p className="mb-2 text-xs font-semibold text-gray-300">{label}</p>
-      {payload.map((item, i) => (
-        <div key={i} className="flex items-center gap-2 text-sm">
-          {item.name === "totalQuantity" || item.name === "allyQuantity" ? (
-            unitType === "EGG" ? (
-              <EggQuantityDisplay
-                totalPieces={item.value}
-                className="text-xs"
-              />
-            ) : (
-              <span className="font-medium text-white">
-                {item.value.toLocaleString("es-MX")}{" "}
-                {unitType === "LIVE_CHICKEN" ? "aves" : "unid."}
-              </span>
-            )
-          ) : (
-            <span className="font-medium text-green-400">
-              {formatMXN(item.value)}
-            </span>
-          )}
-          <span className="text-[10px] text-gray-500">
-            {item.name === "totalQuantity" || item.name === "allyQuantity"
-              ? ally
-                ? "Aliado"
-                : "Vendido"
-              : "Ventas ($)"}
+      <p className="mb-1 text-xs font-semibold text-gray-300">{label}</p>
+      <p className="text-sm font-medium text-green-400">{formatMXN(amount)}</p>
+      <div className="mt-1 flex items-center gap-2 text-xs text-gray-300">
+        {unitType === "EGG" ? (
+          <EggQuantityDisplay totalPieces={quantity} className="text-[10px]" />
+        ) : (
+          <span className="font-medium text-white">
+            {quantity.toLocaleString("es-MX")}{" "}
+            {unitType === "LIVE_CHICKEN" ? "aves" : "unid."}
           </span>
-        </div>
-      ))}
+        )}
+        <span className="text-[10px] text-gray-500">
+          {ally ? "Aliados" : "Clientes"}
+        </span>
+      </div>
       {unitType === "LIVE_CHICKEN" && ally && weight > 0 && (
         <p className="mt-1 text-xs text-gray-300">{weight.toFixed(2)} kg</p>
-      )}
-      {sales > 0 && (
-        <p className="mt-1 text-xs font-medium text-green-400">
-          {formatMXN(sales)}
-        </p>
       )}
     </div>
   );
@@ -121,6 +104,9 @@ const formatWeekLabel = (
   return `${startDay}-${endDay} ${month}`;
 };
 
+const CHART_BLUE = "#38BDF8";
+const AXIS_TICK = { fill: "#9CA3AF", fontSize: 11 };
+
 export const WeeklySalesChart: React.FC<WeeklySalesChartProps> = ({
   unitType,
   startDate,
@@ -138,6 +124,8 @@ export const WeeklySalesChart: React.FC<WeeklySalesChartProps> = ({
 
   const weeklyData = rawData.map((w) => ({
     ...w,
+    totalQuantity: Number(w.totalQuantity || 0),
+    totalSales: Number(w.totalSales || 0),
     allyQuantity: Number(w.allyQuantity || 0),
     allyWeight: Number(w.allyWeight || 0),
     allySales: Number(w.allySales || 0),
@@ -202,6 +190,10 @@ export const WeeklySalesChart: React.FC<WeeklySalesChartProps> = ({
     weeklyData[0],
   );
   const hasAllySales = allyTotalQuantity > 0 || allyTotalSales > 0;
+  const sharedMax = Math.max(
+    1,
+    ...weeklyData.map((w) => Math.max(w.totalSales, w.allySales)),
+  );
 
   const unitLabel = unitType === "LIVE_CHICKEN" ? "aves" : "unidades";
   const isEgg = unitType === "EGG";
@@ -218,58 +210,113 @@ export const WeeklySalesChart: React.FC<WeeklySalesChartProps> = ({
 
   return (
     <div className="space-y-6">
-      <section className="space-y-4" data-testid="real-weekly-sales">
-        <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
-          <h3 className="mb-4 text-sm font-semibold text-white">
-            Ventas Reales por Semana
-          </h3>
-
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart
-              data={weeklyData}
-              margin={{ top: 10, right: 10, left: 0, bottom: 20 }}
-            >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="#374151"
-                vertical={false}
-              />
-              <XAxis
-                dataKey="label"
-                tick={{ fill: "#9CA3AF", fontSize: 11 }}
-                tickLine={false}
-                axisLine={{ stroke: "#4B5563" }}
-                angle={-45}
-                textAnchor="end"
-                height={60}
-              />
-              <YAxis
-                tick={{ fill: "#9CA3AF", fontSize: 11 }}
-                tickLine={false}
-                axisLine={false}
-                width={50}
-              />
-              <Tooltip content={<CustomTooltip unitType={unitType} />} />
-              <Bar
-                dataKey="totalQuantity"
-                name="totalQuantity"
-                radius={[4, 4, 0, 0]}
+      <div
+        className="rounded-lg border border-gray-700 bg-gray-800 p-4"
+        data-testid="weekly-sales-card"
+      >
+        <h3 className="mb-4 text-sm font-semibold text-white">
+          Ventas por Semana
+        </h3>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div data-testid="weekly-sales-clients-chart" data-y-max={sharedMax}>
+            <h4 className="mb-2 text-center text-xs font-semibold text-gray-300">
+              Clientes
+            </h4>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart
+                data={weeklyData}
+                margin={{ top: 10, right: 10, left: 0, bottom: 20 }}
               >
-                {weeklyData.map((entry) => (
-                  <Cell
-                    key={entry.weekStart}
-                    fill={
-                      entry.weekStart === bestWeek.weekStart
-                        ? "#3B82F6"
-                        : "#6366F1"
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="#374151"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  tick={AXIS_TICK}
+                  tickLine={false}
+                  axisLine={{ stroke: "#4B5563" }}
+                  angle={-45}
+                  textAnchor="end"
+                  height={60}
+                />
+                <YAxis
+                  domain={[0, sharedMax]}
+                  tick={AXIS_TICK}
+                  tickLine={false}
+                  axisLine={false}
+                  width={60}
+                  tickFormatter={(value) =>
+                    Number(value).toLocaleString("es-MX")
+                  }
+                />
+                <Tooltip content={<CustomTooltip unitType={unitType} />} />
+                <Bar
+                  dataKey="totalSales"
+                  name="totalSales"
+                  fill={CHART_BLUE}
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div data-testid="weekly-sales-ally-chart" data-y-max={sharedMax}>
+            <h4 className="mb-2 text-center text-xs font-semibold text-gray-300">
+              Aliados
+            </h4>
+            {hasAllySales ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart
+                  data={weeklyData}
+                  margin={{ top: 10, right: 10, left: 0, bottom: 20 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#374151"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={AXIS_TICK}
+                    tickLine={false}
+                    axisLine={{ stroke: "#4B5563" }}
+                    angle={-45}
+                    textAnchor="end"
+                    height={60}
+                  />
+                  <YAxis
+                    domain={[0, sharedMax]}
+                    tick={AXIS_TICK}
+                    tickLine={false}
+                    axisLine={false}
+                    width={60}
+                    tickFormatter={(value) =>
+                      Number(value).toLocaleString("es-MX")
                     }
                   />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+                  <Tooltip
+                    content={<CustomTooltip unitType={unitType} ally />}
+                  />
+                  <Bar
+                    dataKey="allySales"
+                    name="allySales"
+                    fill={CHART_BLUE}
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className="py-10 text-center text-sm text-gray-400">
+                No hay ventas de aliados en este periodo.
+              </p>
+            )}
+          </div>
         </div>
+      </div>
 
+      <section className="space-y-4" data-testid="real-weekly-sales">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-lg border border-gray-700 bg-gray-800 p-3 text-center">
             <p className="text-[10px] tracking-wider text-gray-500 uppercase">
@@ -363,65 +410,8 @@ export const WeeklySalesChart: React.FC<WeeklySalesChartProps> = ({
         </div>
       </section>
 
-      <section className="space-y-4" data-testid="ally-weekly-sales">
-        <div className="rounded-lg border border-amber-700/40 bg-gray-800 p-4">
-          <h3 className="mb-4 text-sm font-semibold text-white">
-            Ventas Aliado por Semana
-          </h3>
-
-          {!hasAllySales ? (
-            <p className="py-10 text-center text-sm text-gray-400">
-              No hay ventas de aliados en este periodo.
-            </p>
-          ) : (
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart
-                data={weeklyData}
-                margin={{ top: 10, right: 10, left: 0, bottom: 20 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="#374151"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fill: "#9CA3AF", fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={{ stroke: "#4B5563" }}
-                  angle={-45}
-                  textAnchor="end"
-                  height={60}
-                />
-                <YAxis
-                  tick={{ fill: "#9CA3AF", fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={50}
-                />
-                <Tooltip content={<CustomTooltip unitType={unitType} ally />} />
-                <Bar
-                  dataKey="allyQuantity"
-                  name="allyQuantity"
-                  radius={[4, 4, 0, 0]}
-                >
-                  {weeklyData.map((entry) => (
-                    <Cell
-                      key={entry.weekStart}
-                      fill={
-                        entry.weekStart === allyBestWeek.weekStart
-                          ? "#F59E0B"
-                          : "#D97706"
-                      }
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </div>
-
-        {hasAllySales && (
+      {hasAllySales && (
+        <section className="space-y-4" data-testid="ally-weekly-sales">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-lg border border-amber-700/40 bg-gray-800 p-3 text-center">
               <p className="text-[10px] tracking-wider text-amber-400 uppercase">
@@ -462,8 +452,8 @@ export const WeeklySalesChart: React.FC<WeeklySalesChartProps> = ({
               <p className="text-[10px] text-gray-500">{allyBestWeek.label}</p>
             </div>
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 };

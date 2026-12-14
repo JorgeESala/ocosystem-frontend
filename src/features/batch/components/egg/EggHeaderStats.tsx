@@ -1,14 +1,22 @@
 import { formatMXN } from "@/utils/moneyNumbers";
 import type { BatchResponseDTO } from "../../types.batch";
 import { StatItem } from "../common/StatItem";
+import { AllySaleSummary } from "../common/AllySaleSummary";
 import { EggQuantityDisplay } from "./EggQuantityDisplay";
 import React from "react";
 export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
   batch,
 }) => {
-  const primaryCost = Number(batch.primaryCost ?? batch.totalAmount ?? 0);
+  const totalCost = Number(batch.totalAmount || 0);
   const initialPieces = Number(batch.initialQuantity || 0);
   const soldPieces = Number(batch.soldQuantity || 0);
+  const allyQuantity = Number(batch.allyQuantity || 0);
+  const allySalesAmount = Number(batch.allySalesAmount || 0);
+  const primaryCost =
+    batch.primaryCost != null
+      ? Number(batch.primaryCost)
+      : totalCost - allySalesAmount;
+  const hasAllySale = allyQuantity > 0 || allySalesAmount > 0;
 
   const totalBoxesInitial = initialPieces / 360;
   const costPerBox =
@@ -21,7 +29,11 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
 
   return (
     <div className="mt-2 flex flex-col gap-4">
-      <div className="grid grid-cols-1 items-end gap-6 border-b border-gray-700/30 pb-3 sm:grid-cols-2">
+      <div
+        className={`grid grid-cols-1 items-end gap-6 border-b border-gray-700/30 pb-3 ${
+          hasAllySale ? "sm:grid-cols-3" : "sm:grid-cols-2"
+        }`}
+      >
         <StatItem
           label="Inventario Inicial"
           value={<EggQuantityDisplay totalPieces={initialPieces} />}
@@ -35,9 +47,21 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
           }
           className="text-yellow-400"
         />
+        {hasAllySale && (
+          <AllySaleSummary
+            unitType="EGG"
+            quantity={allyQuantity}
+            salesAmount={allySalesAmount}
+          />
+        )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <StatItem
+          label="Costo primario de remesa"
+          value={formatMXN(primaryCost)}
+          className="font-semibold text-white"
+        />
         <StatItem
           label="Costo por Caja"
           value={`${formatMXN(costPerBox)} /cj`}

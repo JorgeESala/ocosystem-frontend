@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { EggHeaderStats } from "../components/egg/EggHeaderStats";
 import type { BatchResponseDTO } from "../types.batch";
@@ -29,13 +29,53 @@ const batch: BatchResponseDTO = {
 };
 
 describe("EggHeaderStats", () => {
-  it("quita la inversión del encabezado y calcula costos con el costo primario", () => {
+  it("muestra costo primario, costos por unidad y venta asociado en el encabezado", () => {
     render(<EggHeaderStats batch={batch} />);
 
     expect(screen.queryByText("Inversión Huevo")).not.toBeInTheDocument();
+    expect(screen.getByText("Costo primario de remesa")).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
     expect(screen.getByText("Costo por Caja")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(300)} /cj`)).toBeInTheDocument();
     expect(screen.getByText("Costo por Pieza")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(600 / 720)} /pz`)).toBeInTheDocument();
+
+    const ally = screen.getByTestId("ally-sale-summary");
+    expect(within(ally).getByText("Venta asociado")).toBeInTheDocument();
+    expect(within(ally).getByTitle("Cajas")).toHaveTextContent("1");
+    expect(within(ally).getByText(formatMXN(400))).toBeInTheDocument();
+  });
+
+  it("calcula el costo primario como pagado menos venta asociado si no viene el costo primario", () => {
+    render(
+      <EggHeaderStats
+        batch={{
+          ...batch,
+          primaryCost: undefined,
+          totalAmount: "1000",
+          allyQuantity: "360",
+          allySalesAmount: "400",
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Costo primario de remesa")).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
+    expect(screen.queryByText(formatMXN(1000))).not.toBeInTheDocument();
+  });
+
+  it("oculta la venta asociado cuando no hay ventas de aliado", () => {
+    render(
+      <EggHeaderStats
+        batch={{
+          ...batch,
+          allyQuantity: "0",
+          allySalesAmount: "0",
+          primaryCost: "1000",
+        }}
+      />,
+    );
+
+    expect(screen.queryByTestId("ally-sale-summary")).not.toBeInTheDocument();
   });
 });
