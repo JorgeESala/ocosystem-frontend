@@ -117,7 +117,7 @@ export const ConsolidatedSalesDashboard = ({
   const [wasteOpen, setWasteOpen] = useState(false);
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [rankingSort, setRankingSort] = useState<RankingSort>({
-    key: "chickenSales",
+    key: "totalSlaughtered",
     direction: "desc",
   });
   const { hideChicken, hideEgg, setHideChicken, setHideEgg } =

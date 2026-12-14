@@ -61,10 +61,10 @@ interface Props {
 }
 
 const SORT_OPTIONS: { value: RankingSortKey; label: string }[] = [
-  { value: "chickenSales", label: "Venta de pollo" },
   { value: "totalSlaughtered", label: "Pollo beneficiado" },
-  { value: "expectedVariancePct", label: "Cumplimiento" },
+  { value: "chickenSales", label: "Venta de pollo" },
   { value: "expectedMoneyDifference", label: "Diferencia vs mínimo" },
+  { value: "expectedVariancePct", label: "Cumplimiento" },
   { value: "mermaQuantity", label: "Merma total" },
   { value: "daysWithReport", label: "Cobertura" },
 ];
@@ -295,6 +295,9 @@ const RankingTotalsRow = ({ totals }: { totals: BranchRankingTotals }) => {
           </span>
         </div>
       </TableCell>
+      <TableCell className="text-right font-semibold text-white tabular-nums">
+        {formatPieces(totals.totalSlaughtered)}
+      </TableCell>
       <TableCell>
         <div className="flex flex-col">
           <span className="font-semibold text-white">
@@ -311,29 +314,6 @@ const RankingTotalsRow = ({ totals }: { totals: BranchRankingTotals }) => {
               Comp. {formatMoney(totals.expectedReportedMoney)}
             </span>
           )}
-        </div>
-      </TableCell>
-      <TableCell className="text-right font-semibold text-white tabular-nums">
-        {formatPieces(totals.totalSlaughtered)}
-      </TableCell>
-      <TableCell className="text-right">
-        <div className="flex flex-col items-end text-right">
-          <div className="flex items-center gap-2">
-            <span
-              className={`text-sm font-semibold tabular-nums ${complianceColor(
-                totals.expectedVariancePct,
-              )}`}
-            >
-              {compliance != null ? `${compliance.toFixed(1)}%` : "—"}
-            </span>
-            <span className="text-xs text-gray-400 tabular-nums">
-              {formatVariance(totals.expectedVariancePct)}
-            </span>
-          </div>
-          <span className="text-xs text-gray-400">
-            {formatKgValue(totals.expectedReportedKg)} vendidos ·{" "}
-            {formatKgValue(totals.expectedKg)} esperados
-          </span>
         </div>
       </TableCell>
       <TableCell className="text-right font-semibold text-white tabular-nums">
@@ -360,6 +340,26 @@ const RankingTotalsRow = ({ totals }: { totals: BranchRankingTotals }) => {
               mínimo y venta comparables
             </span>
           )}
+        </div>
+      </TableCell>
+      <TableCell className="text-right">
+        <div className="flex flex-col items-end text-right">
+          <div className="flex items-center gap-2">
+            <span
+              className={`text-sm font-semibold tabular-nums ${complianceColor(
+                totals.expectedVariancePct,
+              )}`}
+            >
+              {compliance != null ? `${compliance.toFixed(1)}%` : "—"}
+            </span>
+            <span className="text-xs text-gray-400 tabular-nums">
+              {formatVariance(totals.expectedVariancePct)}
+            </span>
+          </div>
+          <span className="text-xs text-gray-400">
+            {formatKgValue(totals.expectedReportedKg)} vendidos ·{" "}
+            {formatKgValue(totals.expectedKg)} esperados
+          </span>
         </div>
       </TableCell>
       <TableCell className="text-right font-semibold text-white tabular-nums">
@@ -395,6 +395,14 @@ const MobileTotalsCard = ({ totals }: { totals: BranchRankingTotals }) => {
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
         <div>
           <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
+            Pollo beneficiado
+          </p>
+          <p className="text-white">
+            {formatPieces(totals.totalSlaughtered)} pzas
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
             Venta de pollo
           </p>
           <p className="font-semibold text-white">
@@ -414,10 +422,20 @@ const MobileTotalsCard = ({ totals }: { totals: BranchRankingTotals }) => {
         </div>
         <div>
           <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
-            Pollo beneficiado
+            Mín. comp.
           </p>
           <p className="text-white">
-            {formatPieces(totals.totalSlaughtered)} pzas
+            {formatMoney(totals.expectedComparableMoney)}
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
+            Diferencia
+          </p>
+          <p
+            className={`font-semibold ${differenceColor(totals.expectedMoneyDifference)}`}
+          >
+            {formatMoney(totals.expectedMoneyDifference)}
           </p>
         </div>
         <div className="col-span-2">
@@ -439,24 +457,6 @@ const MobileTotalsCard = ({ totals }: { totals: BranchRankingTotals }) => {
           <p className="text-xs text-gray-400">
             {formatKgValue(totals.expectedReportedKg)} vendidos ·{" "}
             {formatKgValue(totals.expectedKg)} esperados
-          </p>
-        </div>
-        <div>
-          <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
-            Mín. comp.
-          </p>
-          <p className="text-white">
-            {formatMoney(totals.expectedComparableMoney)}
-          </p>
-        </div>
-        <div>
-          <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
-            Diferencia
-          </p>
-          <p
-            className={`font-semibold ${differenceColor(totals.expectedMoneyDifference)}`}
-          >
-            {formatMoney(totals.expectedMoneyDifference)}
           </p>
         </div>
         <div>
@@ -645,22 +645,16 @@ export const BranchRankingTable = ({
                 Sucursal
               </TableHeadCell>
               <TableHeadCell
-                className="cursor-pointer hover:bg-gray-700"
-                onClick={() => requestSort("chickenSales")}
-              >
-                Venta de pollo {sortIcon("chickenSales")}
-              </TableHeadCell>
-              <TableHeadCell
                 className="cursor-pointer text-right hover:bg-gray-700"
                 onClick={() => requestSort("totalSlaughtered")}
               >
                 Pollo benef. (pzas) {sortIcon("totalSlaughtered")}
               </TableHeadCell>
               <TableHeadCell
-                className="cursor-pointer text-right hover:bg-gray-700"
-                onClick={() => requestSort("expectedVariancePct")}
+                className="cursor-pointer hover:bg-gray-700"
+                onClick={() => requestSort("chickenSales")}
               >
-                Cumplimiento kg {sortIcon("expectedVariancePct")}
+                Venta de pollo {sortIcon("chickenSales")}
               </TableHeadCell>
               <TableHeadCell
                 className="text-right"
@@ -674,6 +668,12 @@ export const BranchRankingTable = ({
                 title="Venta comparable menos mínimo comparable. Un valor negativo significa que no se alcanzó el mínimo."
               >
                 Diferencia vs mínimo {sortIcon("expectedMoneyDifference")}
+              </TableHeadCell>
+              <TableHeadCell
+                className="cursor-pointer text-right hover:bg-gray-700"
+                onClick={() => requestSort("expectedVariancePct")}
+              >
+                Cumplimiento kg {sortIcon("expectedVariancePct")}
               </TableHeadCell>
               <TableHeadCell
                 className="cursor-pointer text-right hover:bg-gray-700"
@@ -712,6 +712,9 @@ export const BranchRankingTable = ({
                     <ReviewBadge row={row} />
                   </div>
                 </TableCell>
+                <TableCell className="text-right text-white tabular-nums">
+                  {formatPieces(row.totalSlaughtered)}
+                </TableCell>
                 <TableCell>
                   <div className="flex flex-col gap-1">
                     <div className="flex flex-wrap items-baseline gap-2">
@@ -736,12 +739,6 @@ export const BranchRankingTable = ({
                     )}
                     <ShareBar share={row.chickenShare} />
                   </div>
-                </TableCell>
-                <TableCell className="text-right text-white tabular-nums">
-                  {formatPieces(row.totalSlaughtered)}
-                </TableCell>
-                <TableCell className="text-right">
-                  <ComplianceCell row={row} expectedError={expectedError} />
                 </TableCell>
                 <TableCell className="text-right">
                   {row.expectedComparableMoney != null ? (
@@ -785,6 +782,9 @@ export const BranchRankingTable = ({
                       )}
                     </div>
                   )}
+                </TableCell>
+                <TableCell className="text-right">
+                  <ComplianceCell row={row} expectedError={expectedError} />
                 </TableCell>
                 <TableCell className="text-right text-white tabular-nums">
                   {formatQuantity(row.mermaQuantity)} kg
@@ -831,6 +831,14 @@ export const BranchRankingTable = ({
               <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
                 <div>
                   <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
+                    Pollo beneficiado
+                  </p>
+                  <p className="text-white">
+                    {formatPieces(row.totalSlaughtered)} pzas
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
                     Venta de pollo
                   </p>
                   <p className="font-semibold text-white">
@@ -842,22 +850,6 @@ export const BranchRankingTable = ({
                     className="mt-1"
                   />
                   <ShareBar share={row.chickenShare} className="mt-1" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
-                    Pollo beneficiado
-                  </p>
-                  <p className="text-white">
-                    {formatPieces(row.totalSlaughtered)} pzas
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
-                    Merma total
-                  </p>
-                  <p className="text-white">
-                    {formatQuantity(row.mermaQuantity)} kg
-                  </p>
                 </div>
                 {row.expectedLoaded && row.expectedKg != null && (
                   <div className="col-span-2">
@@ -915,6 +907,14 @@ export const BranchRankingTable = ({
                     align="start"
                     expectedError={expectedError}
                   />
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
+                    Merma total
+                  </p>
+                  <p className="text-white">
+                    {formatQuantity(row.mermaQuantity)} kg
+                  </p>
                 </div>
                 <div className="col-span-2">
                   <p className="mb-1 text-[11px] font-semibold tracking-wide text-gray-500 uppercase">

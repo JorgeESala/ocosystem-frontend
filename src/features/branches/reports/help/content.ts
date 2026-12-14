@@ -34,7 +34,7 @@ export const REPORTS_METRICS: HelpMetric[] = [
     id: "ranking-pollo",
     title: "Resumen de sucursales (solo pollo)",
     description:
-      "Ordena las sucursales por la venta de pollo de los reportes de ventas de sucursal y muestra la venta mínima comparable, la venta registrada en esos días y la diferencia. La participación y la comparación contra el periodo anterior también se calculan solo con pollo.",
+      "Ordena las sucursales por pollo beneficiado por defecto y muestra la venta de pollo, la venta mínima comparable, la venta registrada en esos días y la diferencia. También puedes ordenar por venta de pollo, diferencia, cumplimiento, merma o cobertura.",
     details: [
       "La diferencia es venta comparable − mínimo comparable. Un valor negativo significa que la sucursal no alcanzó el mínimo.",
       "La venta comparable se muestra como Comp. debajo de la venta de pollo solo cuando difiere de ella.",
@@ -102,7 +102,7 @@ export const REPORTS_SECTIONS: HelpSection[] = [
     id: "flujo",
     title: "Cómo moverse en el reporte",
     content:
-      "Empieza con los indicadores generales y la tendencia. Después revisa el resumen por sucursal para ver qué sucursal vende más pollo, cuál se movió respecto al periodo anterior y cuál no alcanzó el mínimo. Haz clic en una sucursal para abrir su detalle, y en cualquier producto del catálogo para ver cómo se vende en cada sucursal.",
+      "Empieza con los indicadores generales y la tendencia. Después revisa el resumen por sucursal para ver qué sucursal produce y vende más pollo, cuál se movió respecto al periodo anterior y cuál no alcanzó el mínimo. Haz clic en una sucursal para abrir su detalle, y en cualquier producto del catálogo para ver cómo se vende en cada sucursal.",
   },
   {
     id: "cobertura",
