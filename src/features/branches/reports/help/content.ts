@@ -37,6 +37,7 @@ export const REPORTS_METRICS: HelpMetric[] = [
       "Ordena las sucursales por la venta de pollo de los reportes de ventas de sucursal y muestra la venta mínima comparable, la venta registrada en esos días y la diferencia. La participación y la comparación contra el periodo anterior también se calculan solo con pollo.",
     details: [
       "La diferencia es venta comparable − mínimo comparable. Un valor negativo significa que la sucursal no alcanzó el mínimo.",
+      "La venta comparable se muestra como Comp. debajo de la venta de pollo solo cuando difiere de ella.",
       "El total suma las sucursales; el cumplimiento se pondera por kilos y la diferencia solo incluye sucursales con mínimo y venta comparables.",
       "El detalle diario de venta esperada está al abrir una sucursal.",
       "Pollo beneficiado, cumplimiento de kilos, merma y cobertura siguen siendo indicadores de pollo.",
