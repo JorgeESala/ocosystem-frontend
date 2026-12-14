@@ -570,6 +570,30 @@ describe("BranchRankingTable", () => {
     expect(cards().getByText(/Mín\. comp\. \$900\.00/)).toBeTruthy();
   });
 
+  it("does not repeat the comparable sale in the totals when they match", () => {
+    renderTable([
+      row(1, "Sucursal Centro", {
+        chickenSales: 1000,
+        expectedKg: 1000,
+        expectedReportedKg: 1000,
+        expectedVariancePct: 0,
+        expectedComparableMoney: 900,
+        expectedReportedMoney: 1000,
+        expectedMoneyDifference: 100,
+      }),
+    ]);
+
+    const total = within(screen.getByTestId("ranking-total-row"));
+    expect(total.queryByText(/Comp\./)).toBeNull();
+    expect(total.getByText("$900.00")).toBeTruthy();
+    expect(total.getByText("$100.00")).toBeTruthy();
+
+    const mobileTotal = within(screen.getByTestId("ranking-cards-total"));
+    expect(mobileTotal.queryByText(/Comp\./)).toBeNull();
+    expect(mobileTotal.getByText("$900.00")).toBeTruthy();
+    expect(mobileTotal.getByText("$100.00")).toBeTruthy();
+  });
+
   it("offers reference configuration and expected retry", () => {
     const onConfigureReference = vi.fn();
     const onRetryExpected = vi.fn();
