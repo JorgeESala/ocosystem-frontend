@@ -1,12 +1,17 @@
 import type { BatchResponseDTO } from "../../types.batch";
 import React from "react";
 import { StatItem } from "../common/StatItem";
+import { AllySaleSummary } from "../common/AllySaleSummary";
 import { formatMXN } from "@/utils/moneyNumbers";
 
 export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
   batch,
 }) => {
   const initialAves = Number(batch.initialQuantity || 0);
+  const allyQuantity = Number(batch.allyQuantity || 0);
+  const allyWeight = Number(batch.allyWeight || 0);
+  const allySalesAmount = Number(batch.allySalesAmount || 0);
+  const hasAllySale = allyQuantity > 0 || allyWeight > 0 || allySalesAmount > 0;
   const soldAves = Number(batch.soldQuantity || 0);
   const adjustedAves = Number(batch.adjustedQuantity || 0);
   const remainingAves = Number(batch.remainingQuantity || 0);
@@ -55,7 +60,21 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      {hasAllySale && (
+        <AllySaleSummary
+          unitType="LIVE_CHICKEN"
+          quantity={allyQuantity}
+          weight={allyWeight}
+          salesAmount={allySalesAmount}
+        />
+      )}
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <StatItem
+          label="Costo primario de remesa"
+          value={formatMXN(primaryCost)}
+          className="font-semibold text-white"
+        />
         <StatItem
           label="Precio Proveedor"
           value={`${formatMXN(priceProvider)}/kg`}

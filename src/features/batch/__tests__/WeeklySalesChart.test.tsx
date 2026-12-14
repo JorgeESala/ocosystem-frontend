@@ -69,11 +69,21 @@ describe("WeeklySalesChart", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Ventas Reales por Semana" }),
+      screen.getByRole("heading", { name: "Ventas por Semana" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Ventas Aliado por Semana" }),
+      screen.getByRole("heading", { name: "Clientes" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Aliados" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId("weekly-sales-clients-chart"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("weekly-sales-ally-chart")).toBeInTheDocument();
+    expect(screen.getByText("Total Vendido")).toBeInTheDocument();
+    expect(screen.getByText("Total Ventas")).toBeInTheDocument();
+    expect(screen.getByText("Por proveedor")).toBeInTheDocument();
     expect(screen.getAllByText(formatMXN(900)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(formatMXN(400)).length).toBeGreaterThan(0);
   });
@@ -103,10 +113,13 @@ describe("WeeklySalesChart", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Ventas Reales por Semana" }),
+      screen.getByRole("heading", { name: "Ventas por Semana" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Ventas Aliado por Semana" }),
+      screen.getByRole("heading", { name: "Clientes" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Aliados" }),
     ).toBeInTheDocument();
     expect(
       screen.getByText("No hay ventas de aliados en este periodo."),
@@ -160,17 +173,18 @@ describe("WeeklySalesChart tooltip", () => {
         unitType="EGG"
         payload={[
           {
-            value: 360,
-            name: "totalQuantity",
-            dataKey: "totalQuantity",
-            payload: { totalSales: 900 },
+            value: 900,
+            name: "totalSales",
+            dataKey: "totalSales",
+            payload: { totalQuantity: 360, totalSales: 900 },
           },
         ]}
       />,
     );
 
     expect(screen.getByText("Semana 1")).toBeInTheDocument();
-    expect(screen.getByText("Vendido")).toBeInTheDocument();
+    expect(screen.getByText("Clientes")).toBeInTheDocument();
+    expect(screen.getByTitle("Cajas")).toHaveTextContent("1");
     expect(screen.getAllByText(formatMXN(900)).length).toBeGreaterThan(0);
   });
 
@@ -183,16 +197,17 @@ describe("WeeklySalesChart tooltip", () => {
         unitType="LIVE_CHICKEN"
         payload={[
           {
-            value: 20,
-            name: "allyQuantity",
-            dataKey: "allyQuantity",
-            payload: { allySales: 400, allyWeight: 40 },
+            value: 400,
+            name: "allySales",
+            dataKey: "allySales",
+            payload: { allyQuantity: 20, allySales: 400, allyWeight: 40 },
           },
         ]}
       />,
     );
 
-    expect(screen.getByText("Aliado")).toBeInTheDocument();
+    expect(screen.getByText("Aliados")).toBeInTheDocument();
+    expect(screen.getByText("20 aves")).toBeInTheDocument();
     expect(screen.getByText("40.00 kg")).toBeInTheDocument();
     expect(screen.getAllByText(formatMXN(400)).length).toBeGreaterThan(0);
   });

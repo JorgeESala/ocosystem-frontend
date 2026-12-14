@@ -1,6 +1,5 @@
 import { HiInformationCircle } from "react-icons/hi";
 import { StatItem } from "../common/StatItem";
-import { AllySaleSummary } from "../common/AllySaleSummary";
 import { formatMXN } from "@/utils/moneyNumbers";
 import type { BatchResponseDTO } from "../../types.batch";
 
@@ -77,13 +76,7 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
     <div className="mt-4 rounded-lg border border-gray-700 bg-gray-900/50 p-5 text-xs font-medium text-gray-300">
       <div className="flex flex-col items-stretch justify-between gap-6 md:flex-row">
         {/* BLOQUE IZQUIERDO: Estructurado en un Grid Limpio de 2 Filas */}
-        <div className="flex-1 space-y-4">
-          <AllySaleSummary
-            unitType="LIVE_CHICKEN"
-            quantity={allyQuantity}
-            weight={allyWeight}
-            salesAmount={allySalesAmount}
-          />
+        <div className="flex-1">
           <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
             {/* FILA 1: Flujo Operativo y Comercial de Ventas */}
             <StatItem label="Aves Vendidas" value={`${realSoldAves} aves`} />
@@ -148,28 +141,7 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
         </div>
 
         {/* BLOQUE DERECHO: Ganancia Proporcional Destacada a Alto Alto */}
-        <div className="flex min-w-[200px] flex-col items-end justify-end gap-3 border-t border-gray-700 pt-4 text-right md:border-t-0 md:border-l md:pt-0 md:pl-8">
-          <div className="group relative cursor-help text-right">
-            <div className="flex items-center justify-end gap-1">
-              <span className="block text-[10px] tracking-wider text-gray-500 uppercase">
-                Inversión Total
-              </span>
-              <HiInformationCircle className="text-[11px] text-gray-600 transition-colors group-hover:text-blue-400" />
-            </div>
-            <span className="mt-1 block text-lg font-semibold text-white">
-              {formatMXN(primaryCost)}
-            </span>
-            <div className="absolute right-0 bottom-full z-50 mb-2 hidden w-72 rounded-lg border border-gray-800 bg-gray-950 p-3 text-left text-[11px] leading-relaxed font-normal text-gray-300 shadow-xl group-hover:block">
-              <p className="mb-1 border-b border-gray-800 pb-1 font-semibold text-white">
-                Detalle de la inversión
-              </p>
-              <p>Es lo que pagamos por la remesa menos la venta del aliado.</p>
-              <p className="mt-1 text-[10px] leading-tight text-gray-400">
-                Pagado: {formatMXN(totalCost)} − Venta Aliado:{" "}
-                {formatMXN(allySalesAmount)} = {formatMXN(primaryCost)}
-              </p>
-            </div>
-          </div>
+        <div className="flex min-w-[180px] items-center justify-end border-t border-gray-700 pt-4 text-right md:border-t-0 md:border-l md:pt-0 md:pl-8">
           <div className="group relative cursor-help">
             <div className="flex items-center justify-end gap-1">
               <span className="block text-[10px] tracking-wider text-gray-500 uppercase">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { EggFooterStats } from "../components/egg/EggFooterStats";
 import type { BatchResponseDTO } from "../types.batch";
 import { formatMXN } from "@/utils/moneyNumbers";
@@ -48,13 +48,8 @@ describe("EggFooterStats", () => {
       />,
     );
 
-    const ally = screen.getByTestId("ally-sale-summary");
-    expect(within(ally).getByText("Venta Aliado")).toBeInTheDocument();
-    expect(within(ally).getByTitle("Cajas")).toHaveTextContent("1");
-    expect(within(ally).getByText(formatMXN(400))).toBeInTheDocument();
-
-    expect(screen.getByText("Inversión Total")).toBeInTheDocument();
-    expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
+    expect(screen.queryByTestId("ally-sale-summary")).not.toBeInTheDocument();
+    expect(screen.queryByText("Inversión Total")).not.toBeInTheDocument();
     expect(screen.getByText("Total Ventas ($)")).toBeInTheDocument();
     expect(screen.getByText(formatMXN(900))).toBeInTheDocument();
     expect(screen.getByText("Precio Prom. Venta")).toBeInTheDocument();

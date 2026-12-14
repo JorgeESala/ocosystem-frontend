@@ -8,6 +8,7 @@ import { BatchMovementModal } from "./BatchMovementModal";
 import { RouteOrderSalesModal } from "./RouteOrderSalesModal";
 import { UNIT_CONFIG } from "../config/unitConfig";
 import { BatchEntryForm } from "./BatchEntryForm";
+import { formatMXN } from "@/utils/moneyNumbers";
 export const BaseBatchOverview: React.FC<{
   batch: BatchResponseDTO;
   statsComponent: React.ReactNode;
@@ -53,7 +54,7 @@ export const BaseBatchOverview: React.FC<{
       className="overflow-hidden rounded-xl border border-gray-700 bg-gray-800 shadow-md transition-all duration-300"
     >
       <div
-        className="flex cursor-pointer items-center justify-between p-4 transition-colors hover:bg-gray-700"
+        className="flex cursor-pointer items-stretch justify-between gap-4 p-4 transition-colors hover:bg-gray-700"
         onClick={() => setIsOpen(!isOpen)}
       >
         <div className="flex flex-1 flex-col">
@@ -84,42 +85,55 @@ export const BaseBatchOverview: React.FC<{
         </div>
 
         {/* ACCIONES DE LA REMESA */}
-        <div className="flex items-center gap-3">
-          {/* Botón Editar Remesa (NUEVO) */}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsEditBatchOpen(true);
-            }}
-            className="rounded-lg bg-blue-600/10 px-3 py-1 text-sm font-medium text-blue-400 transition-all hover:bg-blue-600 hover:text-white"
-          >
-            Editar
-          </button>
-
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsSaleModalOpen(true);
-            }}
-            className="rounded-lg bg-blue-600/10 px-3 py-1 text-sm font-medium text-blue-400 hover:bg-blue-600 hover:text-white"
-          >
-            + Salida
-          </button>
-          {(batch.type === "EGG" || batch.type === "LIVE_CHICKEN") && (
+        <div className="flex flex-col items-end justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {/* Botón Editar Remesa (NUEVO) */}
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                setIsOrderSalesOpen(true);
+                setIsEditBatchOpen(true);
               }}
-              className="flex items-center gap-1 rounded-lg bg-emerald-600/10 px-3 py-1 text-sm font-medium text-emerald-400 hover:bg-emerald-600 hover:text-white"
-              title="Generar ventas desde el pedido"
+              className="rounded-lg bg-blue-600/10 px-3 py-1 text-sm font-medium text-blue-400 transition-all hover:bg-blue-600 hover:text-white"
             >
-              <HiClipboardList className="h-4 w-4" />
-              Pedido
+              Editar
             </button>
-          )}
-          <div className="text-gray-500">
-            {isOpen ? <HiChevronUp size={24} /> : <HiChevronDown size={24} />}
+
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsSaleModalOpen(true);
+              }}
+              className="rounded-lg bg-blue-600/10 px-3 py-1 text-sm font-medium text-blue-400 hover:bg-blue-600 hover:text-white"
+            >
+              + Salida
+            </button>
+            {(batch.type === "EGG" || batch.type === "LIVE_CHICKEN") && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsOrderSalesOpen(true);
+                }}
+                className="flex items-center gap-1 rounded-lg bg-emerald-600/10 px-3 py-1 text-sm font-medium text-emerald-400 hover:bg-emerald-600 hover:text-white"
+                title="Generar ventas desde el pedido"
+              >
+                <HiClipboardList className="h-4 w-4" />
+                Pedido
+              </button>
+            )}
+            <div className="text-gray-500">
+              {isOpen ? <HiChevronUp size={24} /> : <HiChevronDown size={24} />}
+            </div>
+          </div>
+          <div
+            data-testid="batch-total-investment"
+            className="text-right leading-tight"
+          >
+            <p className="text-[10px] tracking-wider text-gray-500 uppercase">
+              Inversión total de remesa
+            </p>
+            <p className="text-sm font-semibold text-white">
+              {formatMXN(Number(batch.totalAmount || 0))}
+            </p>
           </div>
         </div>
       </div>
