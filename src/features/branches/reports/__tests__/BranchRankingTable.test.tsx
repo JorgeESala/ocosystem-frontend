@@ -153,6 +153,56 @@ describe("BranchRankingTable", () => {
     expect(cells[2].textContent).toContain("$800.00");
   });
 
+  it("keeps body cells aligned with the headers", () => {
+    renderTable([
+      row(1, "Sucursal Centro", {
+        totalSlaughtered: 20,
+        chickenSales: 800,
+        expectedKg: 1000,
+        expectedReportedKg: 1050,
+        expectedVariancePct: 5,
+        expectedComparableMoney: 45000,
+        expectedReportedMoney: 46000,
+        expectedMoneyDifference: 1000,
+        mermaQuantity: 1.5,
+        daysWithReport: 7,
+        missingDays: 0,
+      }),
+    ]);
+
+    const branchRow = table().getByRole("row", {
+      name: "Ver detalle de Sucursal Centro",
+    });
+    const cells = within(branchRow).getAllByRole("cell");
+
+    expect(cells).toHaveLength(8);
+    expect(cells[0].textContent).toContain("Sucursal Centro");
+    expect(cells[1].textContent).toContain("20");
+    expect(cells[2].textContent).toContain("$800.00");
+    expect(cells[3].textContent).toContain("$45,000.00");
+    expect(cells[4].textContent).toContain("$1,000.00");
+    expect(cells[5].textContent).toContain("105.0%");
+    expect(cells[6].textContent).toContain("1.5 kg");
+    expect(cells[7].textContent).toContain("7/7 días");
+  });
+
+  it("orders the mobile sort options like the table", () => {
+    renderTable([row(1, "Sucursal Centro")]);
+
+    const select = screen.getByLabelText("Ordenar por") as HTMLSelectElement;
+
+    expect(
+      Array.from(select.options).map((option) => option.textContent),
+    ).toEqual([
+      "Pollo beneficiado",
+      "Venta de pollo",
+      "Diferencia vs mínimo",
+      "Cumplimiento",
+      "Merma total",
+      "Cobertura",
+    ]);
+  });
+
   it("calls onSelectBranch when a table row is clicked", () => {
     const onSelectBranch = vi.fn();
     renderTable([row(7, "Sucursal Centro")], { onSelectBranch });
@@ -304,6 +354,19 @@ describe("BranchRankingTable", () => {
 
     expect(labels[0].textContent).toBe("Pollo beneficiado");
     expect(labels[1].textContent).toBe("Venta de pollo");
+
+    const compliance = within(card).getByText("Cumplimiento kg");
+    const merma = within(card).getByText("Merma total");
+    const coverage = within(card).getByText("Cobertura");
+
+    expect(
+      compliance.compareDocumentPosition(merma) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      merma.compareDocumentPosition(coverage) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("shows the money comparison before kg compliance in the card", () => {
@@ -454,10 +517,14 @@ describe("BranchRankingTable", () => {
     const total = within(screen.getByTestId("ranking-total-row"));
     const cells = total.getAllByRole("cell");
 
+    expect(cells).toHaveLength(8);
     expect(cells[1].textContent).toContain("30");
     expect(cells[2].textContent).toContain("$1,000.00");
     expect(cells[3].textContent).toContain("$135,000.00");
     expect(cells[4].textContent).toContain("-$4,000.00");
+    expect(cells[5].textContent).toContain("95.0%");
+    expect(cells[6].textContent).toContain("2 kg");
+    expect(cells[7].textContent).toContain("13/14 días");
 
     expect(total.getByText("Total")).toBeTruthy();
     expect(total.getByText("2 sucursales")).toBeTruthy();
