@@ -19,7 +19,7 @@ export const AllySaleSummary: React.FC<{
       className="rounded-lg border border-amber-700/40 bg-amber-950/20 px-3 py-2"
     >
       <p className="mb-1 text-[10px] font-semibold tracking-wider text-amber-300 uppercase">
-        Venta asociado
+        Venta Aliado
       </p>
       <div className="flex flex-wrap items-center gap-4">
         <StatItem

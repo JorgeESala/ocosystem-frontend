@@ -29,7 +29,7 @@ const batch: BatchResponseDTO = {
 };
 
 describe("EggHeaderStats", () => {
-  it("muestra costo primario, costos por unidad y venta asociado en el encabezado", () => {
+  it("muestra costo primario, costos por unidad y venta aliado en el encabezado", () => {
     render(<EggHeaderStats batch={batch} />);
 
     expect(screen.queryByText("Inversión Huevo")).not.toBeInTheDocument();
@@ -41,12 +41,12 @@ describe("EggHeaderStats", () => {
     expect(screen.getByText(`${formatMXN(600 / 720)} /pz`)).toBeInTheDocument();
 
     const ally = screen.getByTestId("ally-sale-summary");
-    expect(within(ally).getByText("Venta asociado")).toBeInTheDocument();
+    expect(within(ally).getByText("Venta Aliado")).toBeInTheDocument();
     expect(within(ally).getByTitle("Cajas")).toHaveTextContent("1");
     expect(within(ally).getByText(formatMXN(400))).toBeInTheDocument();
   });
 
-  it("calcula el costo primario como pagado menos venta asociado si no viene el costo primario", () => {
+  it("calcula el costo primario como pagado menos venta aliado si no viene el costo primario", () => {
     render(
       <EggHeaderStats
         batch={{
@@ -64,7 +64,7 @@ describe("EggHeaderStats", () => {
     expect(screen.queryByText(formatMXN(1000))).not.toBeInTheDocument();
   });
 
-  it("oculta la venta asociado cuando no hay ventas de aliado", () => {
+  it("oculta la venta aliado cuando no hay ventas de aliado", () => {
     render(
       <EggHeaderStats
         batch={{
