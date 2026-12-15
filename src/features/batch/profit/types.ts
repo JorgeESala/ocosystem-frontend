@@ -1,3 +1,42 @@
+export interface GrossProfitReport {
+  start: string;
+  end: string;
+  previousPeriodStart: string;
+  previousPeriodEnd: string;
+  previousPeriodPayroll: number;
+  previousPeriodFuel: number;
+  previousPeriodRealSales: number;
+  operatingRate: number;
+  totalSales: number;
+  totalPrimaryCost: number;
+  totalMermaCost: number;
+  totalOperatingCost: number;
+  totalProfitOrLoss: number;
+  batchDetails: GrossProfitBatchDetail[];
+}
+
+export interface GrossProfitBatchDetail {
+  batchId: number;
+  entityName: string;
+  entryDate: string;
+  type: "EGG" | "LIVE_CHICKEN" | "PORK";
+  totalPaid: number;
+  allySalesAmount: number;
+  allyQuantity: number;
+  allyWeight: number;
+  primaryCost: number;
+  initialQuantity: number;
+  soldQuantity: number;
+  primarySoldCost: number;
+  adjustedQuantity: number;
+  mermaCost: number;
+  remainingInventoryValue: number;
+  realSales: number;
+  operatingCost: number;
+  totalCost: number;
+  profitOrLoss: number;
+}
+
 export interface ProfitReport {
   start: string;
   end: string;
