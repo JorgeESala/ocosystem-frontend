@@ -56,13 +56,10 @@ export const BatchRow: React.FC<BatchRowProps> = ({
     branches.find((b) => b.id === batch.branchId)?.name ??
     (batch.branchId != null ? `Sucursal #${batch.branchId}` : "Sin sucursal");
 
-  const chickensSold = sales.reduce((sum, s) => sum + s.quantitySold, 0);
-  const chickensAdjusted = adjustments.reduce(
-    (sum: number, a: { quantity?: number }) => sum + (Number(a.quantity) || 0),
-    0,
-  );
   const chickensRemaining =
-    batch.chickenQuantity - chickensSold - chickensAdjusted;
+    typeof chickensRemainingProp === "number"
+      ? chickensRemainingProp
+      : batch.remainingQuantity;
 
   function getRemainingStyle(remaining: number, total: number) {
     if (total <= 0) return { color: "hsl(0, 80%, 50%)" };
@@ -107,12 +104,11 @@ export const BatchRow: React.FC<BatchRowProps> = ({
             <h3 className="text-center text-lg font-semibold text-white">
               Remesa #{batch.id} — {branchName}
             </h3>
-            {typeof chickensRemainingProp === "number" &&
-              chickensRemainingProp < 0 && (
-                <Badge color="failure" size="sm">
-                  Disponibilidad negativa
-                </Badge>
-              )}
+            {chickensRemaining < 0 && (
+              <Badge color="failure" size="sm">
+                Disponibilidad negativa
+              </Badge>
+            )}
           </div>
 
           <p className="text-center text-sm text-gray-400">

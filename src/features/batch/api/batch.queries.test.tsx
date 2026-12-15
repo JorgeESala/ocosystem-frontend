@@ -1,18 +1,21 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
   useBatchAdjustments,
   useBatchFullDetail,
+  useUpdateBatchSale,
   useWeeklySalesReport,
 } from "./batch.queries";
 import {
   getBatchAdjustments,
   getBatchFullDetail,
   getWeeklySalesReport,
+  updateBatchSale,
 } from "./batch.api";
+import { batchKeys } from "./batch.keys";
 
 vi.mock("./batch.api", () => ({
   getBatches: vi.fn(async () => []),
@@ -141,5 +144,24 @@ describe("batch queries tenant scoping", () => {
       "2026-02-01",
       false,
     ]);
+  });
+
+  it("invalida las remesas al editar una venta para refrescar la disponibilidad", async () => {
+    const qc = newQueryClient();
+    const invalidateSpy = vi.spyOn(qc, "invalidateQueries");
+
+    const { result } = renderHook(() => useUpdateBatchSale(), {
+      wrapper: createWrapper(qc, "sucursales"),
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        id: 5,
+        data: { batchId: 1, quantity: 3 },
+      });
+    });
+
+    expect(updateBatchSale).toHaveBeenCalledTimes(1);
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: batchKeys.all });
   });
 });
