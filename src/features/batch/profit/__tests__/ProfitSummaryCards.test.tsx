@@ -1,8 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ProfitSummaryCards } from "../components/ProfitSummaryCards";
 import { eggGrossProfitReport } from "./fixtures";
 import { formatMXN } from "@/utils/moneyNumbers";
+
+const openTooltip = (testId: string) => {
+  fireEvent.mouseEnter(screen.getByTestId(`${testId}-trigger`));
+  return within(screen.getByTestId(testId));
+};
 
 describe("ProfitSummaryCards", () => {
   it("muestra las cinco tarjetas de ganancias brutas y oculta gastos y ganancia neta", () => {
@@ -19,40 +24,104 @@ describe("ProfitSummaryCards", () => {
     expect(screen.queryByText("Costos Proporcionales")).not.toBeInTheDocument();
 
     expect(screen.getByText(formatMXN(900))).toBeInTheDocument();
-    expect(screen.getAllByText(formatMXN(400)).length).toBeGreaterThan(0);
-    expect(screen.getByText(formatMXN(150))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(450))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(60))).toBeInTheDocument();
     expect(screen.getByText(formatMXN(180))).toBeInTheDocument();
-    expect(screen.getByText(formatMXN(170))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(210))).toBeInTheDocument();
+  });
+
+  it("muestra la fórmula de ventas con los importes reales del rango", () => {
+    render(<ProfitSummaryCards report={eggGrossProfitReport} />);
+
+    const tooltip = openTooltip("profit-card-sales");
+    expect(tooltip.getByText("Ventas reales del periodo")).toBeInTheDocument();
+    expect(
+      tooltip.getByText(`Ventas registradas: ${formatMXN(1300)}`),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(`Venta aliado ignorada: ${formatMXN(400)}`),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        `${formatMXN(1300)} − ${formatMXN(400)} = ${formatMXN(900)}`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("muestra la fórmula de costo primario con los importes reales del rango", () => {
+    render(<ProfitSummaryCards report={eggGrossProfitReport} />);
+
+    const tooltip = openTooltip("profit-card-primary");
+    expect(
+      tooltip.getByText("Costo primario de lo vendido"),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(`Pagado por las remesas: ${formatMXN(1000)}`),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(`Venta aliado: ${formatMXN(400)}`),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        `${formatMXN(1000)} − ${formatMXN(400)} = ${formatMXN(600)}`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        `${formatMXN(600)} − ${formatMXN(60)} − ${formatMXN(90)} = ${formatMXN(450)}`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("muestra la fórmula de merma con el ejemplo real y la suma del rango", () => {
+    render(<ProfitSummaryCards report={eggGrossProfitReport} />);
+
+    const tooltip = openTooltip("profit-card-merma");
+    expect(tooltip.getByText("Costo de merma del periodo")).toBeInTheDocument();
+    expect(
+      tooltip.getByText(/Ejemplo real \(remesa #68\):/),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText("Participación de merma: 10.00%"),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(`${formatMXN(600)} × 10.00% = ${formatMXN(60)}`),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(`Suma de merma de 1 remesa = ${formatMXN(60)}`),
+    ).toBeInTheDocument();
   });
 
   it("explica el cálculo del costo de operación con los valores del periodo anterior", () => {
     render(<ProfitSummaryCards report={eggGrossProfitReport} />);
 
+    const tooltip = openTooltip("profit-card-operating");
     expect(
-      screen.getByText("Costo de operación del periodo"),
+      tooltip.getByText("Costo de operación del periodo"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Periodo anterior:/)).toBeInTheDocument();
+    expect(tooltip.getByText(/Periodo anterior:/)).toBeInTheDocument();
     expect(
-      screen.getByText(
+      tooltip.getByText(
         `(${formatMXN(10000)} + ${formatMXN(2000)}) ÷ ${formatMXN(60000)} = 20.00%`,
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(`20.00% × ${formatMXN(900)} = ${formatMXN(180)}`),
+      tooltip.getByText(`20.00% × ${formatMXN(900)} = ${formatMXN(180)}`),
     ).toBeInTheDocument();
   });
 
   it("muestra la fórmula de utilidad o pérdida con los totales del rango", () => {
     render(<ProfitSummaryCards report={eggGrossProfitReport} />);
 
+    const tooltip = openTooltip("profit-card-profit");
     expect(
-      screen.getByText(
+      tooltip.getByText(
         /Ventas reales − Costo primario − Costo de merma − Costo de operación/i,
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        `${formatMXN(900)} − ${formatMXN(400)} − ${formatMXN(150)} − ${formatMXN(180)} = ${formatMXN(170)}`,
+      tooltip.getByText(
+        `${formatMXN(900)} − ${formatMXN(450)} − ${formatMXN(60)} − ${formatMXN(180)} = ${formatMXN(210)}`,
       ),
     ).toBeInTheDocument();
   });
@@ -65,13 +134,14 @@ describe("ProfitSummaryCards", () => {
           previousPeriodRealSales: 0,
           operatingRate: 0,
           totalOperatingCost: 0,
-          totalProfitOrLoss: 350,
+          totalProfitOrLoss: 390,
         }}
       />,
     );
 
+    const tooltip = openTooltip("profit-card-operating");
     expect(
-      screen.getByText(
+      tooltip.getByText(
         "El periodo anterior no tuvo ventas reales; el costo de operación es $0.00.",
       ),
     ).toBeInTheDocument();

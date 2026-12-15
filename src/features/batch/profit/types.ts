@@ -26,9 +26,12 @@ export interface GrossProfitBatchDetail {
   allyWeight: number;
   primaryCost: number;
   initialQuantity: number;
+  initialWeight: number | null;
   soldQuantity: number;
+  soldWeight: number | null;
   primarySoldCost: number;
   adjustedQuantity: number;
+  adjustedWeight: number | null;
   mermaCost: number;
   remainingInventoryValue: number;
   realSales: number;

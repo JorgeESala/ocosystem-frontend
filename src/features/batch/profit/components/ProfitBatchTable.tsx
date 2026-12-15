@@ -8,43 +8,35 @@ import {
   TableRow,
 } from "flowbite-react";
 import { HiInformationCircle } from "react-icons/hi";
-import type { GrossProfitReport } from "../types";
+import type { GrossProfitBatchDetail, GrossProfitReport } from "../types";
 import type { BusinessUnitType } from "@/features/batch/types.batch";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { formatHumanDate } from "@/utils/date.utils";
 import { EggQuantityDisplay } from "@/features/batch/components/egg/EggQuantityDisplay";
 import { BatchPreviewDrawer } from "@/features/batch/components/BatchPreviewDrawer";
-import { formatPercent } from "../utils/profitFormat";
+import { formatKg, formatNumber, formatPercent } from "../utils/profitFormat";
+import { getBatchBasis } from "../utils/profitFormulas";
+import { FormulaLine, ProfitTooltip } from "./ProfitTooltip";
 
 interface Props {
   report: GrossProfitReport;
   unitType: BusinessUnitType;
 }
 
-const formatNumber = (value: number) =>
-  new Intl.NumberFormat("es-MX", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(value);
-
 type TooltipAlign = "left" | "center" | "right";
 
 interface ColumnHeaderWithTooltipProps {
   label: string;
   align?: TooltipAlign;
+  testId: string;
   tooltipTitle: string;
   tooltipDesc: React.ReactNode;
 }
 
-const alignmentClasses: Record<TooltipAlign, string> = {
-  left: "left-0",
-  center: "left-1/2 -translate-x-1/2",
-  right: "right-0",
-};
-
 const ColumnHeaderWithTooltip: React.FC<ColumnHeaderWithTooltipProps> = ({
   label,
   align = "center",
+  testId,
   tooltipTitle,
   tooltipDesc,
 }) => (
@@ -53,23 +45,231 @@ const ColumnHeaderWithTooltip: React.FC<ColumnHeaderWithTooltipProps> = ({
       align === "right" ? "text-right" : ""
     }`}
   >
-    <div
-      className={`group relative inline-flex items-center gap-1 ${
+    <ProfitTooltip
+      testId={testId}
+      title={tooltipTitle}
+      content={tooltipDesc}
+      className={`inline-flex items-center gap-1 ${
         align === "right" ? "flex-row-reverse" : ""
       }`}
     >
       <span>{label}</span>
-      <HiInformationCircle className="text-[11px] text-gray-500 transition-colors group-hover:text-blue-400" />
-      <div
-        className={`absolute top-full z-50 mt-1 hidden w-72 rounded-lg border border-gray-800 bg-gray-950 p-3 text-left text-[11px] leading-relaxed font-normal text-gray-300 normal-case shadow-xl group-hover:block ${alignmentClasses[align]}`}
-      >
-        <p className="mb-1 border-b border-gray-800 pb-1 font-semibold text-white">
-          {tooltipTitle}
-        </p>
-        <div className="space-y-1.5">{tooltipDesc}</div>
-      </div>
-    </div>
+      <HiInformationCircle className="text-[11px] text-gray-500" />
+    </ProfitTooltip>
   </TableHeadCell>
+);
+
+const CellTooltip: React.FC<{
+  testId: string;
+  title: string;
+  content: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ testId, title, content, children }) => (
+  <ProfitTooltip
+    testId={testId}
+    title={title}
+    content={content}
+    className="inline-flex items-center justify-end gap-1"
+  >
+    {children}
+    <HiInformationCircle className="text-[11px] text-gray-500" />
+  </ProfitTooltip>
+);
+
+const ShareLine: React.FC<{
+  row: GrossProfitBatchDetail;
+  kind: "sold" | "merma";
+  label: string;
+}> = ({ row, kind, label }) => {
+  const basis = getBatchBasis(row);
+  const value = kind === "sold" ? basis.sold : basis.adjusted;
+  const ratio = kind === "sold" ? basis.soldRatio : basis.mermaRatio;
+  if (basis.initial <= 0) {
+    return (
+      <p className="text-[10px] text-gray-400">
+        {label}: sin cantidad inicial para calcular.
+      </p>
+    );
+  }
+  if (basis.usesWeight) {
+    return (
+      <FormulaLine>
+        {label}: {formatKg(value)} ÷ {formatKg(basis.initial)} ={" "}
+        {formatPercent(ratio)}
+      </FormulaLine>
+    );
+  }
+  return (
+    <FormulaLine>
+      <span>{label}:</span>
+      <EggQuantityDisplay totalPieces={value} className="text-[10px]" />
+      <span>÷</span>
+      <EggQuantityDisplay totalPieces={basis.initial} className="text-[10px]" />
+      <span>= {formatPercent(ratio)}</span>
+    </FormulaLine>
+  );
+};
+
+const SoldCalculation: React.FC<{
+  row: GrossProfitBatchDetail;
+  unitType: BusinessUnitType;
+}> = ({ row, unitType }) => {
+  const realSold = Math.max(0, row.soldQuantity - row.allyQuantity);
+  if (unitType === "EGG") {
+    return (
+      <>
+        <p>Vendido total:</p>
+        <EggQuantityDisplay
+          totalPieces={row.soldQuantity}
+          className="text-xs"
+        />
+        <FormulaLine>
+          <EggQuantityDisplay totalPieces={realSold} className="text-[10px]" />
+          <span>+</span>
+          <EggQuantityDisplay
+            totalPieces={row.allyQuantity}
+            className="text-[10px]"
+          />
+          <span>=</span>
+          <EggQuantityDisplay
+            totalPieces={row.soldQuantity}
+            className="text-[10px]"
+          />
+        </FormulaLine>
+        <p className="text-[10px] text-gray-400">
+          Vendido real + Vendido aliado = Vendido total
+        </p>
+      </>
+    );
+  }
+  return (
+    <FormulaLine>
+      {formatNumber(realSold)} aves reales + {formatNumber(row.allyQuantity)}{" "}
+      aves aliado = {formatNumber(row.soldQuantity)} aves vendidas
+    </FormulaLine>
+  );
+};
+
+const MermaCalculation: React.FC<{
+  row: GrossProfitBatchDetail;
+  unitType: BusinessUnitType;
+}> = ({ row, unitType }) => {
+  const basis = getBatchBasis(row);
+  const hasMerma =
+    row.adjustedQuantity !== 0 || (row.adjustedWeight ?? 0) !== 0;
+  return (
+    <>
+      <p>Cantidad de merma:</p>
+      {unitType === "EGG" ? (
+        <EggQuantityDisplay
+          totalPieces={row.adjustedQuantity}
+          className="text-xs"
+        />
+      ) : (
+        <p>
+          {formatNumber(row.adjustedQuantity)} aves ·{" "}
+          {formatKg(row.adjustedWeight ?? 0)}
+        </p>
+      )}
+      {hasMerma ? (
+        <>
+          <ShareLine row={row} kind="merma" label="Participación de merma" />
+          <FormulaLine>
+            {formatMXN(row.primaryCost)} × {formatPercent(basis.mermaRatio)} ={" "}
+            {formatMXN(row.mermaCost)}
+          </FormulaLine>
+        </>
+      ) : (
+        <p>Sin merma registrada en esta remesa.</p>
+      )}
+    </>
+  );
+};
+
+const PrimaryCostCalculation: React.FC<{
+  row: GrossProfitBatchDetail;
+}> = ({ row }) => {
+  const basis = getBatchBasis(row);
+  return (
+    <>
+      <FormulaLine>
+        Costo primario de la remesa: {formatMXN(row.totalPaid)} −{" "}
+        {formatMXN(row.allySalesAmount)} = {formatMXN(row.primaryCost)}
+      </FormulaLine>
+      <ShareLine row={row} kind="sold" label="Participación vendida" />
+      <FormulaLine>
+        {formatMXN(row.primaryCost)} × {formatPercent(basis.soldRatio)} ={" "}
+        {formatMXN(row.primarySoldCost)}
+      </FormulaLine>
+    </>
+  );
+};
+
+const InventoryCalculation: React.FC<{
+  row: GrossProfitBatchDetail;
+}> = ({ row }) => (
+  <>
+    <FormulaLine>
+      Costo primario de la remesa: {formatMXN(row.primaryCost)}
+    </FormulaLine>
+    <FormulaLine>
+      {formatMXN(row.primaryCost)} − {formatMXN(row.primarySoldCost)} −{" "}
+      {formatMXN(row.mermaCost)} = {formatMXN(row.remainingInventoryValue)}
+    </FormulaLine>
+    <p className="text-[10px] text-gray-400">
+      Costo primario de la remesa − Costo primario vendido − Merma = Inventario
+      restante
+    </p>
+  </>
+);
+
+const SalesCalculation: React.FC<{
+  row: GrossProfitBatchDetail;
+}> = ({ row }) => {
+  const totalRegistered = row.realSales + row.allySalesAmount;
+  return (
+    <>
+      <FormulaLine>
+        Ventas registradas: {formatMXN(totalRegistered)}
+      </FormulaLine>
+      <FormulaLine>Venta aliado: {formatMXN(row.allySalesAmount)}</FormulaLine>
+      <FormulaLine>
+        {formatMXN(totalRegistered)} − {formatMXN(row.allySalesAmount)} ={" "}
+        {formatMXN(row.realSales)}
+      </FormulaLine>
+      <p className="text-[10px] text-gray-400">
+        Ventas registradas − Venta aliado = Ventas reales
+      </p>
+    </>
+  );
+};
+
+const TotalCostCalculation: React.FC<{
+  row: GrossProfitBatchDetail;
+}> = ({ row }) => (
+  <>
+    <FormulaLine>
+      {formatMXN(row.primarySoldCost)} + {formatMXN(row.mermaCost)} +{" "}
+      {formatMXN(row.operatingCost)} = {formatMXN(row.totalCost)}
+    </FormulaLine>
+    <p className="text-[10px] text-gray-400">
+      Costo primario vendido + Merma + Costo de operación = Costo total
+    </p>
+  </>
+);
+
+const ProfitCalculation: React.FC<{
+  row: GrossProfitBatchDetail;
+}> = ({ row }) => (
+  <>
+    <FormulaLine>
+      {formatMXN(row.realSales)} − {formatMXN(row.totalCost)} ={" "}
+      {formatMXN(row.profitOrLoss)}
+    </FormulaLine>
+    <p className="text-[10px] text-gray-400">
+      Ventas reales − Costo total = Utilidad o pérdida
+    </p>
+  </>
 );
 
 const OperatingCostCalculation: React.FC<{
@@ -93,22 +293,22 @@ const OperatingCostCalculation: React.FC<{
       </p>
       {report.previousPeriodRealSales > 0 ? (
         <>
-          <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+          <FormulaLine>
             ({formatMXN(report.previousPeriodPayroll)} +{" "}
             {formatMXN(report.previousPeriodFuel)}) ÷{" "}
             {formatMXN(report.previousPeriodRealSales)} ={" "}
             {formatPercent(report.operatingRate)}
-          </p>
-          <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+          </FormulaLine>
+          <FormulaLine>
             {formatPercent(report.operatingRate)} × {formatMXN(sales)} ={" "}
             {formatMXN(operatingCost)}
-          </p>
+          </FormulaLine>
         </>
       ) : (
-        <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+        <FormulaLine>
           El periodo anterior no tuvo ventas reales; el costo de operación es{" "}
           {formatMXN(operatingCost)}.
-        </p>
+        </FormulaLine>
       )}
     </>
   );
@@ -129,7 +329,6 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
   }
 
   const first = details[0];
-  const firstTotalRegisteredSales = first.realSales + first.allySalesAmount;
 
   return (
     <>
@@ -140,6 +339,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
               <ColumnHeaderWithTooltip
                 label="Remesa"
                 align="left"
+                testId="header-remesa"
                 tooltipTitle="ID de remesa"
                 tooltipDesc={
                   <p>Identificador único de la remesa en el sistema.</p>
@@ -148,6 +348,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
               <ColumnHeaderWithTooltip
                 label="CEDIS"
                 align="center"
+                testId="header-cedis"
                 tooltipTitle="Centro de distribución"
                 tooltipDesc={
                   <p>
@@ -159,6 +360,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
               <ColumnHeaderWithTooltip
                 label="Entrada"
                 align="center"
+                testId="header-entrada"
                 tooltipTitle="Fecha de creación de la remesa"
                 tooltipDesc={
                   <p>
@@ -170,6 +372,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
               <ColumnHeaderWithTooltip
                 label="Vendido"
                 align="right"
+                testId="header-vendido"
                 tooltipTitle="Unidades vendidas de la remesa"
                 tooltipDesc={
                   <>
@@ -181,37 +384,33 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                     <p className="mt-1 font-semibold text-gray-400">
                       Ejemplo real (remesa #{first.batchId}):
                     </p>
-                    {unitType === "EGG" ? (
-                      <div className="rounded bg-gray-900 px-1 py-0.5">
-                        <EggQuantityDisplay
-                          totalPieces={first.soldQuantity}
-                          className="text-xs"
-                        />
-                      </div>
-                    ) : (
-                      <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                        {formatNumber(first.soldQuantity)} aves
-                      </p>
-                    )}
+                    <SoldCalculation row={first} unitType={unitType} />
                   </>
                 }
               />
               <ColumnHeaderWithTooltip
                 label="Merma"
                 align="right"
+                testId="header-merma"
                 tooltipTitle="Merma total de la remesa"
                 tooltipDesc={
-                  <p>
-                    Costo de todas las piezas o aves dadas de baja de esta
-                    remesa (merma natural, producto dañado, consumo interno u
-                    otro), valuado con el mismo costo primario por unidad. Pasa
-                    el cursor sobre el monto para ver la cantidad en unidades.
-                  </p>
+                  <>
+                    <p>
+                      Costo de todas las piezas o aves dadas de baja de esta
+                      remesa (merma natural, producto dañado, consumo interno u
+                      otro), valuado con el mismo costo primario por unidad.
+                    </p>
+                    <p className="mt-1 font-semibold text-gray-400">
+                      Ejemplo real (remesa #{first.batchId}):
+                    </p>
+                    <MermaCalculation row={first} unitType={unitType} />
+                  </>
                 }
               />
               <ColumnHeaderWithTooltip
                 label="Costo primario"
                 align="right"
+                testId="header-costo-primario"
                 tooltipTitle="Costo primario de lo vendido"
                 tooltipDesc={
                   <>
@@ -220,28 +419,17 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       costo primario de la remesa: lo pagado menos la venta del
                       aliado.
                     </p>
-                    <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      costoPrimarioRemesa × proporción vendida
-                    </p>
                     <p className="mt-1 font-semibold text-gray-400">
                       Ejemplo real (remesa #{first.batchId}):
                     </p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      Costo primario de la remesa: {formatMXN(first.totalPaid)}{" "}
-                      − {formatMXN(first.allySalesAmount)} ={" "}
-                      {formatMXN(first.primaryCost)}
-                    </p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      {formatMXN(first.primaryCost)} × proporción vendida ={" "}
-                      {formatMXN(first.primarySoldCost)}
-                    </p>
+                    <PrimaryCostCalculation row={first} />
                   </>
                 }
               />
               <ColumnHeaderWithTooltip
                 label="Inventario restante"
                 align="right"
+                testId="header-inventario-restante"
                 tooltipTitle="Inventario restante de la remesa"
                 tooltipDesc={
                   <>
@@ -251,27 +439,16 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       No se resta en Utilidad o pérdida.
                     </p>
                     <p className="mt-1 font-semibold text-gray-400">
-                      Conciliación del costo primario:
-                    </p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      {formatMXN(first.primarySoldCost)} +{" "}
-                      {formatMXN(first.mermaCost)} +{" "}
-                      {formatMXN(first.remainingInventoryValue)} ={" "}
-                      {formatMXN(first.primaryCost)}
-                    </p>
-                    <p className="mt-1 font-semibold text-gray-400">
                       Ejemplo real (remesa #{first.batchId}):
                     </p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      Costo primario vendido + Merma + Inventario restante =
-                      Costo primario de la remesa
-                    </p>
+                    <InventoryCalculation row={first} />
                   </>
                 }
               />
               <ColumnHeaderWithTooltip
                 label="Costo de operación"
                 align="right"
+                testId="header-costo-operacion"
                 tooltipTitle="Costo de operación de la remesa"
                 tooltipDesc={
                   <>
@@ -291,28 +468,25 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
               <ColumnHeaderWithTooltip
                 label="Ventas"
                 align="right"
+                testId="header-ventas"
                 tooltipTitle="Ventas reales de la remesa"
                 tooltipDesc={
                   <>
                     <p>
                       Monto de las ventas registradas de esta remesa, excluyendo
-                      la venta del aliado. Pasa el cursor sobre el monto para
-                      ver cuánto se ignora del aliado.
+                      la venta del aliado.
                     </p>
                     <p className="mt-1 font-semibold text-gray-400">
                       Ejemplo real (remesa #{first.batchId}):
                     </p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      {formatMXN(firstTotalRegisteredSales)} −{" "}
-                      {formatMXN(first.allySalesAmount)} ={" "}
-                      {formatMXN(first.realSales)}
-                    </p>
+                    <SalesCalculation row={first} />
                   </>
                 }
               />
               <ColumnHeaderWithTooltip
                 label="Costo total"
                 align="right"
+                testId="header-costo-total"
                 tooltipTitle="Costo total de la remesa"
                 tooltipDesc={
                   <>
@@ -320,25 +494,17 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       Suma del costo primario de lo vendido, la merma y el costo
                       de operación.
                     </p>
-                    <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      Costo primario + Costo de merma + Costo de operación
-                    </p>
                     <p className="mt-1 font-semibold text-gray-400">
                       Ejemplo real (remesa #{first.batchId}):
                     </p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      {formatMXN(first.primarySoldCost)} +{" "}
-                      {formatMXN(first.mermaCost)} +{" "}
-                      {formatMXN(first.operatingCost)} ={" "}
-                      {formatMXN(first.totalCost)}
-                    </p>
+                    <TotalCostCalculation row={first} />
                   </>
                 }
               />
               <ColumnHeaderWithTooltip
                 label="Utilidad o pérdida"
                 align="right"
+                testId="header-utilidad-perdida"
                 tooltipTitle="Utilidad o pérdida de la remesa"
                 tooltipDesc={
                   <>
@@ -346,18 +512,10 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       Ventas reales de la remesa menos su costo total. Se pinta
                       verde si es positiva y roja si es negativa.
                     </p>
-                    <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      Ventas − Costo total
-                    </p>
                     <p className="mt-1 font-semibold text-gray-400">
                       Ejemplo real (remesa #{first.batchId}):
                     </p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      {formatMXN(first.realSales)} −{" "}
-                      {formatMXN(first.totalCost)} ={" "}
-                      {formatMXN(first.profitOrLoss)}
-                    </p>
+                    <ProfitCalculation row={first} />
                   </>
                 }
               />
@@ -387,81 +545,91 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                     {formatHumanDate(row.entryDate, "short")}
                   </TableCell>
                   <TableCell className="text-right">
-                    {unitType === "EGG" ? (
-                      <div className="flex justify-end">
+                    <ProfitTooltip
+                      testId={`sold-info-${row.batchId}`}
+                      title="Unidades vendidas de la remesa"
+                      content={
+                        <SoldCalculation row={row} unitType={unitType} />
+                      }
+                      className="inline-flex items-center justify-end gap-1"
+                    >
+                      {unitType === "EGG" ? (
                         <EggQuantityDisplay
                           totalPieces={row.soldQuantity}
                           className="text-xs"
                         />
-                      </div>
-                    ) : (
-                      <span className="text-gray-300">
-                        {formatNumber(row.soldQuantity)}{" "}
-                        <span className="text-xs text-gray-500">aves</span>
-                      </span>
-                    )}
+                      ) : (
+                        <span className="text-gray-300">
+                          {formatNumber(row.soldQuantity)}{" "}
+                          <span className="text-xs text-gray-500">aves</span>
+                        </span>
+                      )}
+                      <HiInformationCircle className="text-[11px] text-gray-500" />
+                    </ProfitTooltip>
                   </TableCell>
                   <TableCell className="text-right">
-                    <div className="group relative inline-flex items-center justify-end gap-1">
+                    <CellTooltip
+                      testId={`merma-info-${row.batchId}`}
+                      title="Merma total de la remesa"
+                      content={
+                        <MermaCalculation row={row} unitType={unitType} />
+                      }
+                    >
                       <span className="text-rose-300">
                         {formatMXN(row.mermaCost)}
                       </span>
-                      <HiInformationCircle className="text-[11px] text-gray-500 transition-colors group-hover:text-blue-400" />
-                      <div className="absolute top-full right-0 z-50 mt-1 hidden w-44 rounded-lg border border-gray-800 bg-gray-950 p-2 text-center shadow-xl group-hover:block">
-                        {unitType === "EGG" ? (
-                          <EggQuantityDisplay
-                            totalPieces={row.adjustedQuantity}
-                            className="justify-center text-xs"
-                          />
-                        ) : (
-                          <span className="text-[11px] text-gray-300">
-                            {formatNumber(row.adjustedQuantity)} aves
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right text-orange-300">
-                    {formatMXN(row.primarySoldCost)}
+                  <TableCell className="text-right">
+                    <CellTooltip
+                      testId={`primary-cost-info-${row.batchId}`}
+                      title="Costo primario de lo vendido"
+                      content={<PrimaryCostCalculation row={row} />}
+                    >
+                      <span className="text-orange-300">
+                        {formatMXN(row.primarySoldCost)}
+                      </span>
+                    </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right text-sky-300">
-                    {formatMXN(row.remainingInventoryValue)}
+                  <TableCell className="text-right">
+                    <CellTooltip
+                      testId={`remaining-info-${row.batchId}`}
+                      title="Inventario restante de la remesa"
+                      content={<InventoryCalculation row={row} />}
+                    >
+                      <span className="text-sky-300">
+                        {formatMXN(row.remainingInventoryValue)}
+                      </span>
+                    </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right text-amber-300">
-                    <div className="group relative inline-flex items-center justify-end gap-1">
-                      <span>{formatMXN(row.operatingCost)}</span>
-                      <HiInformationCircle className="text-[11px] text-gray-500 transition-colors group-hover:text-blue-400" />
-                      <div
-                        data-testid={`operating-cost-info-${row.batchId}`}
-                        className="absolute top-full right-0 z-50 mt-1 hidden w-72 rounded-lg border border-gray-800 bg-gray-950 p-3 text-left text-[11px] leading-relaxed font-normal text-gray-300 shadow-xl group-hover:block"
-                      >
-                        <p className="mb-1 border-b border-gray-800 pb-1 font-semibold text-white">
-                          Cálculo del costo de operación
-                        </p>
+                  <TableCell className="text-right">
+                    <CellTooltip
+                      testId={`operating-cost-info-${row.batchId}`}
+                      title="Cálculo del costo de operación"
+                      content={
                         <OperatingCostCalculation
                           report={report}
                           sales={row.realSales}
                           operatingCost={row.operatingCost}
                         />
-                      </div>
-                    </div>
+                      }
+                    >
+                      <span className="text-amber-300">
+                        {formatMXN(row.operatingCost)}
+                      </span>
+                    </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right text-green-300">
-                    <div className="group relative inline-flex items-center justify-end gap-1">
-                      <span>{formatMXN(row.realSales)}</span>
-                      <HiInformationCircle className="text-[11px] text-gray-500 transition-colors group-hover:text-blue-400" />
-                      <div
-                        data-testid={`ally-info-${row.batchId}`}
-                        className="absolute top-full right-0 z-50 mt-1 hidden w-60 rounded-lg border border-gray-800 bg-gray-950 p-3 text-left text-[11px] leading-relaxed font-normal text-gray-300 shadow-xl group-hover:block"
-                      >
-                        <p className="mb-1 border-b border-gray-800 pb-1 font-semibold text-white">
-                          Venta aliado ignorada
-                        </p>
-                        <p>Se excluye de las Ventas de esta remesa.</p>
-                        <p className="mt-1">
-                          Monto ignorado: {formatMXN(row.allySalesAmount)}
-                        </p>
-                        <div className="mt-1">
+                  <TableCell className="text-right">
+                    <CellTooltip
+                      testId={`ally-info-${row.batchId}`}
+                      title="Venta aliado ignorada"
+                      content={
+                        <>
+                          <p>Se excluye de las Ventas de esta remesa.</p>
+                          <SalesCalculation row={row} />
+                          <p>
+                            Monto ignorado: {formatMXN(row.allySalesAmount)}
+                          </p>
                           {unitType === "EGG" ? (
                             <EggQuantityDisplay
                               totalPieces={row.allyQuantity}
@@ -470,22 +638,38 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                           ) : (
                             <>
                               <p>{formatNumber(row.allyQuantity)} aves</p>
-                              <p>
-                                Peso aliado: {formatNumber(row.allyWeight)} kg
-                              </p>
+                              <p>Peso aliado: {formatKg(row.allyWeight)}</p>
                             </>
                           )}
-                        </div>
-                      </div>
-                    </div>
+                        </>
+                      }
+                    >
+                      <span className="text-green-300">
+                        {formatMXN(row.realSales)}
+                      </span>
+                    </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right text-gray-200">
-                    {formatMXN(row.totalCost)}
+                  <TableCell className="text-right">
+                    <CellTooltip
+                      testId={`total-cost-info-${row.batchId}`}
+                      title="Costo total de la remesa"
+                      content={<TotalCostCalculation row={row} />}
+                    >
+                      <span className="text-gray-200">
+                        {formatMXN(row.totalCost)}
+                      </span>
+                    </CellTooltip>
                   </TableCell>
-                  <TableCell
-                    className={`text-right font-semibold ${profitClass}`}
-                  >
-                    {formatMXN(row.profitOrLoss)}
+                  <TableCell className="text-right">
+                    <CellTooltip
+                      testId={`profit-info-${row.batchId}`}
+                      title="Utilidad o pérdida de la remesa"
+                      content={<ProfitCalculation row={row} />}
+                    >
+                      <span className={`font-semibold ${profitClass}`}>
+                        {formatMXN(row.profitOrLoss)}
+                      </span>
+                    </CellTooltip>
                   </TableCell>
                 </TableRow>
               );
