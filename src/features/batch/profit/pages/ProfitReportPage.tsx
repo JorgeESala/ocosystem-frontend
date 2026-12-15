@@ -5,26 +5,30 @@ import type { BusinessUnitType } from "@/features/batch/types.batch";
 import { toLocalDateString } from "@/utils/date.utils";
 import { triggerDownload } from "@/features/branches/accounting/api/financial-summary.api";
 import { useProfitReport } from "../api/profit.queries";
-import { downloadProfitReportPdf } from "../api/profit.api";
+import { downloadGrossProfitReportPdf } from "../api/profit.api";
 import { ProfitSummaryCards } from "../components/ProfitSummaryCards";
 import { ProfitBatchTable } from "../components/ProfitBatchTable";
-import { ProfitExpenseBreakdown } from "../components/ProfitExpenseBreakdown";
 
 export interface ProfitReportPageProps {
   unitType: BusinessUnitType;
 }
 
-const THIRTY_DAYS_AGO = (() => {
-  const d = new Date();
-  d.setDate(d.getDate() - 30);
-  return d;
-})();
+const getDefaultRange = () => {
+  const end = new Date();
+  const start = new Date();
+  start.setDate(start.getDate() - 6);
+  return { start, end };
+};
 
 export const ProfitReportPage: React.FC<ProfitReportPageProps> = ({
   unitType,
 }) => {
-  const [startDate, setStartDate] = useState<Date | null>(THIRTY_DAYS_AGO);
-  const [endDate, setEndDate] = useState<Date | null>(new Date());
+  const [startDate, setStartDate] = useState<Date | null>(
+    () => getDefaultRange().start,
+  );
+  const [endDate, setEndDate] = useState<Date | null>(
+    () => getDefaultRange().end,
+  );
   const [isDownloading, setIsDownloading] = useState(false);
 
   const startStr = startDate ? toLocalDateString(startDate) : null;
@@ -37,16 +41,20 @@ export const ProfitReportPage: React.FC<ProfitReportPageProps> = ({
   );
 
   const handleClearFilter = useCallback(() => {
-    setStartDate(THIRTY_DAYS_AGO);
-    setEndDate(new Date());
+    const range = getDefaultRange();
+    setStartDate(range.start);
+    setEndDate(range.end);
   }, []);
 
   const handleDownloadPdf = async () => {
     if (!startStr || !endStr) return;
     setIsDownloading(true);
     try {
-      const blob = await downloadProfitReportPdf(startStr, endStr);
-      triggerDownload(blob, `reporte_ganancias_${unitType.toLowerCase()}.pdf`);
+      const blob = await downloadGrossProfitReportPdf(startStr, endStr);
+      triggerDownload(
+        blob,
+        `reporte_ganancias_brutas_${unitType.toLowerCase()}.pdf`,
+      );
     } finally {
       setIsDownloading(false);
     }
@@ -64,11 +72,10 @@ export const ProfitReportPage: React.FC<ProfitReportPageProps> = ({
       <header className="flex items-center justify-between border-b border-gray-700 pb-4">
         <div>
           <h1 className="text-2xl font-bold text-white">
-            Reporte de Ganancias {title && `· ${title}`}
+            Ganancias Brutas {title && `· ${title}`}
           </h1>
           <p className="text-gray-400">
-            Ventas, costos prorrateados, merma, gastos y ganancia neta del
-            periodo.
+            Ganancias por remesa antes de gastos operativos.
           </p>
         </div>
         <Button
@@ -112,27 +119,19 @@ export const ProfitReportPage: React.FC<ProfitReportPageProps> = ({
 
       {isError && (
         <Alert color="failure" className="my-4">
-          Error al cargar el reporte de ganancias.
+          Error al cargar el reporte de ganancias brutas.
         </Alert>
       )}
 
       {data && (
         <>
-          <ProfitSummaryCards
-            totalSales={data.totalSales}
-            totalChickenCostsProRated={data.totalChickenCostsProRated}
-            totalMermaCost={data.totalMermaCost}
-            totalExpenses={data.totalExpenses}
-            profit={data.profit}
-          />
-
-          <ProfitExpenseBreakdown items={data.expenseBreakdown} />
+          <ProfitSummaryCards report={data} />
 
           <div className="space-y-2">
             <h2 className="text-sm font-semibold text-white">
               Desglose por Remesa
             </h2>
-            <ProfitBatchTable details={data.batchDetails} unitType={unitType} />
+            <ProfitBatchTable report={data} unitType={unitType} />
           </div>
         </>
       )}

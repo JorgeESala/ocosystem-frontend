@@ -13,7 +13,7 @@ export const useProfitReport = (
       startDate ?? undefined,
       endDate ?? undefined,
     ),
-    queryFn: () => api.getProfitReport(startDate!, endDate!),
+    queryFn: () => api.getGrossProfitReport(startDate!, endDate!),
     enabled: !!startDate && !!endDate,
   });
 };
