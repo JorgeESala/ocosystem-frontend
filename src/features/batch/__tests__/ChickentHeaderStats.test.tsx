@@ -66,7 +66,7 @@ describe("ChickentHeaderStats", () => {
     expect(screen.getByText("75 aves")).toBeInTheDocument();
   });
 
-  it("muestra costo primario, precio real por kg y venta asociado", () => {
+  it("muestra costo primario, precio real por kg y venta aliado", () => {
     render(
       <ChickenHeaderStats
         batch={batch({
@@ -84,12 +84,12 @@ describe("ChickentHeaderStats", () => {
     expect(screen.getByText("Precio Real / Kg")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(600 / 215)}/kg`)).toBeInTheDocument();
     expect(screen.getByTestId("ally-sale-summary")).toBeInTheDocument();
-    expect(screen.getByText("Venta asociado")).toBeInTheDocument();
+    expect(screen.getByText("Venta Aliado")).toBeInTheDocument();
     expect(screen.getByText("10 aves")).toBeInTheDocument();
     expect(screen.getByText(formatMXN(400))).toBeInTheDocument();
   });
 
-  it("calcula el costo primario como pagado menos venta asociado si no viene el costo primario", () => {
+  it("calcula el costo primario como pagado menos venta aliado si no viene el costo primario", () => {
     render(
       <ChickenHeaderStats
         batch={batch({
@@ -107,7 +107,7 @@ describe("ChickentHeaderStats", () => {
     expect(screen.queryByText(formatMXN(1000))).not.toBeInTheDocument();
   });
 
-  it("oculta la venta asociado cuando no hay ventas de aliado", () => {
+  it("oculta la venta aliado cuando no hay ventas de aliado", () => {
     render(<ChickenHeaderStats batch={batch()} />);
 
     expect(screen.queryByTestId("ally-sale-summary")).not.toBeInTheDocument();
