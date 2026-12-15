@@ -4,7 +4,7 @@ import { formatMXN } from "@/utils/moneyNumbers";
 import { formatHumanDate } from "@/utils/date.utils";
 import type { GrossProfitReport } from "../types";
 import { formatPercent } from "../utils/profitFormat";
-import { getBatchBasis } from "../utils/profitFormulas";
+import { getMermaShare } from "../utils/profitFormulas";
 import { FormulaLine, ProfitTooltip } from "./ProfitTooltip";
 
 interface CardWithTooltipProps {
@@ -80,7 +80,7 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
     0,
   );
   const first = report.batchDetails[0];
-  const firstBasis = first ? getBatchBasis(first) : null;
+  const firstMermaShare = first ? getMermaShare(first) : null;
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -159,17 +159,17 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
               Costo de todas las bajas y mermas de las remesas creadas en el
               rango, valuado con el mismo costo primario por unidad.
             </p>
-            {first && firstBasis ? (
+            {first && firstMermaShare ? (
               <>
                 <p className="mt-1 font-semibold text-gray-400">
                   Ejemplo real (remesa #{first.batchId}):
                 </p>
                 <p>
-                  Participación de merma: {formatPercent(firstBasis.mermaRatio)}
+                  Participación de merma: {formatPercent(firstMermaShare.ratio)}
                 </p>
                 <FormulaLine>
                   {formatMXN(first.primaryCost)} ×{" "}
-                  {formatPercent(firstBasis.mermaRatio)} ={" "}
+                  {formatPercent(firstMermaShare.ratio)} ={" "}
                   {formatMXN(first.mermaCost)}
                 </FormulaLine>
               </>

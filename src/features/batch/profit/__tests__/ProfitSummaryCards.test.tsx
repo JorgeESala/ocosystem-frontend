@@ -126,6 +126,68 @@ describe("ProfitSummaryCards", () => {
     ).toBeInTheDocument();
   });
 
+  it("suma los valores reales de varias remesas en las fórmulas de las tarjetas", () => {
+    const first = eggGrossProfitReport.batchDetails[0];
+    render(
+      <ProfitSummaryCards
+        report={{
+          ...eggGrossProfitReport,
+          totalSales: 1400,
+          totalPrimaryCost: 750,
+          totalMermaCost: 110,
+          totalOperatingCost: 180,
+          totalProfitOrLoss: 360,
+          batchDetails: [
+            first,
+            {
+              ...first,
+              batchId: 69,
+              totalPaid: 500,
+              allySalesAmount: 100,
+              allyQuantity: 50,
+              primaryCost: 400,
+              soldQuantity: 300,
+              primarySoldCost: 300,
+              adjustedQuantity: 50,
+              mermaCost: 50,
+              remainingInventoryValue: 50,
+              realSales: 500,
+              operatingCost: 0,
+              totalCost: 350,
+              profitOrLoss: 150,
+            },
+          ],
+        }}
+      />,
+    );
+
+    const sales = openTooltip("profit-card-sales");
+    expect(
+      sales.getByText(`Ventas registradas: ${formatMXN(1900)}`),
+    ).toBeInTheDocument();
+    expect(
+      sales.getByText(`Venta aliado ignorada: ${formatMXN(500)}`),
+    ).toBeInTheDocument();
+    expect(
+      sales.getByText(
+        `${formatMXN(1900)} − ${formatMXN(500)} = ${formatMXN(1400)}`,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.mouseLeave(screen.getByTestId("profit-card-sales-trigger"));
+
+    const primary = openTooltip("profit-card-primary");
+    expect(
+      primary.getByText(
+        `${formatMXN(1500)} − ${formatMXN(500)} = ${formatMXN(1000)}`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      primary.getByText(
+        `${formatMXN(1000)} − ${formatMXN(110)} − ${formatMXN(140)} = ${formatMXN(750)}`,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("explica cuando el periodo anterior no tuvo ventas reales sin dividir entre cero", () => {
     render(
       <ProfitSummaryCards

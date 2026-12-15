@@ -15,7 +15,11 @@ import { formatHumanDate } from "@/utils/date.utils";
 import { EggQuantityDisplay } from "@/features/batch/components/egg/EggQuantityDisplay";
 import { BatchPreviewDrawer } from "@/features/batch/components/BatchPreviewDrawer";
 import { formatKg, formatNumber, formatPercent } from "../utils/profitFormat";
-import { getBatchBasis } from "../utils/profitFormulas";
+import {
+  getMermaShare,
+  getSoldShare,
+  type ShareBasis,
+} from "../utils/profitFormulas";
 import { FormulaLine, ProfitTooltip } from "./ProfitTooltip";
 
 interface Props {
@@ -77,13 +81,9 @@ const CellTooltip: React.FC<{
 );
 
 const ShareLine: React.FC<{
-  row: GrossProfitBatchDetail;
-  kind: "sold" | "merma";
+  basis: ShareBasis;
   label: string;
-}> = ({ row, kind, label }) => {
-  const basis = getBatchBasis(row);
-  const value = kind === "sold" ? basis.sold : basis.adjusted;
-  const ratio = kind === "sold" ? basis.soldRatio : basis.mermaRatio;
+}> = ({ basis, label }) => {
   if (basis.initial <= 0) {
     return (
       <p className="text-[10px] text-gray-400">
@@ -94,18 +94,30 @@ const ShareLine: React.FC<{
   if (basis.usesWeight) {
     return (
       <FormulaLine>
-        {label}: {formatKg(value)} ÷ {formatKg(basis.initial)} ={" "}
-        {formatPercent(ratio)}
+        {label}: {formatKg(basis.value)} ÷ {formatKg(basis.initial)} ={" "}
+        {formatPercent(basis.ratio)}
+      </FormulaLine>
+    );
+  }
+  if (basis.usesEggDisplay) {
+    return (
+      <FormulaLine>
+        <span>{label}:</span>
+        <EggQuantityDisplay totalPieces={basis.value} className="text-[10px]" />
+        <span>÷</span>
+        <EggQuantityDisplay
+          totalPieces={basis.initial}
+          className="text-[10px]"
+        />
+        <span>= {formatPercent(basis.ratio)}</span>
       </FormulaLine>
     );
   }
   return (
     <FormulaLine>
-      <span>{label}:</span>
-      <EggQuantityDisplay totalPieces={value} className="text-[10px]" />
-      <span>÷</span>
-      <EggQuantityDisplay totalPieces={basis.initial} className="text-[10px]" />
-      <span>= {formatPercent(ratio)}</span>
+      {label}: {formatNumber(basis.value)} {basis.unitLabel} ÷{" "}
+      {formatNumber(basis.initial)} {basis.unitLabel} ={" "}
+      {formatPercent(basis.ratio)}
     </FormulaLine>
   );
 };
@@ -154,7 +166,7 @@ const MermaCalculation: React.FC<{
   row: GrossProfitBatchDetail;
   unitType: BusinessUnitType;
 }> = ({ row, unitType }) => {
-  const basis = getBatchBasis(row);
+  const basis = getMermaShare(row);
   const hasMerma =
     row.adjustedQuantity !== 0 || (row.adjustedWeight ?? 0) !== 0;
   return (
@@ -167,15 +179,17 @@ const MermaCalculation: React.FC<{
         />
       ) : (
         <p>
-          {formatNumber(row.adjustedQuantity)} aves ·{" "}
-          {formatKg(row.adjustedWeight ?? 0)}
+          {formatNumber(row.adjustedQuantity)} aves
+          {(row.adjustedWeight ?? 0) > 0
+            ? ` · ${formatKg(row.adjustedWeight ?? 0)}`
+            : ""}
         </p>
       )}
       {hasMerma ? (
         <>
-          <ShareLine row={row} kind="merma" label="Participación de merma" />
+          <ShareLine basis={basis} label="Participación de merma" />
           <FormulaLine>
-            {formatMXN(row.primaryCost)} × {formatPercent(basis.mermaRatio)} ={" "}
+            {formatMXN(row.primaryCost)} × {formatPercent(basis.ratio)} ={" "}
             {formatMXN(row.mermaCost)}
           </FormulaLine>
         </>
@@ -189,16 +203,16 @@ const MermaCalculation: React.FC<{
 const PrimaryCostCalculation: React.FC<{
   row: GrossProfitBatchDetail;
 }> = ({ row }) => {
-  const basis = getBatchBasis(row);
+  const basis = getSoldShare(row);
   return (
     <>
       <FormulaLine>
         Costo primario de la remesa: {formatMXN(row.totalPaid)} −{" "}
         {formatMXN(row.allySalesAmount)} = {formatMXN(row.primaryCost)}
       </FormulaLine>
-      <ShareLine row={row} kind="sold" label="Participación vendida" />
+      <ShareLine basis={basis} label="Participación vendida" />
       <FormulaLine>
-        {formatMXN(row.primaryCost)} × {formatPercent(basis.soldRatio)} ={" "}
+        {formatMXN(row.primaryCost)} × {formatPercent(basis.ratio)} ={" "}
         {formatMXN(row.primarySoldCost)}
       </FormulaLine>
     </>
@@ -638,7 +652,11 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                           ) : (
                             <>
                               <p>{formatNumber(row.allyQuantity)} aves</p>
-                              <p>Peso aliado: {formatKg(row.allyWeight)}</p>
+                              {(row.allyWeight ?? 0) > 0 ? (
+                                <p>
+                                  Peso aliado: {formatKg(row.allyWeight ?? 0)}
+                                </p>
+                              ) : null}
                             </>
                           )}
                         </>

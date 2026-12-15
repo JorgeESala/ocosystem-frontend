@@ -47,6 +47,7 @@ export const chickenGrossProfitReport: GrossProfitReport = {
   totalSales: 1300,
   totalPrimaryCost: 660,
   totalMermaCost: 110,
+  operatingRate: 0.4,
   totalOperatingCost: 520,
   totalProfitOrLoss: 10,
   batchDetails: [

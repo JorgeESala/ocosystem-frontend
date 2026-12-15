@@ -1,5 +1,6 @@
 import React, {
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -68,6 +69,15 @@ export const ProfitTooltip: React.FC<ProfitTooltipProps> = ({
       window.removeEventListener("resize", updatePosition);
     };
   }, [open, updatePosition]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
 
   const setTrigger = (node: HTMLElement | null) => {
     triggerRef.current = node;

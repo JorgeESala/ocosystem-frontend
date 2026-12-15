@@ -247,6 +247,79 @@ describe("ProfitBatchTable", () => {
     ).toBeInTheDocument();
   });
 
+  it("usa aves y no iconos de huevo cuando pollo vivo no tiene pesos registrados", () => {
+    render(
+      <ProfitBatchTable
+        report={{
+          ...chickenGrossProfitReport,
+          batchDetails: [
+            {
+              ...chickenGrossProfitReport.batchDetails[0],
+              initialWeight: null,
+              soldWeight: null,
+              adjustedWeight: null,
+            },
+          ],
+        }}
+        unitType="LIVE_CHICKEN"
+      />,
+    );
+
+    const primary = openTooltip("primary-cost-info-71");
+    expect(
+      primary.getByText("Participación vendida: 60 aves ÷ 100 aves = 60.00%"),
+    ).toBeInTheDocument();
+    expect(
+      primary.getByText(`${formatMXN(1100)} × 60.00% = ${formatMXN(660)}`),
+    ).toBeInTheDocument();
+    expect(primary.queryByTitle("Cajas")).not.toBeInTheDocument();
+    expect(primary.queryByTitle("Piezas")).not.toBeInTheDocument();
+    fireEvent.mouseLeave(screen.getByTestId("primary-cost-info-71-trigger"));
+
+    const merma = openTooltip("merma-info-71");
+    expect(
+      merma.getByText("Participación de merma: 10 aves ÷ 100 aves = 10.00%"),
+    ).toBeInTheDocument();
+    expect(
+      merma.getByText(`${formatMXN(1100)} × 10.00% = ${formatMXN(110)}`),
+    ).toBeInTheDocument();
+  });
+
+  it("evita fórmulas con cero cuando falta un peso parcial en pollo vivo", () => {
+    render(
+      <ProfitBatchTable
+        report={{
+          ...chickenGrossProfitReport,
+          batchDetails: [
+            {
+              ...chickenGrossProfitReport.batchDetails[0],
+              soldWeight: null,
+              adjustedWeight: null,
+            },
+          ],
+        }}
+        unitType="LIVE_CHICKEN"
+      />,
+    );
+
+    const primary = openTooltip("primary-cost-info-71");
+    expect(
+      primary.getByText("Participación vendida: 60 aves ÷ 100 aves = 60.00%"),
+    ).toBeInTheDocument();
+    expect(
+      primary.getByText(`${formatMXN(1100)} × 60.00% = ${formatMXN(660)}`),
+    ).toBeInTheDocument();
+    fireEvent.mouseLeave(screen.getByTestId("primary-cost-info-71-trigger"));
+
+    const merma = openTooltip("merma-info-71");
+    expect(
+      merma.getByText("Participación de merma: 10 aves ÷ 100 aves = 10.00%"),
+    ).toBeInTheDocument();
+    expect(
+      merma.getByText(`${formatMXN(1100)} × 10.00% = ${formatMXN(110)}`),
+    ).toBeInTheDocument();
+  });
+
   it("explica cuando el periodo anterior no tuvo ventas reales sin dividir entre cero", () => {
     render(
       <ProfitBatchTable
