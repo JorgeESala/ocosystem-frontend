@@ -135,23 +135,13 @@ export const useBatchFullDetail = (
 };
 export const useUpdateBatchSale = () => {
   const queryClient = useQueryClient();
-  const { slug } = useParams<{ slug: string }>();
 
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) =>
       api.updateBatchSale(id, data),
 
-    onSuccess: (_, variables) => {
-      const bId = Number(variables.data.batchId);
-
-      queryClient.invalidateQueries({
-        queryKey: batchKeys.fullDetail(slug, bId),
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: batchKeys.lists(),
-      });
-
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: batchKeys.all });
       queryClient.invalidateQueries({ queryKey: ["trips"] });
       queryClient.invalidateQueries({ queryKey: accountsPayableKeys.all });
     },
