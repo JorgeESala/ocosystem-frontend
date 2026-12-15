@@ -4,6 +4,8 @@ import { formatMXN } from "@/utils/moneyNumbers";
 import { formatHumanDate } from "@/utils/date.utils";
 import type { GrossProfitReport } from "../types";
 import { formatPercent } from "../utils/profitFormat";
+import { getMermaShare } from "../utils/profitFormulas";
+import { FormulaLine, ProfitTooltip } from "./ProfitTooltip";
 
 interface CardWithTooltipProps {
   label: string;
@@ -14,6 +16,7 @@ interface CardWithTooltipProps {
   labelClass: string;
   tooltipTitle: string;
   tooltipDesc: React.ReactNode;
+  testId: string;
 }
 
 const CardWithTooltip: React.FC<CardWithTooltipProps> = ({
@@ -25,25 +28,23 @@ const CardWithTooltip: React.FC<CardWithTooltipProps> = ({
   labelClass,
   tooltipTitle,
   tooltipDesc,
+  testId,
 }) => (
-  <div
-    className={`group relative rounded-lg border p-3 text-center ${borderClass} ${bgClass}`}
+  <ProfitTooltip
+    as="div"
+    testId={testId}
+    title={tooltipTitle}
+    content={tooltipDesc}
+    className={`rounded-lg border p-3 text-center ${borderClass} ${bgClass}`}
   >
     <div className="flex items-center justify-center gap-1">
       <p className={`text-[10px] tracking-wider uppercase ${labelClass}`}>
         {label}
       </p>
-      <HiInformationCircle className="text-[11px] text-gray-500 transition-colors group-hover:text-blue-400" />
+      <HiInformationCircle className="text-[11px] text-gray-500" />
     </div>
     <p className={`mt-1 text-lg font-bold ${className}`}>{value}</p>
-
-    <div className="absolute bottom-full left-1/2 z-50 mb-2 hidden w-80 -translate-x-1/2 rounded-lg border border-gray-800 bg-gray-950 p-3 text-left text-[11px] leading-relaxed font-normal text-gray-300 shadow-xl group-hover:block">
-      <p className="mb-1 border-b border-gray-800 pb-1 font-semibold text-white">
-        {tooltipTitle}
-      </p>
-      <div className="space-y-1.5">{tooltipDesc}</div>
-    </div>
-  </div>
+  </ProfitTooltip>
 );
 
 interface Props {
@@ -58,10 +59,33 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
   const profitBg =
     report.totalProfitOrLoss >= 0 ? "bg-emerald-900/50" : "bg-rose-900/50";
   const periodLabel = `${formatHumanDate(report.previousPeriodStart, "short")} – ${formatHumanDate(report.previousPeriodEnd, "short")}`;
+  const totalRegisteredSales = report.batchDetails.reduce(
+    (sum, row) => sum + row.realSales + row.allySalesAmount,
+    0,
+  );
+  const totalAllySales = report.batchDetails.reduce(
+    (sum, row) => sum + row.allySalesAmount,
+    0,
+  );
+  const totalPaid = report.batchDetails.reduce(
+    (sum, row) => sum + row.totalPaid,
+    0,
+  );
+  const totalPrimaryCostOfRemesas = report.batchDetails.reduce(
+    (sum, row) => sum + row.primaryCost,
+    0,
+  );
+  const totalRemainingInventory = report.batchDetails.reduce(
+    (sum, row) => sum + row.remainingInventoryValue,
+    0,
+  );
+  const first = report.batchDetails[0];
+  const firstMermaShare = first ? getMermaShare(first) : null;
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       <CardWithTooltip
+        testId="profit-card-sales"
         label="Ventas"
         value={formatMXN(report.totalSales)}
         className="text-green-300"
@@ -70,14 +94,23 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
         labelClass="text-green-400"
         tooltipTitle="Ventas reales del periodo"
         tooltipDesc={
-          <p>
-            Suma de las ventas registradas de las remesas creadas en el rango,
-            excluyendo la venta del aliado.
-          </p>
+          <>
+            <p>
+              Suma de las ventas registradas de las remesas creadas en el rango,
+              excluyendo la venta del aliado.
+            </p>
+            <p>Ventas registradas: {formatMXN(totalRegisteredSales)}</p>
+            <p>Venta aliado ignorada: {formatMXN(totalAllySales)}</p>
+            <FormulaLine>
+              {formatMXN(totalRegisteredSales)} − {formatMXN(totalAllySales)} ={" "}
+              {formatMXN(report.totalSales)}
+            </FormulaLine>
+          </>
         }
       />
 
       <CardWithTooltip
+        testId="profit-card-primary"
         label="Costo primario"
         value={formatMXN(report.totalPrimaryCost)}
         className="text-orange-300"
@@ -91,15 +124,28 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
               Costo de las unidades vendidas de cada remesa usando el costo
               primario: lo pagado por la remesa menos la venta del aliado.
             </p>
-            <p className="mt-1 font-semibold text-gray-400">Total del rango:</p>
-            <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-              {formatMXN(report.totalPrimaryCost)}
+            <p>Pagado por las remesas: {formatMXN(totalPaid)}</p>
+            <p>Venta aliado: {formatMXN(totalAllySales)}</p>
+            <FormulaLine>
+              {formatMXN(totalPaid)} − {formatMXN(totalAllySales)} ={" "}
+              {formatMXN(totalPrimaryCostOfRemesas)}
+            </FormulaLine>
+            <p>
+              Costo primario de las remesas − Merma − Inventario restante =
+              Costo primario vendido
             </p>
+            <FormulaLine>
+              {formatMXN(totalPrimaryCostOfRemesas)} −{" "}
+              {formatMXN(report.totalMermaCost)} −{" "}
+              {formatMXN(totalRemainingInventory)} ={" "}
+              {formatMXN(report.totalPrimaryCost)}
+            </FormulaLine>
           </>
         }
       />
 
       <CardWithTooltip
+        testId="profit-card-merma"
         label="Costo de merma"
         value={formatMXN(report.totalMermaCost)}
         className="text-rose-300"
@@ -108,14 +154,37 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
         labelClass="text-rose-400"
         tooltipTitle="Costo de merma del periodo"
         tooltipDesc={
-          <p>
-            Costo de todas las bajas y mermas de las remesas creadas en el
-            rango, valuado con el mismo costo primario por unidad.
-          </p>
+          <>
+            <p>
+              Costo de todas las bajas y mermas de las remesas creadas en el
+              rango, valuado con el mismo costo primario por unidad.
+            </p>
+            {first && firstMermaShare ? (
+              <>
+                <p className="mt-1 font-semibold text-gray-400">
+                  Ejemplo real (remesa #{first.batchId}):
+                </p>
+                <p>
+                  Participación de merma: {formatPercent(firstMermaShare.ratio)}
+                </p>
+                <FormulaLine>
+                  {formatMXN(first.primaryCost)} ×{" "}
+                  {formatPercent(firstMermaShare.ratio)} ={" "}
+                  {formatMXN(first.mermaCost)}
+                </FormulaLine>
+              </>
+            ) : null}
+            <FormulaLine>
+              Suma de merma de {report.batchDetails.length}{" "}
+              {report.batchDetails.length === 1 ? "remesa" : "remesas"} ={" "}
+              {formatMXN(report.totalMermaCost)}
+            </FormulaLine>
+          </>
         }
       />
 
       <CardWithTooltip
+        testId="profit-card-operating"
         label="Costo de operación"
         value={formatMXN(report.totalOperatingCost)}
         className="text-amber-300"
@@ -141,29 +210,30 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
             </p>
             {report.previousPeriodRealSales > 0 ? (
               <>
-                <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+                <FormulaLine>
                   ({formatMXN(report.previousPeriodPayroll)} +{" "}
                   {formatMXN(report.previousPeriodFuel)}) ÷{" "}
                   {formatMXN(report.previousPeriodRealSales)} ={" "}
                   {formatPercent(report.operatingRate)}
-                </p>
-                <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+                </FormulaLine>
+                <FormulaLine>
                   {formatPercent(report.operatingRate)} ×{" "}
                   {formatMXN(report.totalSales)} ={" "}
                   {formatMXN(report.totalOperatingCost)}
-                </p>
+                </FormulaLine>
               </>
             ) : (
-              <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+              <FormulaLine>
                 El periodo anterior no tuvo ventas reales; el costo de operación
                 es {formatMXN(report.totalOperatingCost)}.
-              </p>
+              </FormulaLine>
             )}
           </>
         }
       />
 
       <CardWithTooltip
+        testId="profit-card-profit"
         label="Utilidad o pérdida"
         value={formatMXN(report.totalProfitOrLoss)}
         className={profitColor}
@@ -178,18 +248,18 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
               pinta verde si es positiva y roja si es negativa.
             </p>
             <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
-            <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+            <p>
               Ventas reales − Costo primario − Costo de merma − Costo de
               operación
             </p>
             <p className="mt-1 font-semibold text-gray-400">Ejemplo real:</p>
-            <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+            <FormulaLine>
               {formatMXN(report.totalSales)} −{" "}
               {formatMXN(report.totalPrimaryCost)} −{" "}
               {formatMXN(report.totalMermaCost)} −{" "}
               {formatMXN(report.totalOperatingCost)} ={" "}
               {formatMXN(report.totalProfitOrLoss)}
-            </p>
+            </FormulaLine>
           </>
         }
       />
