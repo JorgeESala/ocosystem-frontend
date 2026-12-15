@@ -138,6 +138,57 @@ describe("ProfitBatchTable", () => {
     expect(screen.getByText(formatMXN(10))).toBeInTheDocument();
   });
 
+  it("explica cuando el periodo anterior no tuvo ventas reales sin dividir entre cero", () => {
+    render(
+      <ProfitBatchTable
+        report={{
+          ...eggGrossProfitReport,
+          previousPeriodRealSales: 0,
+          operatingRate: 0,
+          totalOperatingCost: 0,
+          totalProfitOrLoss: 350,
+          batchDetails: [
+            {
+              ...eggGrossProfitReport.batchDetails[0],
+              operatingCost: 0,
+              totalCost: 550,
+              profitOrLoss: 350,
+            },
+          ],
+        }}
+        unitType="EGG"
+      />,
+    );
+
+    const operatingInfo = within(screen.getByTestId("operating-cost-info-68"));
+    expect(
+      operatingInfo.getByText(
+        "El periodo anterior no tuvo ventas reales; el costo de operación es $0.00.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/÷ \$0\.00/)).not.toBeInTheDocument();
+  });
+
+  it("pinta en rojo la utilidad o pérdida negativa de una remesa", () => {
+    render(
+      <ProfitBatchTable
+        report={{
+          ...eggGrossProfitReport,
+          totalProfitOrLoss: -50,
+          batchDetails: [
+            {
+              ...eggGrossProfitReport.batchDetails[0],
+              profitOrLoss: -50,
+            },
+          ],
+        }}
+        unitType="EGG"
+      />,
+    );
+
+    expect(screen.getByText(formatMXN(-50))).toHaveClass("text-rose-300");
+  });
+
   it("muestra un mensaje cuando no hay remesas creadas en el periodo", () => {
     render(
       <ProfitBatchTable

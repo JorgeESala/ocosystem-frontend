@@ -139,17 +139,26 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
               Ventas reales periodo anterior:{" "}
               {formatMXN(report.previousPeriodRealSales)}
             </p>
-            <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-              ({formatMXN(report.previousPeriodPayroll)} +{" "}
-              {formatMXN(report.previousPeriodFuel)}) ÷{" "}
-              {formatMXN(report.previousPeriodRealSales)} ={" "}
-              {formatPercent(report.operatingRate)}
-            </p>
-            <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-              {formatPercent(report.operatingRate)} ×{" "}
-              {formatMXN(report.totalSales)} ={" "}
-              {formatMXN(report.totalOperatingCost)}
-            </p>
+            {report.previousPeriodRealSales > 0 ? (
+              <>
+                <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+                  ({formatMXN(report.previousPeriodPayroll)} +{" "}
+                  {formatMXN(report.previousPeriodFuel)}) ÷{" "}
+                  {formatMXN(report.previousPeriodRealSales)} ={" "}
+                  {formatPercent(report.operatingRate)}
+                </p>
+                <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+                  {formatPercent(report.operatingRate)} ×{" "}
+                  {formatMXN(report.totalSales)} ={" "}
+                  {formatMXN(report.totalOperatingCost)}
+                </p>
+              </>
+            ) : (
+              <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+                El periodo anterior no tuvo ventas reales; el costo de operación
+                es {formatMXN(report.totalOperatingCost)}.
+              </p>
+            )}
           </>
         }
       />

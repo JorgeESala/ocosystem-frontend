@@ -60,13 +60,19 @@ describe("ProfitReportPage", () => {
 
   it("restablece el rango de últimos 7 días al pulsar Limpiar", () => {
     render(<ProfitReportPage unitType="EGG" />);
+    expect(mocks.useProfitReport).toHaveBeenCalledWith(
+      "EGG",
+      "2026-12-09",
+      "2026-12-15",
+    );
 
+    vi.setSystemTime(new Date(2026, 11, 16, 12, 0, 0));
     fireEvent.click(screen.getByRole("button", { name: "Limpiar" }));
 
     expect(mocks.useProfitReport).toHaveBeenLastCalledWith(
       "EGG",
-      "2026-12-09",
-      "2026-12-15",
+      "2026-12-10",
+      "2026-12-16",
     );
   });
 

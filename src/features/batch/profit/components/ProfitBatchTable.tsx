@@ -72,6 +72,48 @@ const ColumnHeaderWithTooltip: React.FC<ColumnHeaderWithTooltipProps> = ({
   </TableHeadCell>
 );
 
+const OperatingCostCalculation: React.FC<{
+  report: GrossProfitReport;
+  sales: number;
+  operatingCost: number;
+}> = ({ report, sales, operatingCost }) => {
+  const periodLabel = `${formatHumanDate(report.previousPeriodStart, "short")} – ${formatHumanDate(report.previousPeriodEnd, "short")}`;
+  return (
+    <>
+      <p className="mt-1 font-semibold text-gray-400">
+        Periodo anterior: {periodLabel}
+      </p>
+      <p>Nómina periodo anterior: {formatMXN(report.previousPeriodPayroll)}</p>
+      <p>
+        Combustible periodo anterior: {formatMXN(report.previousPeriodFuel)}
+      </p>
+      <p>
+        Ventas reales periodo anterior:{" "}
+        {formatMXN(report.previousPeriodRealSales)}
+      </p>
+      {report.previousPeriodRealSales > 0 ? (
+        <>
+          <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+            ({formatMXN(report.previousPeriodPayroll)} +{" "}
+            {formatMXN(report.previousPeriodFuel)}) ÷{" "}
+            {formatMXN(report.previousPeriodRealSales)} ={" "}
+            {formatPercent(report.operatingRate)}
+          </p>
+          <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+            {formatPercent(report.operatingRate)} × {formatMXN(sales)} ={" "}
+            {formatMXN(operatingCost)}
+          </p>
+        </>
+      ) : (
+        <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
+          El periodo anterior no tuvo ventas reales; el costo de operación es{" "}
+          {formatMXN(operatingCost)}.
+        </p>
+      )}
+    </>
+  );
+};
+
 export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
   const [previewBatchId, setPreviewBatchId] = useState<number | null>(null);
   const details = report.batchDetails;
@@ -87,7 +129,6 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
   }
 
   const first = details[0];
-  const periodLabel = `${formatHumanDate(report.previousPeriodStart, "short")} – ${formatHumanDate(report.previousPeriodEnd, "short")}`;
   const firstTotalRegisteredSales = first.realSales + first.allySalesAmount;
 
   return (
@@ -239,32 +280,11 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       del periodo anterior entre las ventas reales de ese
                       periodo, aplicado a las ventas reales de esta remesa.
                     </p>
-                    <p className="mt-1 font-semibold text-gray-400">
-                      Periodo anterior: {periodLabel}
-                    </p>
-                    <p>
-                      Nómina periodo anterior:{" "}
-                      {formatMXN(report.previousPeriodPayroll)}
-                    </p>
-                    <p>
-                      Combustible periodo anterior:{" "}
-                      {formatMXN(report.previousPeriodFuel)}
-                    </p>
-                    <p>
-                      Ventas reales periodo anterior:{" "}
-                      {formatMXN(report.previousPeriodRealSales)}
-                    </p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      ({formatMXN(report.previousPeriodPayroll)} +{" "}
-                      {formatMXN(report.previousPeriodFuel)}) ÷{" "}
-                      {formatMXN(report.previousPeriodRealSales)} ={" "}
-                      {formatPercent(report.operatingRate)}
-                    </p>
-                    <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                      {formatPercent(report.operatingRate)} ×{" "}
-                      {formatMXN(first.realSales)} ={" "}
-                      {formatMXN(first.operatingCost)}
-                    </p>
+                    <OperatingCostCalculation
+                      report={report}
+                      sales={first.realSales}
+                      operatingCost={first.operatingCost}
+                    />
                   </>
                 }
               />
@@ -418,30 +438,11 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                         <p className="mb-1 border-b border-gray-800 pb-1 font-semibold text-white">
                           Cálculo del costo de operación
                         </p>
-                        <p>Periodo anterior: {periodLabel}</p>
-                        <p>
-                          Nómina periodo anterior:{" "}
-                          {formatMXN(report.previousPeriodPayroll)}
-                        </p>
-                        <p>
-                          Combustible periodo anterior:{" "}
-                          {formatMXN(report.previousPeriodFuel)}
-                        </p>
-                        <p>
-                          Ventas reales periodo anterior:{" "}
-                          {formatMXN(report.previousPeriodRealSales)}
-                        </p>
-                        <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                          ({formatMXN(report.previousPeriodPayroll)} +{" "}
-                          {formatMXN(report.previousPeriodFuel)}) ÷{" "}
-                          {formatMXN(report.previousPeriodRealSales)} ={" "}
-                          {formatPercent(report.operatingRate)}
-                        </p>
-                        <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                          {formatPercent(report.operatingRate)} ×{" "}
-                          {formatMXN(row.realSales)} ={" "}
-                          {formatMXN(row.operatingCost)}
-                        </p>
+                        <OperatingCostCalculation
+                          report={report}
+                          sales={row.realSales}
+                          operatingCost={row.operatingCost}
+                        />
                       </div>
                     </div>
                   </TableCell>

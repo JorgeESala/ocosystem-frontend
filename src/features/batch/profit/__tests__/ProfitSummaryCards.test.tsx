@@ -56,4 +56,35 @@ describe("ProfitSummaryCards", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it("explica cuando el periodo anterior no tuvo ventas reales sin dividir entre cero", () => {
+    render(
+      <ProfitSummaryCards
+        report={{
+          ...eggGrossProfitReport,
+          previousPeriodRealSales: 0,
+          operatingRate: 0,
+          totalOperatingCost: 0,
+          totalProfitOrLoss: 350,
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "El periodo anterior no tuvo ventas reales; el costo de operación es $0.00.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/÷ \$0\.00/)).not.toBeInTheDocument();
+  });
+
+  it("pinta en rojo la utilidad o pérdida negativa", () => {
+    render(
+      <ProfitSummaryCards
+        report={{ ...eggGrossProfitReport, totalProfitOrLoss: -50 }}
+      />,
+    );
+
+    expect(screen.getByText(formatMXN(-50))).toHaveClass("text-rose-300");
+  });
 });
