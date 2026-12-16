@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import SalesAndBatches from "../SalesAndBatches";
@@ -22,7 +28,13 @@ vi.mock("@/features/batch/branch/api/sales.queries", () => ({
 }));
 
 vi.mock("@/features/batch/branch/BatchTable", () => ({
-  BatchTable: () => <div>batch-table</div>,
+  BatchTable: ({ batches }: { batches: Array<{ id: number }> }) => (
+    <div data-testid="batch-table">
+      {batches.map((batch) => (
+        <span key={batch.id}>{batch.id}</span>
+      ))}
+    </div>
+  ),
 }));
 
 vi.mock("@/features/batch/branch/BranchGlobalSummary", () => ({
@@ -74,9 +86,7 @@ describe("SalesAndBatches filters", () => {
       ),
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Volver a Ganancias" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Volver a Ganancias" }));
     expect(screen.getByText("profit-route")).toBeTruthy();
     expect(fetchLatestBatches).not.toHaveBeenCalled();
   });
@@ -91,5 +101,36 @@ describe("SalesAndBatches filters", () => {
         expect.any(Date),
       ),
     );
+  });
+
+  it("filters batches using the availability after losses", async () => {
+    vi.mocked(fetchBatchesByBranchesAndDateRange).mockResolvedValueOnce([
+      {
+        id: 1,
+        branchId: 1,
+        date: "2026-10-01",
+        chickenQuantity: 20,
+        soldQuantity: 15,
+        adjustedQuantity: 5,
+        remainingQuantity: 0,
+      } as never,
+      {
+        id: 2,
+        branchId: 1,
+        date: "2026-10-02",
+        chickenQuantity: 20,
+        soldQuantity: 5,
+        adjustedQuantity: 3,
+        remainingQuantity: 12,
+      } as never,
+    ]);
+
+    renderPage("/business/sucursales/salesAndBatches?branches=1");
+
+    const table = await screen.findByTestId("batch-table");
+    await waitFor(() =>
+      expect(within(table).getByText("2")).toBeInTheDocument(),
+    );
+    expect(within(table).queryByText("1")).not.toBeInTheDocument();
   });
 });

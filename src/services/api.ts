@@ -78,6 +78,9 @@ interface BatchItemApi {
   date: string;
   provider: string | null;
   chickenQuantity: number | null;
+  soldQuantity?: number | string | null;
+  adjustedQuantity?: number | string | null;
+  remainingQuantity?: number | string | null;
   availableCost?: number | string | null;
 }
 
@@ -91,12 +94,24 @@ export interface Batch {
   date: string;
   provider: string | null;
   chickenQuantity: number;
+  soldQuantity: number;
+  adjustedQuantity: number;
+  remainingQuantity: number;
   availableCost: number | null;
 }
 
 export const mapBatchItem = (raw: BatchItemApi): Batch => {
   const kgTotal = toNumber(raw.kgTotal);
   const chickenQuantity = toNumber(raw.chickenQuantity);
+  const soldQuantity = toNumber(raw.soldQuantity);
+  const adjustedQuantity = toNumber(raw.adjustedQuantity);
+  const hasRemaining =
+    raw.remainingQuantity !== null &&
+    raw.remainingQuantity !== undefined &&
+    raw.remainingQuantity !== "";
+  const remainingQuantity = hasRemaining
+    ? toNumber(raw.remainingQuantity)
+    : chickenQuantity - soldQuantity - adjustedQuantity;
   const explicitAvg = toNumber(raw.avgChickenWeight);
   const avgChickenWeight =
     explicitAvg > 0
@@ -127,6 +142,9 @@ export const mapBatchItem = (raw: BatchItemApi): Batch => {
     date: raw.date,
     provider: raw.provider,
     chickenQuantity,
+    soldQuantity,
+    adjustedQuantity,
+    remainingQuantity,
     availableCost,
   };
 };

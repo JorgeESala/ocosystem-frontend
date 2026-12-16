@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ChickenFooterStats } from "../components/live-chicken/ChickenFooterStats";
 import type { BatchResponseDTO } from "../types.batch";
@@ -58,6 +59,8 @@ describe("ChickenFooterStats", () => {
           allyWeight: "40",
           allySalesAmount: "900",
           primaryCost: "1100",
+          realInitialQuantity: "80",
+          realInitialWeight: "175",
           realSoldQuantity: "40",
           realSalesAmount: "1300",
         })}
@@ -72,7 +75,23 @@ describe("ChickenFooterStats", () => {
     expect(screen.getByText("Precio Prom. Venta")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(16.25)}/kg`)).toBeInTheDocument();
     expect(
-      screen.getByText(formatMXN(1300 - 130 * (1100 / 215))),
+      screen.getByText(formatMXN(1300 - 90 * (1100 / 175))),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ventas de Ocosur y bajas/)).toBeInTheDocument();
+  });
+
+  it("aclara que las aves vendidas y las ventas son solo de Ocosur", async () => {
+    const user = userEvent.setup();
+    render(<ChickenFooterStats batch={batch()} />);
+
+    await user.hover(screen.getByText("Aves Vendidas"));
+    expect(
+      await screen.findByText(/Solo incluye las aves vendidas por Ocosur/),
+    ).toBeInTheDocument();
+
+    await user.hover(screen.getByText(formatMXN(9000)));
+    expect(
+      await screen.findByText(/Solo incluye las ventas de Ocosur/),
     ).toBeInTheDocument();
   });
 });

@@ -183,10 +183,9 @@ export const BranchGlobalSummary: React.FC<BranchGlobalSummaryProps> = ({
   );
 
   const availableRows = useMemo(() => {
-    return salesByBatch
-      .map(({ batch, sales }) => {
-        const chickensSold = sales.reduce((sum, s) => sum + s.quantitySold, 0);
-        const remaining = batch.chickenQuantity - chickensSold;
+    return batches
+      .map((batch) => {
+        const remaining = batch.remainingQuantity;
         return {
           batch,
           remaining,
@@ -199,7 +198,7 @@ export const BranchGlobalSummary: React.FC<BranchGlobalSummaryProps> = ({
           new Date(`${a.batch.date}T00:00:00`).getTime() -
           new Date(`${b.batch.date}T00:00:00`).getTime(),
       );
-  }, [salesByBatch]);
+  }, [batches]);
 
   const totalAvailableChickens = useMemo(
     () => availableRows.reduce((sum, r) => sum + r.remaining, 0),

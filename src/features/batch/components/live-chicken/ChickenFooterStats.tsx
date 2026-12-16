@@ -32,17 +32,25 @@ const AuditStatWithTooltip: React.FC<{
 export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
   batch,
 }) => {
-  const initialAves = Number(batch.initialQuantity || 0);
+  const rawInitialAves = Number(batch.initialQuantity || 0);
   const soldAves = Number(batch.soldQuantity || 0);
   const adjustedAves = Number(batch.adjustedQuantity || 0);
   const remainingAves = Number(batch.remainingQuantity || 0);
 
-  const weightReal = Number(batch.weightReal || 0);
+  const rawWeightReal = Number(batch.weightReal || 0);
   const weightSold = Number(batch.weightSold || 0);
   const weightAdjusted = Number(batch.weightAdjusted || 0);
   const allyQuantity = Number(batch.allyQuantity || 0);
   const allyWeight = Number(batch.allyWeight || 0);
   const allySalesAmount = Number(batch.allySalesAmount || 0);
+  const initialAves =
+    batch.realInitialQuantity != null
+      ? Number(batch.realInitialQuantity)
+      : Math.max(0, rawInitialAves - allyQuantity);
+  const weightReal =
+    batch.realInitialWeight != null
+      ? Number(batch.realInitialWeight)
+      : Math.max(0, rawWeightReal - allyWeight);
 
   const totalSales = Number(batch.totalSalesAmount || 0);
   const totalCost = Number(batch.totalAmount || 0);
@@ -69,7 +77,7 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
   const proportionalWeightDiff = weightGainPerPollo * realSoldAves;
 
   const costPerKg = weightReal > 0 ? primaryCost / weightReal : 0;
-  const kgOut = weightSold + weightAdjusted;
+  const kgOut = realWeightSold + weightAdjusted;
   const proportionalCost = kgOut * costPerKg;
   const realProfit = realSales - proportionalCost;
   return (
@@ -79,7 +87,19 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
         <div className="flex-1">
           <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
             {/* FILA 1: Flujo Operativo y Comercial de Ventas */}
-            <StatItem label="Aves Vendidas" value={`${realSoldAves} aves`} />
+            <StatItem
+              label="Aves Vendidas"
+              value={`${realSoldAves} aves`}
+              help={{
+                title: "Aves vendidas de Ocosur",
+                content: (
+                  <p>
+                    Solo incluye las aves vendidas por Ocosur. Las aves vendidas
+                    al Aliado se muestran aparte en “Venta Aliado”.
+                  </p>
+                ),
+              }}
+            />
             <StatItem label="Aves Restantes" value={`${remainingAves} aves`} />
             <StatItem
               label="Total Kg Vendidos"
@@ -89,6 +109,15 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
               label="Total Ventas ($)"
               value={formatMXN(realSales)}
               className="font-semibold text-green-400"
+              help={{
+                title: "Ventas de Ocosur",
+                content: (
+                  <p>
+                    Solo incluye las ventas de Ocosur. El monto de la venta al
+                    Aliado se muestra aparte en el encabezado de la remesa.
+                  </p>
+                ),
+              }}
             />
             <StatItem
               label="Precio Prom. Venta"
@@ -127,7 +156,8 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
                 <>
                   <p>
                     Muestra un aproximado de kilos ganados en corral basándose
-                    en el promedio de peso actual. Al vender el 100%, se
+                    en el promedio de peso actual. Considera solo las aves de
+                    Ocosur (sin la venta al Aliado). Al vender el 100%, se
                     convierte en el dato real definitivo.
                   </p>
                   <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
@@ -161,12 +191,13 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
                 Análisis de Utilidad en Vivo
               </p>
               <p className="mb-1">
-                Resta el costo proporcional de los kilos ya despachados a las
-                ventas reales para mostrar el rendimiento real al vuelo.
+                Resta el costo proporcional de los kilos reales ya despachados
+                (ventas de Ocosur y bajas) a las ventas reales para mostrar el
+                rendimiento real al vuelo.
               </p>
               <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
               <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                Ventas Reales - [Kg Salidos × Costo por Kg]
+                Ventas Reales - [Kg Salidos de Ocosur × Costo por Kg]
               </p>
               <p className="mt-1 text-[10px] leading-tight text-gray-500">
                 Ej. Real: {formatMXN(realSales)} - ({kgOut.toFixed(2)} kg ×{" "}

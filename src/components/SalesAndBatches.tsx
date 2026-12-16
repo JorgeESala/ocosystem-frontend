@@ -149,33 +149,16 @@ export default function SalesAndBatches() {
 
   const chickensRemainingByBatchId = useMemo(() => {
     const map = new Map<number, number>();
-    if (isBulkSalesLoading) return map;
-    const soldByBatchId = new Map<number, number>();
-    for (const sale of bulkSales) {
-      if (sale.batchId == null) continue;
-      soldByBatchId.set(
-        sale.batchId,
-        (soldByBatchId.get(sale.batchId) ?? 0) + sale.quantitySold,
-      );
-    }
     for (const batch of batches) {
-      const sold = soldByBatchId.get(batch.id) ?? 0;
-      map.set(batch.id, (batch.chickenQuantity ?? 0) - sold);
+      map.set(batch.id, batch.remainingQuantity);
     }
     return map;
-  }, [bulkSales, batches, isBulkSalesLoading]);
+  }, [batches]);
 
   const displayedBatches = useMemo(() => {
-    if (isBulkSalesLoading || isBulkSalesError) return batches;
     if (!showOnlyWithAvailability) return batches;
-    return batches.filter((b) => chickensRemainingByBatchId.get(b.id) !== 0);
-  }, [
-    batches,
-    chickensRemainingByBatchId,
-    isBulkSalesLoading,
-    isBulkSalesError,
-    showOnlyWithAvailability,
-  ]);
+    return batches.filter((b) => b.remainingQuantity !== 0);
+  }, [batches, showOnlyWithAvailability]);
 
   const handleBatchCreated = () => {
     queryClient.invalidateQueries({ queryKey: batchKeys.all });

@@ -22,7 +22,7 @@ const buildExplanation = (unit: ValorEnInventarioUnit): React.ReactNode => {
           Fórmula
         </p>
         <p className="text-xs leading-snug text-emerald-200">
-          ({unit} restantes ÷ {unit} iniciales) × costo total de la remesa
+          ({unit} restantes ÷ {unit} de Ocosur) × costo primario de la remesa
         </p>
       </div>
       <div className="border-t border-gray-600 pt-1.5">
@@ -31,22 +31,24 @@ const buildExplanation = (unit: ValorEnInventarioUnit): React.ReactNode => {
         </p>
         <ul className="mt-0.5 space-y-0.5 text-xs leading-snug">
           <li>
-            <strong className="text-white">Costo total</strong>: lo que pagaste
-            por la remesa completa.
+            <strong className="text-white">Costo primario</strong>: lo que
+            pagaste por la remesa menos el monto de la venta al Aliado (o el
+            costo total si no hay Aliado).
           </li>
           <li>
             <strong className="text-white">{initialCap} restantes</strong>:{" "}
             {productName} que aún no has vendido ni dado de baja.
           </li>
           <li>
-            <strong className="text-white">{initialCap} iniciales</strong>:
-            total de {productName} que llegaron en la remesa.
+            <strong className="text-white">{initialCap} de Ocosur</strong>:
+            total de {productName} que llegaron en la remesa menos lo vendido al
+            Aliado.
           </li>
         </ul>
       </div>
 
       <p className="text-[11px] leading-snug text-gray-400">
-        Si el costo total es 0 o no hay {unit} iniciales, se muestra{" "}
+        Si el costo primario es 0 o no hay {unit} de Ocosur, se muestra{" "}
         <strong className="text-white">—</strong>.
       </p>
     </div>

@@ -5,22 +5,11 @@ import * as api from "./batch.adjustments.api";
 import { batchKeys } from "./batch.keys";
 export const useCreateAdjustment = () => {
   const queryClient = useQueryClient();
-  const { slug } = useParams<{ slug: string }>();
 
   return useMutation({
     mutationFn: api.createAdjustment,
-    onSuccess: (_, variables) => {
-      const batchId = variables.batchId;
-
-      queryClient.invalidateQueries({
-        queryKey: batchKeys.fullDetail(slug, batchId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: batchKeys.sales(slug, batchId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: batchKeys.adjustments(slug, batchId),
-      });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: batchKeys.all });
     },
   });
 };
