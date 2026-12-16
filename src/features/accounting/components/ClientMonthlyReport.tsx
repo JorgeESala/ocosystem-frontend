@@ -27,6 +27,7 @@ import { statementRowLabel } from "../utils/openAccounts";
 interface Props {
   debtorEntityId: number;
   debtorName: string;
+  debtorLabel?: string;
   from: string;
   to: string;
   onRangeChange: (from: string, to: string) => void;
@@ -59,6 +60,7 @@ const monthBounds = (offset: number): { from: string; to: string } => {
 export const ClientMonthlyReport = ({
   debtorEntityId,
   debtorName,
+  debtorLabel = "cliente",
   from,
   to,
   onRangeChange,
@@ -66,6 +68,8 @@ export const ClientMonthlyReport = ({
   onExportPdf,
   onSuccessToast,
 }: Props) => {
+  const unappliedBalanceOwner =
+    debtorLabel === "sucursal" ? "de la sucursal" : "del cliente";
   const start = useMemo(() => toDate(from), [from]);
   const end = useMemo(() => toDate(to), [to]);
   const validRange = start != null && end != null && start <= end;
@@ -158,6 +162,7 @@ export const ClientMonthlyReport = ({
             onClick={() =>
               onExportPdf({
                 debtorName,
+                debtorLabel,
                 from: data.from,
                 to: data.to,
                 openingBalance: data.openingBalance,
@@ -216,7 +221,7 @@ export const ClientMonthlyReport = ({
               <p className="flex items-center gap-1 text-[10px] tracking-wider text-gray-400 uppercase">
                 Saldo inicial
                 <InfoTip title="Saldo inicial" align="left">
-                  <SaldoInicialHelpContent />
+                  <SaldoInicialHelpContent debtorLabel={debtorLabel} />
                 </InfoTip>
               </p>
               <p className="text-lg font-bold text-white">
@@ -227,7 +232,7 @@ export const ClientMonthlyReport = ({
               <p className="flex items-center gap-1 text-[10px] tracking-wider text-gray-400 uppercase">
                 Saldo final
                 <InfoTip title="Saldo final" align="right">
-                  <SaldoFinalHelpContent />
+                  <SaldoFinalHelpContent debtorLabel={debtorLabel} />
                 </InfoTip>
               </p>
               <p className="text-lg font-bold text-white">
@@ -249,7 +254,7 @@ export const ClientMonthlyReport = ({
               <p className="flex items-center gap-1 text-[10px] tracking-wider text-green-300 uppercase">
                 Pagos
                 <InfoTip title="Pagos" align="right">
-                  <PagosHelpContent />
+                  <PagosHelpContent debtorLabel={debtorLabel} />
                 </InfoTip>
               </p>
               <p className="text-lg font-bold text-white">
@@ -270,8 +275,8 @@ export const ClientMonthlyReport = ({
                   </p>
                 </div>
                 <p className="max-w-[260px] text-right text-[11px] text-amber-200/80">
-                  Estos pagos aún no reducen el saldo del cliente. Para usarlos,
-                  abre la cuenta y elige “Aplicar saldo a favor”.
+                  Estos pagos aún no reducen el saldo {unappliedBalanceOwner}.
+                  Para usarlos, abre la cuenta y elige “Aplicar saldo a favor”.
                 </p>
               </div>
               <ul className="mt-3 divide-y divide-amber-900/30">

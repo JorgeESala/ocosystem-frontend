@@ -62,6 +62,7 @@ export interface ClientMonthlyReportPaymentRow {
 
 export interface ClientMonthlyReportPdfInput {
   debtorName: string;
+  debtorLabel?: string;
   from: string;
   to: string;
   openingBalance: number;

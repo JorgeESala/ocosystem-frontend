@@ -9,6 +9,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   title: string;
+  debtorLabel?: string;
   debtorEntityId?: number;
   debtorName?: string;
   from?: string;
@@ -22,6 +23,7 @@ export const ClientReportDrawer = ({
   open,
   onClose,
   title,
+  debtorLabel,
   debtorEntityId,
   debtorName,
   from,
@@ -53,12 +55,15 @@ export const ClientReportDrawer = ({
       <DrawerItems>
         {debtorEntityId == null ? (
           <p className="py-10 text-center text-sm text-gray-400">
-            Selecciona un cliente para ver su reporte.
+            {debtorLabel === "sucursal"
+              ? "Selecciona una sucursal para ver su reporte."
+              : "Selecciona un cliente para ver su reporte."}
           </p>
         ) : (
           <ClientMonthlyReport
             debtorEntityId={debtorEntityId}
             debtorName={debtorName ?? ""}
+            debtorLabel={debtorLabel}
             from={effectiveFrom}
             to={effectiveTo}
             onRangeChange={onRangeChange}
