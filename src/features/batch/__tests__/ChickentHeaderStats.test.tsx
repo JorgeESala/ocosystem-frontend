@@ -70,10 +70,13 @@ describe("ChickentHeaderStats", () => {
     render(
       <ChickenHeaderStats
         batch={batch({
+          soldQuantity: "60",
+          remainingQuantity: "40",
           primaryCost: "600",
           allyQuantity: "10",
           allyWeight: "20",
           allySalesAmount: "400",
+          realSoldQuantity: "50",
         })}
       />,
     );
@@ -82,6 +85,8 @@ describe("ChickentHeaderStats", () => {
     expect(screen.getByText("Costo primario de remesa")).toBeInTheDocument();
     expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
     expect(screen.getByText("90 aves")).toBeInTheDocument();
+    expect(screen.getByText("50 aves")).toBeInTheDocument();
+    expect(screen.getByText("40 aves")).toBeInTheDocument();
     expect(screen.getByText("195.00 kg")).toBeInTheDocument();
     expect(screen.getByText("Precio Real / Kg")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(600 / 195)}/kg`)).toBeInTheDocument();
@@ -89,6 +94,29 @@ describe("ChickentHeaderStats", () => {
     expect(screen.getByText("Venta Aliado")).toBeInTheDocument();
     expect(screen.getByText("10 aves")).toBeInTheDocument();
     expect(screen.getByText(formatMXN(400))).toBeInTheDocument();
+  });
+
+  it("reconcilia aves iniciales, vendidas y disponibles sin la venta aliado", () => {
+    render(
+      <ChickenHeaderStats
+        batch={batch({
+          initialQuantity: "100",
+          soldQuantity: "60",
+          adjustedQuantity: "0",
+          remainingQuantity: "40",
+          allyQuantity: "10",
+          allyWeight: "20",
+          realInitialQuantity: "90",
+          realInitialWeight: "195",
+          realSoldQuantity: "50",
+        })}
+      />,
+    );
+
+    expect(screen.getByText("90 aves")).toBeInTheDocument();
+    expect(screen.getByText("50 aves")).toBeInTheDocument();
+    expect(screen.getByText("40 aves")).toBeInTheDocument();
+    expect(screen.getAllByText("10 aves").length).toBeGreaterThanOrEqual(1);
   });
 
   it("calcula el costo primario como pagado menos venta aliado si no viene el costo primario", () => {
@@ -113,17 +141,22 @@ describe("ChickentHeaderStats", () => {
     render(
       <ChickenHeaderStats
         batch={batch({
+          soldQuantity: "60",
+          remainingQuantity: "40",
           primaryCost: "600",
           allyQuantity: "10",
           allyWeight: "20",
           allySalesAmount: "400",
           realInitialQuantity: "90",
           realInitialWeight: "195",
+          realSoldQuantity: "50",
         })}
       />,
     );
 
     expect(screen.getByText("90 aves")).toBeInTheDocument();
+    expect(screen.getByText("50 aves")).toBeInTheDocument();
+    expect(screen.getByText("40 aves")).toBeInTheDocument();
     expect(screen.getByText("195.00 kg")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(600 / 195)}/kg`)).toBeInTheDocument();
   });

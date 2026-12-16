@@ -12,7 +12,10 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
   const allyWeight = Number(batch.allyWeight || 0);
   const allySalesAmount = Number(batch.allySalesAmount || 0);
   const hasAllySale = allyQuantity > 0 || allyWeight > 0 || allySalesAmount > 0;
-  const soldAves = Number(batch.soldQuantity || 0);
+  const soldAves =
+    batch.realSoldQuantity != null
+      ? Number(batch.realSoldQuantity)
+      : Math.max(0, Number(batch.soldQuantity || 0) - allyQuantity);
   const adjustedAves = Number(batch.adjustedQuantity || 0);
   const remainingAves = Number(batch.remainingQuantity || 0);
   const initialAves =
@@ -50,7 +53,10 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
           label="Peso Declarado"
           value={`${weightDeclared.toFixed(2)} kg`}
         />
-        <StatItem label="Peso Real" value={`${weightReal.toFixed(2)} kg`} />
+        <StatItem
+          label="Peso Real Empresa"
+          value={`${weightReal.toFixed(2)} kg`}
+        />
         <StatItem
           label="Peso Promedio"
           value={avgWeight > 0 ? `${avgWeight.toFixed(2)} kg` : "—"}
