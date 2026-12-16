@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ChickenHeaderStats } from "../components/live-chicken/ChickentHeaderStats";
@@ -230,6 +230,7 @@ describe("ChickentHeaderStats", () => {
   });
 
   it("abre el tooltip al enfocar la tarjeta del dato con teclado", async () => {
+    const user = userEvent.setup();
     render(
       <ChickenHeaderStats
         batch={batch({
@@ -246,8 +247,15 @@ describe("ChickentHeaderStats", () => {
       />,
     );
 
-    fireEvent.focus(helpTriggerFor("Aves de Ocosur"));
+    await user.tab();
 
+    const trigger = helpTriggerFor("Aves de Ocosur");
+    expect(trigger).toHaveFocus();
+    const describedById = trigger.getAttribute("aria-describedby");
+    expect(describedById).toBeTruthy();
+    expect(document.getElementById(describedById!)).toHaveTextContent(
+      "¿De dónde salen estas aves?",
+    );
     expect(
       await screen.findByText(/Son las aves que le corresponden a Ocosur/),
     ).toBeInTheDocument();

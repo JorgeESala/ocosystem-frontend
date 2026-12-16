@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { EggHeaderStats } from "../components/egg/EggHeaderStats";
@@ -141,10 +141,18 @@ describe("EggHeaderStats", () => {
   });
 
   it("abre el tooltip al enfocar la tarjeta del dato con teclado", async () => {
+    const user = userEvent.setup();
     render(<EggHeaderStats batch={batch} />);
 
-    fireEvent.focus(helpTriggerFor("Inventario de Ocosur"));
+    await user.tab();
 
+    const trigger = helpTriggerFor("Inventario de Ocosur");
+    expect(trigger).toHaveFocus();
+    const describedById = trigger.getAttribute("aria-describedby");
+    expect(describedById).toBeTruthy();
+    expect(document.getElementById(describedById!)).toHaveTextContent(
+      "¿De dónde sale este inventario?",
+    );
     expect(
       await screen.findByText(/Es el inventario que le corresponde a Ocosur/),
     ).toBeInTheDocument();
