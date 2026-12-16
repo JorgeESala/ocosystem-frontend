@@ -21,6 +21,7 @@ const batch: BatchResponseDTO = {
   remainingQuantity: "360",
   allyQuantity: "360",
   allySalesAmount: "400",
+  realInitialQuantity: "360",
   realSoldQuantity: "0",
   realSalesAmount: "0",
   remainingBoxes: 1,
@@ -36,9 +37,9 @@ describe("EggHeaderStats", () => {
     expect(screen.getByText("Costo primario de remesa")).toBeInTheDocument();
     expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
     expect(screen.getByText("Costo por Caja")).toBeInTheDocument();
-    expect(screen.getByText(`${formatMXN(300)} /cj`)).toBeInTheDocument();
+    expect(screen.getByText(`${formatMXN(600)} /cj`)).toBeInTheDocument();
     expect(screen.getByText("Costo por Pieza")).toBeInTheDocument();
-    expect(screen.getByText(`${formatMXN(600 / 720)} /pz`)).toBeInTheDocument();
+    expect(screen.getByText(`${formatMXN(600 / 360)} /pz`)).toBeInTheDocument();
 
     const ally = screen.getByTestId("ally-sale-summary");
     expect(within(ally).getByText("Venta Aliado")).toBeInTheDocument();
@@ -72,10 +73,25 @@ describe("EggHeaderStats", () => {
           allyQuantity: "0",
           allySalesAmount: "0",
           primaryCost: "1000",
+          realInitialQuantity: "720",
         }}
       />,
     );
 
     expect(screen.queryByTestId("ally-sale-summary")).not.toBeInTheDocument();
+  });
+
+  it("calcula la cantidad inicial real si el backend no envía el campo", () => {
+    render(
+      <EggHeaderStats
+        batch={{
+          ...batch,
+          realInitialQuantity: undefined,
+        }}
+      />,
+    );
+
+    expect(screen.getByText(`${formatMXN(600)} /cj`)).toBeInTheDocument();
+    expect(screen.getByText(`${formatMXN(600 / 360)} /pz`)).toBeInTheDocument();
   });
 });

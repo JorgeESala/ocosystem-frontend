@@ -41,6 +41,7 @@ describe("EggFooterStats", () => {
             allyQuantity: "360",
             allySalesAmount: "400",
             primaryCost: "600",
+            realInitialQuantity: "720",
             realSoldQuantity: "360",
             realSalesAmount: "900",
           } as unknown as BatchResponseDTO
@@ -54,6 +55,32 @@ describe("EggFooterStats", () => {
     expect(screen.getByText(formatMXN(900))).toBeInTheDocument();
     expect(screen.getByText("Precio Prom. Venta")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(2.5)} /pz`)).toBeInTheDocument();
-    expect(screen.getByText(formatMXN(500))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
+  });
+
+  it("usa la cantidad inicial real para el índice de bajas y la ganancia", () => {
+    render(
+      <EggFooterStats
+        batch={
+          {
+            ...batch,
+            initialQuantity: "1080",
+            soldQuantity: "720",
+            adjustedQuantity: "36",
+            totalAmount: "1000",
+            totalSalesAmount: "1300",
+            allyQuantity: "360",
+            allySalesAmount: "400",
+            primaryCost: "600",
+            realInitialQuantity: "720",
+            realSoldQuantity: "360",
+            realSalesAmount: "900",
+          } as unknown as BatchResponseDTO
+        }
+      />,
+    );
+
+    expect(screen.getByText("5.00%")).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(570))).toBeInTheDocument();
   });
 });

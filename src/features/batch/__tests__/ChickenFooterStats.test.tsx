@@ -58,6 +58,8 @@ describe("ChickenFooterStats", () => {
           allyWeight: "40",
           allySalesAmount: "900",
           primaryCost: "1100",
+          realInitialQuantity: "80",
+          realInitialWeight: "175",
           realSoldQuantity: "40",
           realSalesAmount: "1300",
         })}
@@ -72,7 +74,7 @@ describe("ChickenFooterStats", () => {
     expect(screen.getByText("Precio Prom. Venta")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(16.25)}/kg`)).toBeInTheDocument();
     expect(
-      screen.getByText(formatMXN(1300 - 130 * (1100 / 215))),
+      screen.getByText(formatMXN(1300 - 90 * (1100 / 175))),
     ).toBeInTheDocument();
   });
 });
