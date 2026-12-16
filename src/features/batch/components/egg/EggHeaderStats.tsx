@@ -29,7 +29,8 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
   const hasAllySale = allyQuantity > 0 || allySalesAmount > 0;
 
   const totalBoxesInitial = initialPieces / 360;
-  const boxesLabel = totalBoxesInitial === 1 ? "caja" : "cajas";
+  const boxesLabel =
+    formatMetricNumber(totalBoxesInitial) === "1" ? "caja" : "cajas";
   const costPerBox =
     totalBoxesInitial > 0 ? primaryCost / totalBoxesInitial : 0;
 
@@ -59,9 +60,7 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
               </p>
               <p className="font-semibold text-gray-400">Fórmula:</p>
               <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
-                {formatEggUnits(rawInitialPieces)} registradas −{" "}
-                {formatEggUnits(allyQuantity)} vendidas al Aliado ={" "}
-                {formatEggUnits(initialPieces)} de Ocosur
+                {`Cantidad registrada (${formatEggUnits(rawInitialPieces)}) − Venta Aliado (${formatEggUnits(allyQuantity)}) = Inventario de Ocosur (${formatEggUnits(initialPieces)})`}
               </p>
               <p className="text-[10px] leading-snug text-gray-400">
                 La venta al Aliado se muestra aparte en “Venta Aliado”. Si no
@@ -104,8 +103,7 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
               </p>
               <p className="font-semibold text-gray-400">Fórmula:</p>
               <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
-                {formatMXN(totalCost)} − {formatMXN(allySalesAmount)} ={" "}
-                {formatMXN(primaryCost)}
+                {`Costo total (${formatMXN(totalCost)}) − Venta Aliado (${formatMXN(allySalesAmount)}) = Costo primario (${formatMXN(primaryCost)})`}
               </p>
             </MetricHelp>
           }
@@ -124,13 +122,17 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
                 Ocosur.
               </p>
               <p className="font-semibold text-gray-400">Fórmula:</p>
-              <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
-                {formatMXN(primaryCost)} ÷{" "}
-                {formatMetricNumber(totalBoxesInitial)} {boxesLabel} de Ocosur ={" "}
-                {formatMXN(costPerBox)}/cj
-              </p>
+              {totalBoxesInitial > 0 ? (
+                <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
+                  {`${formatMXN(primaryCost)} ÷ ${formatMetricNumber(totalBoxesInitial)} ${boxesLabel} de Ocosur = ${formatMXN(costPerBox)}/cj`}
+                </p>
+              ) : (
+                <p className="text-[10px] leading-snug text-gray-400">
+                  No hay cajas de Ocosur para calcular el costo por caja.
+                </p>
+              )}
               <p className="text-[10px] leading-snug text-gray-400">
-                El costo primario ya descuenta el monto de la venta al Aliado.
+                Si hay venta al Aliado, el costo primario ya descuenta su monto.
               </p>
             </MetricHelp>
           }
@@ -149,12 +151,17 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
                 Ocosur.
               </p>
               <p className="font-semibold text-gray-400">Fórmula:</p>
-              <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
-                {formatMXN(primaryCost)} ÷ {formatMetricNumber(initialPieces)}{" "}
-                piezas de Ocosur = {formatMXN(costPerPiece)}/pz
-              </p>
+              {initialPieces > 0 ? (
+                <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
+                  {`${formatMXN(primaryCost)} ÷ ${formatMetricNumber(initialPieces)} piezas de Ocosur = ${formatMXN(costPerPiece)}/pz`}
+                </p>
+              ) : (
+                <p className="text-[10px] leading-snug text-gray-400">
+                  No hay piezas de Ocosur para calcular el costo por pieza.
+                </p>
+              )}
               <p className="text-[10px] leading-snug text-gray-400">
-                El costo primario ya descuenta el monto de la venta al Aliado.
+                Si hay venta al Aliado, el costo primario ya descuenta su monto.
               </p>
             </MetricHelp>
           }

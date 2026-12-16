@@ -127,9 +127,9 @@ describe("EggHeaderStats", () => {
 
     const formula = await screen.findByText(
       (content) =>
-        content.includes("140 cajas registradas") &&
-        content.includes("40 cajas vendidas al Aliado") &&
-        content.includes("100 cajas de Ocosur"),
+        content.includes("Cantidad registrada (140 cajas)") &&
+        content.includes("Venta Aliado (40 cajas)") &&
+        content.includes("Inventario de Ocosur (100 cajas)"),
     );
     expect(formula).toBeInTheDocument();
 
@@ -142,5 +142,45 @@ describe("EggHeaderStats", () => {
         content.includes(`${formatMXN(6)}/cj`),
     );
     expect(costFormula).toBeInTheDocument();
+  });
+
+  it("evita mostrar divisiones entre cero en los tooltips de costo", async () => {
+    const user = userEvent.setup();
+    render(
+      <EggHeaderStats
+        batch={{
+          ...batch,
+          initialQuantity: "0",
+          soldQuantity: "0",
+          remainingQuantity: "0",
+          allyQuantity: "0",
+          allySalesAmount: "0",
+          realInitialQuantity: "0",
+          realSoldQuantity: "0",
+          primaryCost: "0",
+          totalAmount: "0",
+        }}
+      />,
+    );
+
+    await user.hover(
+      screen.getByLabelText("¿Cómo se calcula el costo por caja?"),
+    );
+    expect(
+      await screen.findByText(
+        "No hay cajas de Ocosur para calcular el costo por caja.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/÷ 0/)).not.toBeInTheDocument();
+
+    await user.hover(
+      screen.getByLabelText("¿Cómo se calcula el costo por pieza?"),
+    );
+    expect(
+      await screen.findByText(
+        "No hay piezas de Ocosur para calcular el costo por pieza.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/÷ 0/)).not.toBeInTheDocument();
   });
 });

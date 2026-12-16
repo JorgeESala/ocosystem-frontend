@@ -62,9 +62,7 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
               </p>
               <p className="font-semibold text-gray-400">Fórmula:</p>
               <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
-                {formatMetricNumber(rawInitialAves)} aves registradas −{" "}
-                {formatMetricNumber(allyQuantity)} aves del Aliado ={" "}
-                {formatMetricNumber(initialAves)} aves de Ocosur
+                {`Aves registradas (${formatMetricNumber(rawInitialAves)} aves) − Aves del Aliado (${formatMetricNumber(allyQuantity)} aves) = Aves de Ocosur (${formatMetricNumber(initialAves)} aves)`}
               </p>
               <p className="text-[10px] leading-snug text-gray-400">
                 La venta al Aliado se muestra aparte en “Venta Aliado”. Si no
@@ -107,9 +105,7 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
               </p>
               <p className="font-semibold text-gray-400">Fórmula:</p>
               <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
-                {rawWeightReal.toFixed(2)} kg recibidos −{" "}
-                {allyWeight.toFixed(2)} kg del Aliado = {weightReal.toFixed(2)}{" "}
-                kg de Ocosur
+                {`Peso recibido (${rawWeightReal.toFixed(2)} kg) − Peso del Aliado (${allyWeight.toFixed(2)} kg) = Peso Real Ocosur (${weightReal.toFixed(2)} kg)`}
               </p>
               <p className="text-[10px] leading-snug text-gray-400">
                 El Peso Declarado y la Dif. Kilos (Viaje) siguen siendo del
@@ -145,10 +141,7 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
                 proveedor para toda la remesa. No descuenta la venta al Aliado.
               </p>
               <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
-                {rawWeightReal.toFixed(2)} kg recibidos −{" "}
-                {weightDeclared.toFixed(2)} kg declarados ={" "}
-                {weightDiffArrival > 0 ? "+" : ""}
-                {weightDiffArrival.toFixed(2)} kg
+                {`${rawWeightReal.toFixed(2)} kg recibidos − ${weightDeclared.toFixed(2)} kg declarados = ${weightDiffArrival > 0 ? "+" : ""}${weightDiffArrival.toFixed(2)} kg`}
               </p>
             </MetricHelp>
           }
@@ -180,8 +173,7 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
               </p>
               <p className="font-semibold text-gray-400">Fórmula:</p>
               <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
-                {formatMXN(totalCost)} − {formatMXN(allySalesAmount)} ={" "}
-                {formatMXN(primaryCost)}
+                {`Costo total (${formatMXN(totalCost)}) − Venta Aliado (${formatMXN(allySalesAmount)}) = Costo primario (${formatMXN(primaryCost)})`}
               </p>
             </MetricHelp>
           }
@@ -204,12 +196,17 @@ export const ChickenHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
                 Ocosur.
               </p>
               <p className="font-semibold text-gray-400">Fórmula:</p>
-              <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
-                {formatMXN(primaryCost)} ÷ {weightReal.toFixed(2)} kg de Ocosur
-                = {formatMXN(priceReal)}/kg
-              </p>
+              {weightReal > 0 ? (
+                <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
+                  {`${formatMXN(primaryCost)} ÷ ${weightReal.toFixed(2)} kg de Ocosur = ${formatMXN(priceReal)}/kg`}
+                </p>
+              ) : (
+                <p className="text-[10px] leading-snug text-gray-400">
+                  No hay kilos de Ocosur para calcular el precio real por kg.
+                </p>
+              )}
               <p className="text-[10px] leading-snug text-gray-400">
-                El costo primario ya descuenta el monto de la venta al Aliado.
+                Si hay venta al Aliado, el costo primario ya descuenta su monto.
               </p>
             </MetricHelp>
           }

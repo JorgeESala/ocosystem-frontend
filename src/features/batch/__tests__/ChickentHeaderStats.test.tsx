@@ -189,9 +189,9 @@ describe("ChickentHeaderStats", () => {
     expect(
       await screen.findByText(
         (content) =>
-          content.includes("100 aves registradas") &&
-          content.includes("10 aves del Aliado") &&
-          content.includes("90 aves de Ocosur"),
+          content.includes("Aves registradas (100 aves)") &&
+          content.includes("Aves del Aliado (10 aves)") &&
+          content.includes("Aves de Ocosur (90 aves)"),
       ),
     ).toBeInTheDocument();
 
@@ -201,9 +201,9 @@ describe("ChickentHeaderStats", () => {
     expect(
       await screen.findByText(
         (content) =>
-          content.includes("215.00 kg recibidos") &&
-          content.includes("20.00 kg del Aliado") &&
-          content.includes("195.00 kg de Ocosur"),
+          content.includes("Peso recibido (215.00 kg)") &&
+          content.includes("Peso del Aliado (20.00 kg)") &&
+          content.includes("Peso Real Ocosur (195.00 kg)"),
       ),
     ).toBeInTheDocument();
 
@@ -229,6 +229,35 @@ describe("ChickentHeaderStats", () => {
           content.includes(`${formatMXN(600 / 195)}/kg`),
       ),
     ).toBeInTheDocument();
+  });
+
+  it("evita mostrar divisiones entre cero en el tooltip de precio real", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChickenHeaderStats
+        batch={batch({
+          initialQuantity: "0",
+          weightReal: "0",
+          allyQuantity: "0",
+          allyWeight: "0",
+          realInitialQuantity: "0",
+          realInitialWeight: "0",
+          primaryCost: "0",
+          totalAmount: "0",
+          allySalesAmount: "0",
+        })}
+      />,
+    );
+
+    await user.hover(
+      screen.getByLabelText("¿Cómo se calcula el precio real por kg?"),
+    );
+    expect(
+      await screen.findByText(
+        "No hay kilos de Ocosur para calcular el precio real por kg.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/÷ 0/)).not.toBeInTheDocument();
   });
 
   it("oculta la venta aliado cuando no hay ventas de aliado", () => {
