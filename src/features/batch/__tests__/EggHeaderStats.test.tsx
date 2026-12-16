@@ -1,9 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { EggHeaderStats } from "../components/egg/EggHeaderStats";
 import type { BatchResponseDTO } from "../types.batch";
 import { formatMXN } from "@/utils/moneyNumbers";
+
+const helpTriggerFor = (text: string): HTMLElement => {
+  const trigger = screen.getByText(text).closest('[tabindex="0"]');
+  if (!trigger) throw new Error(`No help trigger found for ${text}`);
+  return trigger as HTMLElement;
+};
 
 const batch: BatchResponseDTO = {
   id: 1,
@@ -42,15 +48,9 @@ describe("EggHeaderStats", () => {
     expect(screen.getByText(`${formatMXN(600)} /cj`)).toBeInTheDocument();
     expect(screen.getByText("Costo por Pieza")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(600 / 360)} /pz`)).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("¿De dónde sale el inventario de Ocosur?"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("¿Cómo se calcula el costo por caja?"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("¿Cómo se calcula el costo por pieza?"),
-    ).toBeInTheDocument();
+    expect(helpTriggerFor("Inventario de Ocosur")).toBeInTheDocument();
+    expect(helpTriggerFor("Costo por Caja")).toBeInTheDocument();
+    expect(helpTriggerFor("Costo por Pieza")).toBeInTheDocument();
 
     const ally = screen.getByTestId("ally-sale-summary");
     expect(within(ally).getByText("Venta Aliado")).toBeInTheDocument();
@@ -121,9 +121,7 @@ describe("EggHeaderStats", () => {
       />,
     );
 
-    await user.hover(
-      screen.getByLabelText("¿De dónde sale el inventario de Ocosur?"),
-    );
+    await user.hover(screen.getByText("Inventario de Ocosur"));
 
     const formula = await screen.findByText(
       (content) =>
@@ -133,15 +131,36 @@ describe("EggHeaderStats", () => {
     );
     expect(formula).toBeInTheDocument();
 
-    await user.hover(
-      screen.getByLabelText("¿Cómo se calcula el costo por caja?"),
-    );
+    await user.hover(screen.getByText(`${formatMXN(6)} /cj`));
     const costFormula = await screen.findByText(
       (content) =>
         content.includes("100 cajas de Ocosur") &&
         content.includes(`${formatMXN(6)}/cj`),
     );
     expect(costFormula).toBeInTheDocument();
+  });
+
+  it("abre el tooltip al enfocar la tarjeta del dato con teclado", async () => {
+    render(<EggHeaderStats batch={batch} />);
+
+    fireEvent.focus(helpTriggerFor("Inventario de Ocosur"));
+
+    expect(
+      await screen.findByText(/Es el inventario que le corresponde a Ocosur/),
+    ).toBeInTheDocument();
+  });
+
+  it("abre el tooltip al pasar sobre el valor del dato", async () => {
+    const user = userEvent.setup();
+    render(<EggHeaderStats batch={batch} />);
+
+    await user.hover(screen.getByText(formatMXN(600)));
+
+    expect(
+      await screen.findByText(
+        /Es el costo total de la remesa menos el monto de la venta al Aliado/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it("evita mostrar divisiones entre cero en los tooltips de costo", async () => {
@@ -163,9 +182,7 @@ describe("EggHeaderStats", () => {
       />,
     );
 
-    await user.hover(
-      screen.getByLabelText("¿Cómo se calcula el costo por caja?"),
-    );
+    await user.hover(screen.getByText("Costo por Caja"));
     expect(
       await screen.findByText(
         "No hay cajas de Ocosur para calcular el costo por caja.",
@@ -173,9 +190,7 @@ describe("EggHeaderStats", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/÷ 0/)).not.toBeInTheDocument();
 
-    await user.hover(
-      screen.getByLabelText("¿Cómo se calcula el costo por pieza?"),
-    );
+    await user.hover(screen.getByText("Costo por Pieza"));
     expect(
       await screen.findByText(
         "No hay piezas de Ocosur para calcular el costo por pieza.",

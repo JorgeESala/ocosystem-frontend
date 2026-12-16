@@ -33,12 +33,12 @@ describe("EggFooterStats", () => {
     const user = userEvent.setup();
     render(<EggFooterStats batch={batch} />);
 
-    await user.hover(screen.getByLabelText("¿Qué incluye el total vendido?"));
+    await user.hover(screen.getByText("Total Vendido"));
     expect(
       await screen.findByText(/Solo incluye las piezas vendidas por Ocosur/),
     ).toBeInTheDocument();
 
-    await user.hover(screen.getByLabelText("¿Qué incluye el total de ventas?"));
+    await user.hover(screen.getByText(formatMXN(1000)));
     expect(
       await screen.findByText(/Solo incluye las ventas de Ocosur/),
     ).toBeInTheDocument();
