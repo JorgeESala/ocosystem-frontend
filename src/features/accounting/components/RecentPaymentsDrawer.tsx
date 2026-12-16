@@ -170,7 +170,8 @@ export const RecentPaymentsDrawer = ({
                         <Tooltip content="Cancelar pago">
                           <Button
                             size="xs"
-                            color="failure"
+                            color="red"
+                            aria-label="Cancelar pago"
                             onClick={() => setConfirmingId(p.id)}
                             disabled={cancelMutation.isPending}
                           >
@@ -186,7 +187,7 @@ export const RecentPaymentsDrawer = ({
                           <div className="flex gap-1">
                             <Button
                               size="xs"
-                              color="failure"
+                              color="red"
                               onClick={() => handleCancel(p)}
                               disabled={cancelMutation.isPending}
                             >

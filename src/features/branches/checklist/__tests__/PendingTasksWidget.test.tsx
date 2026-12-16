@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import PendingTasksWidget from "../components/PendingTasksWidget";
@@ -77,5 +77,20 @@ describe("PendingTasksWidget", () => {
 
     expect(await screen.findByText("Sucursal 3")).toBeTruthy();
     expect(screen.queryByText(/Mostrando/)).toBeNull();
+  });
+
+  it("renders the retry action as a red button when loading fails", async () => {
+    mockGetDaily.mockClear();
+    mockGetDaily.mockRejectedValue(new Error("fallo"));
+
+    renderWidget();
+
+    const retryButton = await screen.findByRole("button", {
+      name: "Reintentar",
+    });
+    expect(retryButton).toHaveClass("bg-red-700", "text-white");
+
+    fireEvent.click(retryButton);
+    await waitFor(() => expect(mockGetDaily).toHaveBeenCalledTimes(2));
   });
 });

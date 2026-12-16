@@ -148,7 +148,7 @@ export default function CutsPanel({ cuts, onReopen, onCreateCut }: Props) {
                       <div className="flex items-center justify-end gap-1">
                         <Button
                           size="xs"
-                          color="failure"
+                          color="red"
                           onClick={() => {
                             setConfirmReopen(null);
                             onReopen(c.id);

@@ -59,7 +59,7 @@ export default function OrderPredictionWidget() {
           </p>
           <Button
             size="xs"
-            color="failure"
+            color="red"
             className="mt-2"
             onClick={() => void predictionsQuery.refetch()}
           >

@@ -131,7 +131,7 @@ export const ExpectedSalesSection = ({
               de nuevo.
             </span>
             {onRetry && (
-              <Button size="xs" color="failure" onClick={onRetry}>
+              <Button size="xs" color="red" onClick={onRetry}>
                 Reintentar
               </Button>
             )}
