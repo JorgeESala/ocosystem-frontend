@@ -81,7 +81,8 @@ export default function CashReceiptDetailModal({
           onVoided();
           onClose();
         },
-        onError: (mutationError) => setError(extractErrorMessage(mutationError)),
+        onError: (mutationError) =>
+          setError(extractErrorMessage(mutationError)),
       },
     );
   };
@@ -147,10 +148,7 @@ export default function CashReceiptDetailModal({
                   label="Esperado del periodo"
                   value={formatMXN(receipt.expectedCash)}
                 />
-                <Row
-                  label="Recibido"
-                  value={formatMXN(receipt.receivedCash)}
-                />
+                <Row label="Recibido" value={formatMXN(receipt.receivedCash)} />
                 <Row
                   label="Diferencia de esta recepción"
                   value={
@@ -285,7 +283,7 @@ export default function CashReceiptDetailModal({
       </ModalBody>
       <ModalFooter>
         {receipt?.status === "CONFIRMED" && isAdmin && !showVoid && (
-          <Button color="failure" onClick={() => setShowVoid(true)}>
+          <Button color="red" onClick={() => setShowVoid(true)}>
             Anular recepción
           </Button>
         )}
@@ -295,7 +293,7 @@ export default function CashReceiptDetailModal({
               Cancelar
             </Button>
             <Button
-              color="failure"
+              color="red"
               onClick={handleVoid}
               disabled={!reason.trim() || voidMutation.isPending}
             >

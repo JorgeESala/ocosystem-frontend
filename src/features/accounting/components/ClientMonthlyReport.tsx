@@ -371,7 +371,7 @@ export const ClientMonthlyReport = ({
                         {isActivePayment && !confirming && (
                           <Button
                             size="xs"
-                            color="failure"
+                            color="red"
                             onClick={() =>
                               setConfirmingPaymentId(m.paymentId ?? null)
                             }
@@ -444,7 +444,7 @@ const ReportPaymentCancel = ({
       <div className="mt-2 flex gap-2">
         <Button
           size="xs"
-          color="failure"
+          color="red"
           onClick={onConfirm}
           disabled={isSubmitting}
         >

@@ -451,7 +451,7 @@ export const AccountDetailDrawer = ({
                                   <div className="flex gap-1">
                                     <Button
                                       size="xs"
-                                      color="failure"
+                                      color="red"
                                       onClick={() => handleReverse(movement.id)}
                                       disabled={
                                         !reverseReason.trim() ||

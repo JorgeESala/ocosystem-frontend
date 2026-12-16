@@ -226,6 +226,22 @@ describe("ClientMonthlyReport payment cancellation", () => {
     ).toBeInTheDocument();
   });
 
+  it("renders the cancel actions as red buttons", () => {
+    renderReport();
+
+    const cancelButton = screen.getByRole("button", {
+      name: "Cancelar pago",
+    });
+    expect(cancelButton).toHaveClass("bg-red-700", "text-white");
+
+    fireEvent.click(cancelButton);
+
+    expect(screen.getByRole("button", { name: /Sí, cancelar/ })).toHaveClass(
+      "bg-red-700",
+      "text-white",
+    );
+  });
+
   it("marks cancelled payments without a cancel action", () => {
     mocks.useClientStatementSummary.mockReturnValue({
       data: summaryWith({ ...paymentMovement, paymentStatus: "CANCELLED" }),

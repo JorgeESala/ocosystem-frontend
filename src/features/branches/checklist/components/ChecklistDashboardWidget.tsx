@@ -53,11 +53,7 @@ export default function ChecklistDashboardWidget({
                 <p className="text-sm text-rose-400">
                   No se pudo cargar el resultado.
                 </p>
-                <Button
-                  size="xs"
-                  color="failure"
-                  onClick={() => void refetch()}
-                >
+                <Button size="xs" color="red" onClick={() => void refetch()}>
                   Reintentar
                 </Button>
               </div>

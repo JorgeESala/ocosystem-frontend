@@ -93,7 +93,7 @@ export const BatchAdjustmentModal: React.FC<{
             <Button color="gray" onClick={onClose}>
               Cancelar
             </Button>
-            <Button color="failure" type="submit" disabled={isPending}>
+            <Button color="red" type="submit" disabled={isPending}>
               {isPending ? <Spinner size="sm" /> : "Registrar Baja"}
             </Button>
           </div>
