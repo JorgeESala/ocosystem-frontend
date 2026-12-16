@@ -32,11 +32,15 @@ const AuditStatWithTooltip: React.FC<{
 export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
   batch,
 }) => {
-  const initialPieces = Number(batch.initialQuantity || 0);
+  const rawInitialPieces = Number(batch.initialQuantity || 0);
   const soldPieces = Number(batch.soldQuantity || 0);
   const adjustedPieces = Number(batch.adjustedQuantity || 0);
   const allyQuantity = Number(batch.allyQuantity || 0);
   const allySalesAmount = Number(batch.allySalesAmount || 0);
+  const initialPieces =
+    batch.realInitialQuantity != null
+      ? Number(batch.realInitialQuantity)
+      : Math.max(0, rawInitialPieces - allyQuantity);
   const totalCost = Number(batch.totalAmount || 0);
   const primaryCost =
     batch.primaryCost != null
@@ -61,7 +65,7 @@ export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
 
   const costPerPiece = initialPieces > 0 ? primaryCost / initialPieces : 0;
 
-  const piecesOut = soldPieces + adjustedPieces;
+  const piecesOut = realSoldPieces + adjustedPieces;
   const proportionalCost = piecesOut * costPerPiece;
 
   const realProfit = realSales - proportionalCost;
@@ -117,12 +121,12 @@ export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
                   <p>
                     Porcentaje de piezas que se han dado de baja por cualquier
                     motivo (daño, rotura, podredumbre, merma o consumo) respecto
-                    al inventario inicial. Si supera el 1.5%, indica un problema
-                    de manejo en bodega.
+                    al inventario inicial de la empresa (sin la venta Aliado).
+                    Si supera el 1.5%, indica un problema de manejo en bodega.
                   </p>
                   <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
                   <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                    (Piezas de Baja / Piezas Iniciales) × 100
+                    (Piezas de Baja / Piezas Iniciales Reales) × 100
                   </p>
                   <p className="mt-1 text-[10px] leading-tight text-gray-500">
                     Ej. Actual: ({adjustedPieces} pzs / {initialPieces} pzs) ×
@@ -155,12 +159,12 @@ export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
                 Análisis de Utilidad en Vivo
               </p>
               <p className="mb-1">
-                Resta el costo proporcional de las piezas ya despachadas (tanto
-                vendidas como dadas de baja) a las ventas reales.
+                Resta el costo proporcional de las piezas reales ya despachadas
+                (ventas sin Aliado y bajas) a las ventas reales.
               </p>
               <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
               <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                Ventas Reales - [(Piezas Vendidas + Bajas) × Costo/Pz]
+                Ventas Reales - [(Piezas Vendidas Reales + Bajas) × Costo/Pz]
               </p>
               <p className="mt-1 text-[10px] leading-tight text-gray-500">
                 Ej. Actual: {formatMXN(realSales)} - ({piecesOut} pzs ×{" "}

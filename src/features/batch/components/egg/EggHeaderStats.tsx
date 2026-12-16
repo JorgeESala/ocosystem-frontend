@@ -8,10 +8,18 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
   batch,
 }) => {
   const totalCost = Number(batch.totalAmount || 0);
-  const initialPieces = Number(batch.initialQuantity || 0);
+  const rawInitialPieces = Number(batch.initialQuantity || 0);
   const soldPieces = Number(batch.soldQuantity || 0);
   const allyQuantity = Number(batch.allyQuantity || 0);
   const allySalesAmount = Number(batch.allySalesAmount || 0);
+  const initialPieces =
+    batch.realInitialQuantity != null
+      ? Number(batch.realInitialQuantity)
+      : Math.max(0, rawInitialPieces - allyQuantity);
+  const realSoldPieces =
+    batch.realSoldQuantity != null
+      ? Number(batch.realSoldQuantity)
+      : Math.max(0, soldPieces - allyQuantity);
   const primaryCost =
     batch.primaryCost != null
       ? Number(batch.primaryCost)
@@ -23,7 +31,7 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
     totalBoxesInitial > 0 ? primaryCost / totalBoxesInitial : 0;
 
   const costPerPiece = initialPieces > 0 ? primaryCost / initialPieces : 0;
-  const totalOut = soldPieces + Number(batch.adjustedQuantity || 0);
+  const totalOut = realSoldPieces + Number(batch.adjustedQuantity || 0);
   const salesProgress =
     initialPieces > 0 ? (totalOut / initialPieces) * 100 : 0;
 

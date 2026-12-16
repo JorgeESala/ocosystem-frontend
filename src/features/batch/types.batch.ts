@@ -50,6 +50,8 @@ export interface BatchResponseDTO {
   allyWeight?: string;
   allySalesAmount?: string;
   primaryCost?: string;
+  realInitialQuantity?: string;
+  realInitialWeight?: string;
   realSoldQuantity?: string;
   realSalesAmount?: string;
   averagePricePerKg?: string;
