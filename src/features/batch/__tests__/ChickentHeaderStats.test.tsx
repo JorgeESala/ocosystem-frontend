@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ChickenHeaderStats } from "../components/live-chicken/ChickentHeaderStats";
 import type { BatchResponseDTO } from "../types.batch";
@@ -56,7 +57,7 @@ describe("ChickentHeaderStats", () => {
       />,
     );
 
-    expect(screen.getByText("Aves Iniciales")).toBeInTheDocument();
+    expect(screen.getByText("Aves de Ocosur")).toBeInTheDocument();
     expect(screen.getByText("100 aves")).toBeInTheDocument();
     expect(screen.getByText("Aves Vendidas")).toBeInTheDocument();
     expect(screen.getByText("20 aves")).toBeInTheDocument();
@@ -154,11 +155,109 @@ describe("ChickentHeaderStats", () => {
       />,
     );
 
+    expect(screen.getByText("Aves de Ocosur")).toBeInTheDocument();
+    expect(screen.getByText("Peso Real Ocosur")).toBeInTheDocument();
     expect(screen.getByText("90 aves")).toBeInTheDocument();
     expect(screen.getByText("50 aves")).toBeInTheDocument();
     expect(screen.getByText("40 aves")).toBeInTheDocument();
     expect(screen.getByText("195.00 kg")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(600 / 195)}/kg`)).toBeInTheDocument();
+  });
+
+  it("explica con tooltips de dónde salen las aves, el peso y el precio real de Ocosur", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChickenHeaderStats
+        batch={batch({
+          metadata: { declared_weight: 210 },
+          soldQuantity: "60",
+          remainingQuantity: "40",
+          primaryCost: "600",
+          allyQuantity: "10",
+          allyWeight: "20",
+          allySalesAmount: "400",
+          realInitialQuantity: "90",
+          realInitialWeight: "195",
+          realSoldQuantity: "50",
+        })}
+      />,
+    );
+
+    await user.hover(
+      screen.getByLabelText("¿De dónde salen las aves de Ocosur?"),
+    );
+    expect(
+      await screen.findByText(
+        (content) =>
+          content.includes("Aves registradas (100 aves)") &&
+          content.includes("Aves del Aliado (10 aves)") &&
+          content.includes("Aves de Ocosur (90 aves)"),
+      ),
+    ).toBeInTheDocument();
+
+    await user.hover(
+      screen.getByLabelText("¿De dónde sale el peso de Ocosur?"),
+    );
+    expect(
+      await screen.findByText(
+        (content) =>
+          content.includes("Peso recibido (215.00 kg)") &&
+          content.includes("Peso del Aliado (20.00 kg)") &&
+          content.includes("Peso Real Ocosur (195.00 kg)"),
+      ),
+    ).toBeInTheDocument();
+
+    await user.hover(
+      screen.getByLabelText("¿Qué es la diferencia de kilos del viaje?"),
+    );
+    expect(
+      await screen.findByText(
+        (content) =>
+          content.includes("215.00 kg recibidos") &&
+          content.includes("210.00 kg declarados") &&
+          content.includes("+5.00 kg"),
+      ),
+    ).toBeInTheDocument();
+
+    await user.hover(
+      screen.getByLabelText("¿Cómo se calcula el precio real por kg?"),
+    );
+    expect(
+      await screen.findByText(
+        (content) =>
+          content.includes("195.00 kg de Ocosur") &&
+          content.includes(`${formatMXN(600 / 195)}/kg`),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("evita mostrar divisiones entre cero en el tooltip de precio real", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChickenHeaderStats
+        batch={batch({
+          initialQuantity: "0",
+          weightReal: "0",
+          allyQuantity: "0",
+          allyWeight: "0",
+          realInitialQuantity: "0",
+          realInitialWeight: "0",
+          primaryCost: "0",
+          totalAmount: "0",
+          allySalesAmount: "0",
+        })}
+      />,
+    );
+
+    await user.hover(
+      screen.getByLabelText("¿Cómo se calcula el precio real por kg?"),
+    );
+    expect(
+      await screen.findByText(
+        "No hay kilos de Ocosur para calcular el precio real por kg.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/÷ 0/)).not.toBeInTheDocument();
   });
 
   it("oculta la venta aliado cuando no hay ventas de aliado", () => {

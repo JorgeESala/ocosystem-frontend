@@ -1,5 +1,6 @@
 import { HiInformationCircle } from "react-icons/hi";
 import { StatItem } from "../common/StatItem";
+import { MetricHelp } from "../common/MetricHelp";
 import { formatMXN } from "@/utils/moneyNumbers";
 import type { BatchResponseDTO } from "../../types.batch";
 
@@ -87,7 +88,21 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
         <div className="flex-1">
           <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
             {/* FILA 1: Flujo Operativo y Comercial de Ventas */}
-            <StatItem label="Aves Vendidas" value={`${realSoldAves} aves`} />
+            <StatItem
+              label="Aves Vendidas"
+              value={`${realSoldAves} aves`}
+              helpIcon={
+                <MetricHelp
+                  title="Aves vendidas de Ocosur"
+                  ariaLabel="¿Qué incluyen las aves vendidas?"
+                >
+                  <p>
+                    Solo incluye las aves vendidas por Ocosur. Las aves vendidas
+                    al Aliado se muestran aparte en “Venta Aliado”.
+                  </p>
+                </MetricHelp>
+              }
+            />
             <StatItem label="Aves Restantes" value={`${remainingAves} aves`} />
             <StatItem
               label="Total Kg Vendidos"
@@ -97,6 +112,17 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
               label="Total Ventas ($)"
               value={formatMXN(realSales)}
               className="font-semibold text-green-400"
+              helpIcon={
+                <MetricHelp
+                  title="Ventas de Ocosur"
+                  ariaLabel="¿Qué incluye el total de ventas?"
+                >
+                  <p>
+                    Solo incluye las ventas de Ocosur. El monto de la venta al
+                    Aliado se muestra aparte en el encabezado de la remesa.
+                  </p>
+                </MetricHelp>
+              }
             />
             <StatItem
               label="Precio Prom. Venta"
@@ -135,7 +161,8 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
                 <>
                   <p>
                     Muestra un aproximado de kilos ganados en corral basándose
-                    en el promedio de peso actual. Al vender el 100%, se
+                    en el promedio de peso actual. Considera solo las aves de
+                    Ocosur (sin la venta al Aliado). Al vender el 100%, se
                     convierte en el dato real definitivo.
                   </p>
                   <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
@@ -170,12 +197,12 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
               </p>
               <p className="mb-1">
                 Resta el costo proporcional de los kilos reales ya despachados
-                (ventas sin Aliado y bajas) a las ventas reales para mostrar el
+                (ventas de Ocosur y bajas) a las ventas reales para mostrar el
                 rendimiento real al vuelo.
               </p>
               <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
               <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                Ventas Reales - [Kg Salidos Reales × Costo por Kg]
+                Ventas Reales - [Kg Salidos de Ocosur × Costo por Kg]
               </p>
               <p className="mt-1 text-[10px] leading-tight text-gray-500">
                 Ej. Real: {formatMXN(realSales)} - ({kgOut.toFixed(2)} kg ×{" "}

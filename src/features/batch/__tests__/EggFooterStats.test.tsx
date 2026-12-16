@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { EggFooterStats } from "../components/egg/EggFooterStats";
 import type { BatchResponseDTO } from "../types.batch";
 import { formatMXN } from "@/utils/moneyNumbers";
@@ -24,7 +25,23 @@ describe("EggFooterStats", () => {
 
     expect(screen.getByText("Índice de Bajas")).toBeInTheDocument();
     expect(screen.getByText(/podredumbre/)).toBeInTheDocument();
+    expect(screen.getByText(/inventario de Ocosur/)).toBeInTheDocument();
     expect(screen.getByText("1.39%")).toBeInTheDocument();
+  });
+
+  it("aclara que las ventas mostradas son solo de Ocosur", async () => {
+    const user = userEvent.setup();
+    render(<EggFooterStats batch={batch} />);
+
+    await user.hover(screen.getByLabelText("¿Qué incluye el total vendido?"));
+    expect(
+      await screen.findByText(/Solo incluye las piezas vendidas por Ocosur/),
+    ).toBeInTheDocument();
+
+    await user.hover(screen.getByLabelText("¿Qué incluye el total de ventas?"));
+    expect(
+      await screen.findByText(/Solo incluye las ventas de Ocosur/),
+    ).toBeInTheDocument();
   });
 
   it("muestra ventas reales y ganancia proporcional sin la venta del aliado", () => {
