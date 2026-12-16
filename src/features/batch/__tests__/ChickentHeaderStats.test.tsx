@@ -5,6 +5,12 @@ import { ChickenHeaderStats } from "../components/live-chicken/ChickentHeaderSta
 import type { BatchResponseDTO } from "../types.batch";
 import { formatMXN } from "@/utils/moneyNumbers";
 
+const helpTriggerFor = (text: string): HTMLElement => {
+  const trigger = screen.getByText(text).closest('[tabindex="0"]');
+  if (!trigger) throw new Error(`No help trigger found for ${text}`);
+  return trigger as HTMLElement;
+};
+
 const batch = (
   overrides: Partial<BatchResponseDTO> = {},
 ): BatchResponseDTO => ({
@@ -183,9 +189,7 @@ describe("ChickentHeaderStats", () => {
       />,
     );
 
-    await user.hover(
-      screen.getByLabelText("¿De dónde salen las aves de Ocosur?"),
-    );
+    await user.hover(screen.getByText("Aves de Ocosur"));
     expect(
       await screen.findByText(
         (content) =>
@@ -195,9 +199,7 @@ describe("ChickentHeaderStats", () => {
       ),
     ).toBeInTheDocument();
 
-    await user.hover(
-      screen.getByLabelText("¿De dónde sale el peso de Ocosur?"),
-    );
+    await user.hover(screen.getByText("195.00 kg"));
     expect(
       await screen.findByText(
         (content) =>
@@ -207,9 +209,7 @@ describe("ChickentHeaderStats", () => {
       ),
     ).toBeInTheDocument();
 
-    await user.hover(
-      screen.getByLabelText("¿Qué es la diferencia de kilos del viaje?"),
-    );
+    await user.hover(screen.getByText("Dif. Kilos (Viaje)"));
     expect(
       await screen.findByText(
         (content) =>
@@ -219,15 +219,45 @@ describe("ChickentHeaderStats", () => {
       ),
     ).toBeInTheDocument();
 
-    await user.hover(
-      screen.getByLabelText("¿Cómo se calcula el precio real por kg?"),
-    );
+    await user.hover(screen.getByText(`${formatMXN(600 / 195)}/kg`));
     expect(
       await screen.findByText(
         (content) =>
           content.includes("195.00 kg de Ocosur") &&
           content.includes(`${formatMXN(600 / 195)}/kg`),
       ),
+    ).toBeInTheDocument();
+  });
+
+  it("abre el tooltip al enfocar la tarjeta del dato con teclado", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChickenHeaderStats
+        batch={batch({
+          soldQuantity: "60",
+          remainingQuantity: "40",
+          primaryCost: "600",
+          allyQuantity: "10",
+          allyWeight: "20",
+          allySalesAmount: "400",
+          realInitialQuantity: "90",
+          realInitialWeight: "195",
+          realSoldQuantity: "50",
+        })}
+      />,
+    );
+
+    await user.tab();
+
+    const trigger = helpTriggerFor("Aves de Ocosur");
+    expect(trigger).toHaveFocus();
+    const describedById = trigger.getAttribute("aria-describedby");
+    expect(describedById).toBeTruthy();
+    expect(document.getElementById(describedById!)).toHaveTextContent(
+      "¿De dónde salen estas aves?",
+    );
+    expect(
+      await screen.findByText(/Son las aves que le corresponden a Ocosur/),
     ).toBeInTheDocument();
   });
 
@@ -249,9 +279,7 @@ describe("ChickentHeaderStats", () => {
       />,
     );
 
-    await user.hover(
-      screen.getByLabelText("¿Cómo se calcula el precio real por kg?"),
-    );
+    await user.hover(screen.getByText("Precio Real / Kg"));
     expect(
       await screen.findByText(
         "No hay kilos de Ocosur para calcular el precio real por kg.",

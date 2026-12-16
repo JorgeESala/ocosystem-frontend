@@ -84,12 +84,12 @@ describe("ChickenFooterStats", () => {
     const user = userEvent.setup();
     render(<ChickenFooterStats batch={batch()} />);
 
-    await user.hover(screen.getByLabelText("¿Qué incluyen las aves vendidas?"));
+    await user.hover(screen.getByText("Aves Vendidas"));
     expect(
       await screen.findByText(/Solo incluye las aves vendidas por Ocosur/),
     ).toBeInTheDocument();
 
-    await user.hover(screen.getByLabelText("¿Qué incluye el total de ventas?"));
+    await user.hover(screen.getByText(formatMXN(9000)));
     expect(
       await screen.findByText(/Solo incluye las ventas de Ocosur/),
     ).toBeInTheDocument();

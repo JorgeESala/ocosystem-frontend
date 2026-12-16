@@ -1,6 +1,5 @@
 import { HiInformationCircle } from "react-icons/hi";
 import { StatItem } from "../common/StatItem";
-import { MetricHelp } from "../common/MetricHelp";
 import { formatMXN } from "@/utils/moneyNumbers";
 import type { BatchResponseDTO } from "../../types.batch";
 
@@ -91,17 +90,15 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
             <StatItem
               label="Aves Vendidas"
               value={`${realSoldAves} aves`}
-              helpIcon={
-                <MetricHelp
-                  title="Aves vendidas de Ocosur"
-                  ariaLabel="¿Qué incluyen las aves vendidas?"
-                >
+              help={{
+                title: "Aves vendidas de Ocosur",
+                content: (
                   <p>
                     Solo incluye las aves vendidas por Ocosur. Las aves vendidas
                     al Aliado se muestran aparte en “Venta Aliado”.
                   </p>
-                </MetricHelp>
-              }
+                ),
+              }}
             />
             <StatItem label="Aves Restantes" value={`${remainingAves} aves`} />
             <StatItem
@@ -112,17 +109,15 @@ export const ChickenFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
               label="Total Ventas ($)"
               value={formatMXN(realSales)}
               className="font-semibold text-green-400"
-              helpIcon={
-                <MetricHelp
-                  title="Ventas de Ocosur"
-                  ariaLabel="¿Qué incluye el total de ventas?"
-                >
+              help={{
+                title: "Ventas de Ocosur",
+                content: (
                   <p>
                     Solo incluye las ventas de Ocosur. El monto de la venta al
                     Aliado se muestra aparte en el encabezado de la remesa.
                   </p>
-                </MetricHelp>
-              }
+                ),
+              }}
             />
             <StatItem
               label="Precio Prom. Venta"

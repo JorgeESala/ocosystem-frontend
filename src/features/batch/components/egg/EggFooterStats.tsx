@@ -1,6 +1,5 @@
 import type { BatchResponseDTO } from "../../types.batch";
 import { StatItem } from "../common/StatItem";
-import { MetricHelp } from "../common/MetricHelp";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { EggQuantityDisplay } from "./EggQuantityDisplay";
 import { HiInformationCircle } from "react-icons/hi";
@@ -81,34 +80,30 @@ export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
             <StatItem
               label="Total Vendido"
               value={<EggQuantityDisplay totalPieces={realSoldPieces} />}
-              helpIcon={
-                <MetricHelp
-                  title="Piezas vendidas de Ocosur"
-                  ariaLabel="¿Qué incluye el total vendido?"
-                >
+              help={{
+                title: "Piezas vendidas de Ocosur",
+                content: (
                   <p>
                     Solo incluye las piezas vendidas por Ocosur. La venta al
                     Aliado se muestra aparte en el encabezado de la remesa.
                   </p>
-                </MetricHelp>
-              }
+                ),
+              }}
             />
 
             <StatItem
               label="Total Ventas ($)"
               value={formatMXN(realSales)}
               className="font-semibold text-green-400"
-              helpIcon={
-                <MetricHelp
-                  title="Ventas de Ocosur"
-                  ariaLabel="¿Qué incluye el total de ventas?"
-                >
+              help={{
+                title: "Ventas de Ocosur",
+                content: (
                   <p>
                     Solo incluye las ventas de Ocosur. El monto de la venta al
                     Aliado se muestra aparte en el encabezado de la remesa.
                   </p>
-                </MetricHelp>
-              }
+                ),
+              }}
             />
 
             <StatItem
