@@ -70,6 +70,7 @@ const renderReport = (
   onSuccessToast = vi.fn(),
   onRangeChange = vi.fn(),
   onExportPdf = vi.fn(),
+  overrides: { debtorLabel?: string; debtorName?: string } = {},
 ) => {
   render(
     <ClientMonthlyReport
@@ -81,6 +82,7 @@ const renderReport = (
       creditorNames={new Map([[2, "Acreedor Uno"]])}
       onExportPdf={onExportPdf}
       onSuccessToast={onSuccessToast}
+      {...overrides}
     />,
   );
   return { onSuccessToast, onRangeChange, onExportPdf };
@@ -166,6 +168,53 @@ describe("ClientMonthlyReport payment cancellation", () => {
             creditorName: "Entidad 99",
           }),
         ],
+      }),
+    );
+  });
+
+  it("uses branch wording in help, unapplied payment notes and export data", () => {
+    mocks.useClientStatementSummary.mockReturnValue({
+      data: {
+        ...summaryWith(chargeMovement),
+        payments: [
+          {
+            paymentId: 55,
+            paymentDate: "2026-09-20",
+            amount: 500,
+            paymentMethod: "CASH",
+            folio: null,
+            note: null,
+            status: "ACTIVE",
+            receiverEntityId: 2,
+            appliedAmount: 0,
+            remainingAmount: 500,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { onExportPdf } = renderReport(vi.fn(), vi.fn(), vi.fn(), {
+      debtorLabel: "sucursal",
+      debtorName: "Sucursal Centro",
+    });
+
+    expect(
+      screen.getByText(/Lo que la sucursal debía al empezar el mes/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/no reducen el saldo de la sucursal/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+
+    expect(onExportPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        debtorLabel: "sucursal",
+        debtorName: "Sucursal Centro",
       }),
     );
   });

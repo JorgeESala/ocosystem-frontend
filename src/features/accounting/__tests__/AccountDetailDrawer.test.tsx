@@ -86,6 +86,26 @@ describe("AccountDetailDrawer", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("uses a custom label for the branch report action", () => {
+    const onOpenClientReport = vi.fn();
+    render(
+      <AccountDetailDrawer
+        open
+        onClose={vi.fn()}
+        account={account}
+        onOpenClientReport={onOpenClientReport}
+        clientReportLabel="Reporte de la sucursal"
+      />,
+    );
+
+    const reportButton = screen.getByRole("button", {
+      name: "Reporte de la sucursal",
+    });
+    fireEvent.click(reportButton);
+
+    expect(onOpenClientReport).toHaveBeenCalledWith(account);
+  });
+
   it("shows only the account movements list", () => {
     render(<AccountDetailDrawer open onClose={vi.fn()} account={account} />);
 

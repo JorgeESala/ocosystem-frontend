@@ -51,6 +51,7 @@ interface Props {
     movements: StatementMovementRow[],
   ) => void;
   onOpenClientReport?: (account: AccountsPayableResponse) => void;
+  clientReportLabel?: string;
   onSuccessToast?: (message: string) => void;
   allowCrossCreditor?: boolean;
 }
@@ -62,6 +63,7 @@ export const AccountDetailDrawer = ({
   onPay,
   onExportPdf,
   onOpenClientReport,
+  clientReportLabel = "Reporte del cliente",
   onSuccessToast,
   allowCrossCreditor = false,
 }: Props) => {
@@ -226,7 +228,7 @@ export const AccountDetailDrawer = ({
                       color="gray"
                       onClick={() => onOpenClientReport(account)}
                     >
-                      Reporte del cliente
+                      {clientReportLabel}
                     </Button>
                   )}
                 </div>

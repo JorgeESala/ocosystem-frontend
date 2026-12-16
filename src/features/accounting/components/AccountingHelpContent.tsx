@@ -1,13 +1,22 @@
-export const SaldoInicialHelpContent = () => (
-  <div className="space-y-1.5">
-    <p>Lo que el cliente debía al empezar el mes.</p>
-    <p>
-      Se obtiene como: saldo actual menos los movimientos del mes menos las
-      deudas creadas en el mes. No se necesita ninguna fecha fija: el pasado se
-      deduce solo.
-    </p>
-  </div>
-);
+interface DebtorLabelProps {
+  debtorLabel?: string;
+}
+
+export const SaldoInicialHelpContent = ({
+  debtorLabel = "cliente",
+}: DebtorLabelProps) => {
+  const entity = debtorLabel === "sucursal" ? "la sucursal" : "el cliente";
+  return (
+    <div className="space-y-1.5">
+      <p>Lo que {entity} debía al empezar el mes.</p>
+      <p>
+        Se obtiene como: saldo actual menos los movimientos del mes menos las
+        deudas creadas en el mes. No se necesita ninguna fecha fija: el pasado
+        se deduce solo.
+      </p>
+    </div>
+  );
+};
 
 export const CargosHelpContent = () => (
   <div className="space-y-1.5">
@@ -20,19 +29,30 @@ export const CargosHelpContent = () => (
   </div>
 );
 
-export const PagosHelpContent = () => (
-  <p>
-    Todo lo que redujo la deuda en el mes: pagos, compensaciones y reversas
-    aplicadas a las cuentas del cliente.
-  </p>
-);
+export const PagosHelpContent = ({
+  debtorLabel = "cliente",
+}: DebtorLabelProps) => {
+  const accountsOf =
+    debtorLabel === "sucursal" ? "de la sucursal" : "del cliente";
+  return (
+    <p>
+      Todo lo que redujo la deuda en el mes: pagos, compensaciones y reversas
+      aplicadas a las cuentas {accountsOf}.
+    </p>
+  );
+};
 
-export const SaldoFinalHelpContent = () => (
-  <p>
-    Lo que el cliente debe al terminar el mes. Siempre cumple: inicial + cargos
-    − pagos = final.
-  </p>
-);
+export const SaldoFinalHelpContent = ({
+  debtorLabel = "cliente",
+}: DebtorLabelProps) => {
+  const entity = debtorLabel === "sucursal" ? "la sucursal" : "el cliente";
+  return (
+    <p>
+      Lo que {entity} debe al terminar el mes. Siempre cumple: inicial + cargos
+      − pagos = final.
+    </p>
+  );
+};
 
 export const MovimientosCuentaHelpContent = () => (
   <div className="space-y-1.5">

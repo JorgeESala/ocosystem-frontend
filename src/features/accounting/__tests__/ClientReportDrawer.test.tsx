@@ -110,4 +110,26 @@ describe("ClientReportDrawer", () => {
       closingBalance: 1300,
     });
   });
+
+  it("uses branch wording when the report is for a branch", () => {
+    render(
+      <ClientReportDrawer
+        open
+        onClose={vi.fn()}
+        title="Reporte de la sucursal"
+        debtorLabel="sucursal"
+        debtorName="Sucursal Centro"
+        from="2026-09-01"
+        to="2026-09-30"
+        onRangeChange={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText("Selecciona una sucursal para ver su reporte."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Selecciona un cliente para ver su reporte."),
+    ).not.toBeInTheDocument();
+  });
 });
