@@ -2,6 +2,8 @@ import { formatMXN } from "@/utils/moneyNumbers";
 import type { BatchResponseDTO } from "../../types.batch";
 import { StatItem } from "../common/StatItem";
 import { AllySaleSummary } from "../common/AllySaleSummary";
+import { MetricHelp } from "../common/MetricHelp";
+import { formatEggUnits, formatMetricNumber } from "../common/metricFormat";
 import { EggQuantityDisplay } from "./EggQuantityDisplay";
 import React from "react";
 export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
@@ -27,6 +29,7 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
   const hasAllySale = allyQuantity > 0 || allySalesAmount > 0;
 
   const totalBoxesInitial = initialPieces / 360;
+  const boxesLabel = totalBoxesInitial === 1 ? "caja" : "cajas";
   const costPerBox =
     totalBoxesInitial > 0 ? primaryCost / totalBoxesInitial : 0;
 
@@ -43,8 +46,29 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
         }`}
       >
         <StatItem
-          label="Inventario Inicial"
+          label="Inventario de Ocosur"
           value={<EggQuantityDisplay totalPieces={initialPieces} />}
+          helpIcon={
+            <MetricHelp
+              title="¿De dónde sale este inventario?"
+              ariaLabel="¿De dónde sale el inventario de Ocosur?"
+            >
+              <p>
+                Es el inventario que le corresponde a Ocosur, sin las cajas
+                vendidas al Aliado.
+              </p>
+              <p className="font-semibold text-gray-400">Fórmula:</p>
+              <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
+                {formatEggUnits(rawInitialPieces)} registradas −{" "}
+                {formatEggUnits(allyQuantity)} vendidas al Aliado ={" "}
+                {formatEggUnits(initialPieces)} de Ocosur
+              </p>
+              <p className="text-[10px] leading-snug text-gray-400">
+                La venta al Aliado se muestra aparte en “Venta Aliado”. Si no
+                hay venta al Aliado, coincide con lo registrado.
+              </p>
+            </MetricHelp>
+          }
         />
         <StatItem
           label="Disponible en Bodega"
@@ -69,16 +93,71 @@ export const EggHeaderStats: React.FC<{ batch: BatchResponseDTO }> = ({
           label="Costo primario de remesa"
           value={formatMXN(primaryCost)}
           className="font-semibold text-white"
+          helpIcon={
+            <MetricHelp
+              title="¿Qué es el costo primario de la remesa?"
+              ariaLabel="¿Qué es el costo primario de la remesa?"
+            >
+              <p>
+                Es el costo total de la remesa menos el monto de la venta al
+                Aliado. Sin venta al Aliado, es igual al costo total.
+              </p>
+              <p className="font-semibold text-gray-400">Fórmula:</p>
+              <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
+                {formatMXN(totalCost)} − {formatMXN(allySalesAmount)} ={" "}
+                {formatMXN(primaryCost)}
+              </p>
+            </MetricHelp>
+          }
         />
         <StatItem
           label="Costo por Caja"
           value={`${formatMXN(costPerBox)} /cj`}
           className="text-blue-400"
+          helpIcon={
+            <MetricHelp
+              title="¿Cómo se calcula el costo por caja?"
+              ariaLabel="¿Cómo se calcula el costo por caja?"
+            >
+              <p>
+                Es el costo primario de la remesa dividido entre las cajas de
+                Ocosur.
+              </p>
+              <p className="font-semibold text-gray-400">Fórmula:</p>
+              <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
+                {formatMXN(primaryCost)} ÷{" "}
+                {formatMetricNumber(totalBoxesInitial)} {boxesLabel} de Ocosur ={" "}
+                {formatMXN(costPerBox)}/cj
+              </p>
+              <p className="text-[10px] leading-snug text-gray-400">
+                El costo primario ya descuenta el monto de la venta al Aliado.
+              </p>
+            </MetricHelp>
+          }
         />
         <StatItem
           label="Costo por Pieza"
           value={`${formatMXN(costPerPiece)} /pz`}
           className="text-gray-300"
+          helpIcon={
+            <MetricHelp
+              title="¿Cómo se calcula el costo por pieza?"
+              ariaLabel="¿Cómo se calcula el costo por pieza?"
+            >
+              <p>
+                Es el costo primario de la remesa dividido entre las piezas de
+                Ocosur.
+              </p>
+              <p className="font-semibold text-gray-400">Fórmula:</p>
+              <p className="rounded bg-gray-900 px-1.5 py-1 font-mono text-[10px] text-blue-400">
+                {formatMXN(primaryCost)} ÷ {formatMetricNumber(initialPieces)}{" "}
+                piezas de Ocosur = {formatMXN(costPerPiece)}/pz
+              </p>
+              <p className="text-[10px] leading-snug text-gray-400">
+                El costo primario ya descuenta el monto de la venta al Aliado.
+              </p>
+            </MetricHelp>
+          }
         />
         <StatItem
           label="Desplazamiento"

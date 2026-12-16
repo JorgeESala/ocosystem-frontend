@@ -1,5 +1,6 @@
 import type { BatchResponseDTO } from "../../types.batch";
 import { StatItem } from "../common/StatItem";
+import { MetricHelp } from "../common/MetricHelp";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { EggQuantityDisplay } from "./EggQuantityDisplay";
 import { HiInformationCircle } from "react-icons/hi";
@@ -80,12 +81,34 @@ export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
             <StatItem
               label="Total Vendido"
               value={<EggQuantityDisplay totalPieces={realSoldPieces} />}
+              helpIcon={
+                <MetricHelp
+                  title="Piezas vendidas de Ocosur"
+                  ariaLabel="¿Qué incluye el total vendido?"
+                >
+                  <p>
+                    Solo incluye las piezas vendidas por Ocosur. La venta al
+                    Aliado se muestra aparte en el encabezado de la remesa.
+                  </p>
+                </MetricHelp>
+              }
             />
 
             <StatItem
               label="Total Ventas ($)"
               value={formatMXN(realSales)}
               className="font-semibold text-green-400"
+              helpIcon={
+                <MetricHelp
+                  title="Ventas de Ocosur"
+                  ariaLabel="¿Qué incluye el total de ventas?"
+                >
+                  <p>
+                    Solo incluye las ventas de Ocosur. El monto de la venta al
+                    Aliado se muestra aparte en el encabezado de la remesa.
+                  </p>
+                </MetricHelp>
+              }
             />
 
             <StatItem
@@ -121,12 +144,12 @@ export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
                   <p>
                     Porcentaje de piezas que se han dado de baja por cualquier
                     motivo (daño, rotura, podredumbre, merma o consumo) respecto
-                    al inventario inicial de la empresa (sin la venta Aliado).
-                    Si supera el 1.5%, indica un problema de manejo en bodega.
+                    al inventario de Ocosur (sin la venta Aliado). Si supera el
+                    1.5%, indica un problema de manejo en bodega.
                   </p>
                   <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
                   <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                    (Piezas de Baja / Piezas Iniciales Reales) × 100
+                    (Piezas de Baja / Piezas de Ocosur) × 100
                   </p>
                   <p className="mt-1 text-[10px] leading-tight text-gray-500">
                     Ej. Actual: ({adjustedPieces} pzs / {initialPieces} pzs) ×
@@ -160,11 +183,11 @@ export const EggFooterStats: React.FC<{ batch: BatchResponseDTO }> = ({
               </p>
               <p className="mb-1">
                 Resta el costo proporcional de las piezas reales ya despachadas
-                (ventas sin Aliado y bajas) a las ventas reales.
+                (ventas de Ocosur y bajas) a las ventas reales.
               </p>
               <p className="mt-1 font-semibold text-gray-400">Fórmula:</p>
               <p className="rounded bg-gray-900 px-1 py-0.5 font-mono text-[10px] text-blue-400">
-                Ventas Reales - [(Piezas Vendidas Reales + Bajas) × Costo/Pz]
+                Ventas Reales - [(Piezas Vendidas de Ocosur + Bajas) × Costo/Pz]
               </p>
               <p className="mt-1 text-[10px] leading-tight text-gray-500">
                 Ej. Actual: {formatMXN(realSales)} - ({piecesOut} pzs ×{" "}

@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { EggHeaderStats } from "../components/egg/EggHeaderStats";
 import type { BatchResponseDTO } from "../types.batch";
@@ -34,12 +35,22 @@ describe("EggHeaderStats", () => {
     render(<EggHeaderStats batch={batch} />);
 
     expect(screen.queryByText("Inversión Huevo")).not.toBeInTheDocument();
+    expect(screen.getByText("Inventario de Ocosur")).toBeInTheDocument();
     expect(screen.getByText("Costo primario de remesa")).toBeInTheDocument();
     expect(screen.getByText(formatMXN(600))).toBeInTheDocument();
     expect(screen.getByText("Costo por Caja")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(600)} /cj`)).toBeInTheDocument();
     expect(screen.getByText("Costo por Pieza")).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(600 / 360)} /pz`)).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("¿De dónde sale el inventario de Ocosur?"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("¿Cómo se calcula el costo por caja?"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("¿Cómo se calcula el costo por pieza?"),
+    ).toBeInTheDocument();
 
     const ally = screen.getByTestId("ally-sale-summary");
     expect(within(ally).getByText("Venta Aliado")).toBeInTheDocument();
@@ -93,5 +104,43 @@ describe("EggHeaderStats", () => {
 
     expect(screen.getByText(`${formatMXN(600)} /cj`)).toBeInTheDocument();
     expect(screen.getByText(`${formatMXN(600 / 360)} /pz`)).toBeInTheDocument();
+  });
+
+  it("explica con un tooltip cómo se descuenta la venta Aliado del inventario de Ocosur", async () => {
+    const user = userEvent.setup();
+    render(
+      <EggHeaderStats
+        batch={{
+          ...batch,
+          initialQuantity: "50400",
+          soldQuantity: "14400",
+          remainingQuantity: "36000",
+          allyQuantity: "14400",
+          realInitialQuantity: "36000",
+        }}
+      />,
+    );
+
+    await user.hover(
+      screen.getByLabelText("¿De dónde sale el inventario de Ocosur?"),
+    );
+
+    const formula = await screen.findByText(
+      (content) =>
+        content.includes("140 cajas registradas") &&
+        content.includes("40 cajas vendidas al Aliado") &&
+        content.includes("100 cajas de Ocosur"),
+    );
+    expect(formula).toBeInTheDocument();
+
+    await user.hover(
+      screen.getByLabelText("¿Cómo se calcula el costo por caja?"),
+    );
+    const costFormula = await screen.findByText(
+      (content) =>
+        content.includes("100 cajas de Ocosur") &&
+        content.includes(`${formatMXN(6)}/cj`),
+    );
+    expect(costFormula).toBeInTheDocument();
   });
 });
