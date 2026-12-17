@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ProfitBatchTable } from "../components/ProfitBatchTable";
 import { chickenGrossProfitReport, eggGrossProfitReport } from "./fixtures";
+import { formatHumanDate } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 
 vi.mock("@/features/batch/components/BatchPreviewDrawer", () => ({
@@ -25,8 +26,6 @@ describe("ProfitBatchTable", () => {
 
     [
       "Remesa",
-      "CEDIS",
-      "Entrada",
       "Vendido",
       "Merma",
       "Costo primario",
@@ -40,6 +39,13 @@ describe("ProfitBatchTable", () => {
         screen.getByRole("columnheader", { name: new RegExp(`^${header}`) }),
       ).toBeInTheDocument();
     });
+
+    expect(
+      screen.queryByRole("columnheader", { name: /CEDIS/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("columnheader", { name: /^Entrada/ }),
+    ).not.toBeInTheDocument();
 
     expect(
       screen.queryByRole("columnheader", { name: /Costo proporcional/i }),
@@ -58,6 +64,27 @@ describe("ProfitBatchTable", () => {
     expect(screen.getByText(formatMXN(540))).toBeInTheDocument();
     expect(screen.getByText(formatMXN(360))).toBeInTheDocument();
     expect(screen.getByText(formatMXN(180))).toBeInTheDocument();
+  });
+
+  it("combina folio y fecha de entrada y quita la columna CEDIS para ahorrar espacio", () => {
+    render(<ProfitBatchTable report={eggGrossProfitReport} unitType="EGG" />);
+
+    expect(screen.getAllByRole("columnheader")).toHaveLength(9);
+    expect(screen.queryByText("Carrillo Puerto")).not.toBeInTheDocument();
+
+    const remesaButton = screen.getByRole("button", { name: "#68" });
+    const remesaCell = remesaButton.closest("td");
+    expect(remesaCell).not.toBeNull();
+    expect(
+      within(remesaCell as HTMLElement).getByText(
+        formatHumanDate("2026-12-10", "short"),
+      ),
+    ).toBeInTheDocument();
+
+    const header = openTooltip("header-remesa");
+    expect(
+      header.getByText(/fecha en que la remesa fue registrada/i),
+    ).toBeInTheDocument();
   });
 
   it("renderiza los tooltips en el body para que no los recorte la tabla", () => {
