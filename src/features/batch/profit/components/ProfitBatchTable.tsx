@@ -45,7 +45,7 @@ const ColumnHeaderWithTooltip: React.FC<ColumnHeaderWithTooltipProps> = ({
   tooltipDesc,
 }) => (
   <TableHeadCell
-    className={`bg-gray-900 text-gray-200 ${
+    className={`bg-gray-900 px-2 py-2 align-bottom text-xs whitespace-normal text-gray-200 ${
       align === "right" ? "text-right" : ""
     }`}
   >
@@ -360,40 +360,22 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
   return (
     <>
       <div className="overflow-x-auto rounded-lg border border-gray-700 bg-gray-800">
-        <Table striped>
+        <Table striped className="table-fixed">
           <TableHead>
             <TableRow>
               <ColumnHeaderWithTooltip
                 label="Remesa"
                 align="left"
                 testId="header-remesa"
-                tooltipTitle="ID de remesa"
+                tooltipTitle="Folio y fecha de entrada de la remesa"
                 tooltipDesc={
-                  <p>Identificador único de la remesa en el sistema.</p>
-                }
-              />
-              <ColumnHeaderWithTooltip
-                label="CEDIS"
-                align="center"
-                testId="header-cedis"
-                tooltipTitle="Centro de distribución"
-                tooltipDesc={
-                  <p>
-                    Almacén o CEDIS que recibió originalmente la remesa al
-                    momento de su entrada.
-                  </p>
-                }
-              />
-              <ColumnHeaderWithTooltip
-                label="Entrada"
-                align="center"
-                testId="header-entrada"
-                tooltipTitle="Fecha de creación de la remesa"
-                tooltipDesc={
-                  <p>
-                    Fecha en que la remesa fue registrada en el sistema. El
-                    rango de fechas filtra las remesas por esta fecha.
-                  </p>
+                  <>
+                    <p>Identificador único de la remesa en el sistema.</p>
+                    <p className="mt-1">
+                      Fecha en que la remesa fue registrada. El rango de fechas
+                      filtra las remesas por esta fecha.
+                    </p>
+                  </>
                 }
               />
               <ColumnHeaderWithTooltip
@@ -557,21 +539,21 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                   key={row.batchId}
                   className="bg-gray-800 text-white hover:bg-gray-700"
                 >
-                  <TableCell className="font-medium text-white">
-                    <button
-                      onClick={() => setPreviewBatchId(row.batchId)}
-                      className="text-blue-400 hover:text-blue-300 hover:underline"
-                    >
-                      #{row.batchId}
-                    </button>
+                  <TableCell className="px-2 py-2 align-middle text-xs font-medium break-words text-white">
+                    <div className="flex flex-col items-start leading-tight">
+                      <button
+                        onClick={() => setPreviewBatchId(row.batchId)}
+                        className="text-blue-400 hover:text-blue-300 hover:underline"
+                      >
+                        #{row.batchId}
+                      </button>
+                      <span className="sr-only">Fecha de entrada:</span>
+                      <span className="text-[11px] font-normal text-gray-400">
+                        {formatHumanDate(row.entryDate, "short")}
+                      </span>
+                    </div>
                   </TableCell>
-                  <TableCell className="text-gray-300">
-                    {row.entityName}
-                  </TableCell>
-                  <TableCell className="text-gray-300">
-                    {formatHumanDate(row.entryDate, "short")}
-                  </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <ProfitTooltip
                       testId={`sold-info-${row.batchId}`}
                       title="Unidades vendidas de la remesa"
@@ -583,7 +565,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       {unitType === "EGG" ? (
                         <EggQuantityDisplay
                           totalPieces={row.soldQuantity}
-                          className="text-xs"
+                          className="flex-wrap justify-end text-xs"
                         />
                       ) : (
                         <span className="text-gray-300">
@@ -594,7 +576,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       <HiInformationCircle className="text-[11px] text-gray-500" />
                     </ProfitTooltip>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`merma-info-${row.batchId}`}
                       title="Merma total de la remesa"
@@ -607,7 +589,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`primary-cost-info-${row.batchId}`}
                       title="Costo primario de lo vendido"
@@ -618,7 +600,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`remaining-info-${row.batchId}`}
                       title="Inventario restante de la remesa"
@@ -629,7 +611,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`operating-cost-info-${row.batchId}`}
                       title="Cálculo del costo de operación"
@@ -646,7 +628,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`ally-info-${row.batchId}`}
                       title="Venta aliado ignorada"
@@ -680,7 +662,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`total-cost-info-${row.batchId}`}
                       title="Costo total de la remesa"
@@ -691,7 +673,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`profit-info-${row.batchId}`}
                       title="Utilidad o pérdida de la remesa"
