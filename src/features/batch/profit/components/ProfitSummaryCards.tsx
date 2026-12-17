@@ -167,8 +167,9 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
                   Ejemplo real (remesa #{first.batchId}):
                 </p>
                 <p>
-                  Participación de merma (sin aliado):{" "}
-                  {formatPercent(firstMermaShare.ratio)}
+                  {first.allyQuantity > 0 || (first.allyWeight ?? 0) > 0
+                    ? `Participación de merma (sin aliado): ${formatPercent(firstMermaShare.ratio)}`
+                    : `Participación de merma: ${formatPercent(firstMermaShare.ratio)}`}
                 </p>
                 <FormulaLine>
                   {formatMXN(first.primaryCost)} ×{" "}

@@ -210,6 +210,35 @@ describe("ProfitSummaryCards", () => {
     expect(screen.queryByText(/÷ \$0\.00/)).not.toBeInTheDocument();
   });
 
+  it("conserva la etiqueta original de merma cuando la remesa no tiene aliado", () => {
+    const noAlly = {
+      ...eggGrossProfitReport.batchDetails[0],
+      allySalesAmount: 0,
+      allyQuantity: 0,
+      allyWeight: 0,
+      primaryCost: 1000,
+      mermaCost: 80,
+    };
+    render(
+      <ProfitSummaryCards
+        report={{
+          ...eggGrossProfitReport,
+          totalPrimaryCost: 600,
+          totalMermaCost: 80,
+          batchDetails: [noAlly],
+        }}
+      />,
+    );
+
+    const tooltip = openTooltip("profit-card-merma");
+    expect(
+      tooltip.getByText("Participación de merma: 8.00%"),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(`${formatMXN(1000)} × 8.00% = ${formatMXN(80)}`),
+    ).toBeInTheDocument();
+  });
+
   it("pinta en rojo la utilidad o pérdida negativa", () => {
     render(
       <ProfitSummaryCards

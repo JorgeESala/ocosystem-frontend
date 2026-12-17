@@ -428,6 +428,152 @@ describe("ProfitBatchTable", () => {
     ).toBeInTheDocument();
   });
 
+  it("conserva las fórmulas y etiquetas originales en una remesa sin aliado", () => {
+    const row = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 80,
+      totalPaid: 1000,
+      allySalesAmount: 0,
+      allyQuantity: 0,
+      allyWeight: 0,
+      primaryCost: 1000,
+      soldQuantity: 600,
+      primarySoldCost: 600,
+      adjustedQuantity: 80,
+      mermaCost: 80,
+      remainingInventoryValue: 320,
+      realSales: 1200,
+      operatingCost: 240,
+      totalCost: 920,
+      profitOrLoss: 280,
+    };
+    render(
+      <ProfitBatchTable
+        report={{
+          ...eggGrossProfitReport,
+          totalSales: 1200,
+          totalPrimaryCost: 600,
+          totalMermaCost: 80,
+          totalOperatingCost: 240,
+          totalProfitOrLoss: 280,
+          batchDetails: [row],
+        }}
+        unitType="EGG"
+      />,
+    );
+
+    const primary = openTooltip("primary-cost-info-80");
+    expect(primary.getByText("Participación vendida:")).toBeInTheDocument();
+    expect(primary.getByText("= 60.00%")).toBeInTheDocument();
+    expect(primary.queryByText(/sin aliado/)).not.toBeInTheDocument();
+    expect(
+      primary.getByText(`${formatMXN(1000)} × 60.00% = ${formatMXN(600)}`),
+    ).toBeInTheDocument();
+    fireEvent.mouseLeave(screen.getByTestId("primary-cost-info-80-trigger"));
+
+    const merma = openTooltip("merma-info-80");
+    expect(merma.getByText("Participación de merma:")).toBeInTheDocument();
+    expect(merma.getByText("= 8.00%")).toBeInTheDocument();
+    expect(merma.queryByText(/sin aliado/)).not.toBeInTheDocument();
+    expect(
+      merma.getByText(`${formatMXN(1000)} × 8.00% = ${formatMXN(80)}`),
+    ).toBeInTheDocument();
+  });
+
+  it("no muestra una fórmula contradictoria cuando todo se vendió al aliado y no hay base disponible", () => {
+    const allAlly = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 79,
+      totalPaid: 22000,
+      allySalesAmount: 11000,
+      allyQuantity: 100,
+      primaryCost: 11000,
+      initialQuantity: 100,
+      soldQuantity: 100,
+      primarySoldCost: 0,
+      adjustedQuantity: 10,
+      mermaCost: 0,
+      remainingInventoryValue: 11000,
+      realSales: 0,
+      operatingCost: 0,
+      totalCost: 0,
+      profitOrLoss: 0,
+    };
+    render(
+      <ProfitBatchTable
+        report={{
+          ...eggGrossProfitReport,
+          totalSales: 0,
+          totalPrimaryCost: 0,
+          totalMermaCost: 0,
+          totalOperatingCost: 0,
+          totalProfitOrLoss: 0,
+          batchDetails: [allAlly],
+        }}
+        unitType="EGG"
+      />,
+    );
+
+    const primary = openTooltip("primary-cost-info-79");
+    expect(
+      primary.getByText(
+        "Participación real vendida (sin aliado): sin cantidad inicial para calcular.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      primary.queryByText(`${formatMXN(11000)} × 0.00% = ${formatMXN(0)}`),
+    ).not.toBeInTheDocument();
+    fireEvent.mouseLeave(screen.getByTestId("primary-cost-info-79-trigger"));
+
+    const merma = openTooltip("merma-info-79");
+    expect(
+      merma.getByText(
+        "Participación de merma (sin aliado): sin cantidad inicial para calcular.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      merma.queryByText(`${formatMXN(11000)} × 0.00% = ${formatMXN(0)}`),
+    ).not.toBeInTheDocument();
+  });
+
+  it("evita NaN en pollo vivo cuando el aliado tiene todo el peso disponible", () => {
+    const row = {
+      ...chickenGrossProfitReport.batchDetails[0],
+      batchId: 72,
+      allyQuantity: 100,
+      allyWeight: 200,
+      primarySoldCost: 0,
+      adjustedWeight: 20,
+      mermaCost: 0,
+      remainingInventoryValue: 1100,
+      totalCost: 0,
+      profitOrLoss: 1300,
+    };
+    render(
+      <ProfitBatchTable
+        report={{
+          ...chickenGrossProfitReport,
+          totalPrimaryCost: 0,
+          totalMermaCost: 0,
+          totalProfitOrLoss: 1300,
+          batchDetails: [row],
+        }}
+        unitType="LIVE_CHICKEN"
+      />,
+    );
+
+    const primary = openTooltip("primary-cost-info-72");
+    expect(
+      primary.getByText(
+        "Participación real vendida (sin aliado): sin cantidad inicial para calcular.",
+      ),
+    ).toBeInTheDocument();
+    expect(primary.queryByText(/NaN/)).not.toBeInTheDocument();
+    expect(
+      primary.queryByText(`${formatMXN(1100)} × 0.00% = ${formatMXN(0)}`),
+    ).not.toBeInTheDocument();
+  });
+
   it("pinta en rojo la utilidad o pérdida negativa de una remesa", () => {
     render(
       <ProfitBatchTable
