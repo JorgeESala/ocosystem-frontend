@@ -539,7 +539,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                   key={row.batchId}
                   className="bg-gray-800 text-white hover:bg-gray-700"
                 >
-                  <TableCell className="px-2 py-2 align-middle font-medium text-white">
+                  <TableCell className="px-2 py-2 align-middle text-xs font-medium break-words text-white">
                     <div className="flex flex-col items-start leading-tight">
                       <button
                         onClick={() => setPreviewBatchId(row.batchId)}
@@ -547,12 +547,13 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       >
                         #{row.batchId}
                       </button>
+                      <span className="sr-only">Fecha de entrada:</span>
                       <span className="text-[11px] font-normal text-gray-400">
                         {formatHumanDate(row.entryDate, "short")}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right align-middle">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <ProfitTooltip
                       testId={`sold-info-${row.batchId}`}
                       title="Unidades vendidas de la remesa"
@@ -575,7 +576,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       <HiInformationCircle className="text-[11px] text-gray-500" />
                     </ProfitTooltip>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right align-middle">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`merma-info-${row.batchId}`}
                       title="Merma total de la remesa"
@@ -588,7 +589,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right align-middle">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`primary-cost-info-${row.batchId}`}
                       title="Costo primario de lo vendido"
@@ -599,7 +600,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right align-middle">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`remaining-info-${row.batchId}`}
                       title="Inventario restante de la remesa"
@@ -610,7 +611,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right align-middle">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`operating-cost-info-${row.batchId}`}
                       title="Cálculo del costo de operación"
@@ -627,7 +628,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right align-middle">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`ally-info-${row.batchId}`}
                       title="Venta aliado ignorada"
@@ -661,7 +662,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right align-middle">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`total-cost-info-${row.batchId}`}
                       title="Costo total de la remesa"
@@ -672,7 +673,7 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                       </span>
                     </CellTooltip>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right align-middle">
+                  <TableCell className="px-2 py-2 text-right align-middle text-xs break-words">
                     <CellTooltip
                       testId={`profit-info-${row.batchId}`}
                       title="Utilidad o pérdida de la remesa"

@@ -80,6 +80,9 @@ describe("ProfitBatchTable", () => {
         formatHumanDate("2026-12-10", "short"),
       ),
     ).toBeInTheDocument();
+    expect(
+      within(remesaCell as HTMLElement).getByText("Fecha de entrada:"),
+    ).toHaveClass("sr-only");
 
     const header = openTooltip("header-remesa");
     expect(
