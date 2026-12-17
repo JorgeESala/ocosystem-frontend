@@ -23,6 +23,10 @@ import {
 } from "./AccountingHelpContent";
 import { AccountingErrorAlert } from "./AccountingErrorAlert";
 import { statementRowLabel } from "../utils/openAccounts";
+import {
+  buildStatementMovementTotals,
+  formatStatementMovementEffect,
+} from "../utils/clientStatementMovements";
 
 interface Props {
   debtorEntityId: number;
@@ -100,6 +104,14 @@ export const ClientMonthlyReport = ({
         0,
       ),
     [unappliedPayments],
+  );
+  const movementRows = useMemo(
+    () =>
+      buildStatementMovementTotals(
+        data?.movements ?? [],
+        data?.openingBalance ?? 0,
+      ),
+    [data?.movements, data?.openingBalance],
   );
 
   const handlePickerChange = (nextStart: Date | null, nextEnd: Date | null) => {
@@ -326,13 +338,14 @@ export const ClientMonthlyReport = ({
             </div>
           )}
 
-          {data.movements.length === 0 ? (
+          {movementRows.length === 0 ? (
             <p className="text-sm text-gray-400">
               Sin movimientos para {debtorName} en el rango elegido.
             </p>
           ) : (
             <ul className="divide-y divide-gray-700">
-              {[...data.movements].reverse().map((m, idx) => {
+              {[...movementRows].reverse().map((row, idx) => {
+                const { movement: m, effect, totalAfter } = row;
                 const isPayment =
                   m.movementType === "PAYMENT" && m.paymentId != null;
                 const isActivePayment =
@@ -359,14 +372,13 @@ export const ClientMonthlyReport = ({
                         <p className="mt-0.5 text-xs text-gray-400">
                           {formatHumanDate(m.movementDate)}
                           {m.folio ? ` · ${m.folio}` : ""}
-                          {m.balanceAfter != null
-                            ? ` · saldo ${formatMXN(m.balanceAfter)}`
-                            : ""}
+                          {" · Saldo total después: "}
+                          {formatMXN(totalAfter)}
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         <span className="font-semibold text-white">
-                          {formatMXN(m.amount)}
+                          {formatStatementMovementEffect(effect)}
                         </span>
                         {isActivePayment && !confirming && (
                           <Button
