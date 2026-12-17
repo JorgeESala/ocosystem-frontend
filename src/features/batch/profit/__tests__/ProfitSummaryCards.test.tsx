@@ -196,7 +196,7 @@ describe("ProfitSummaryCards", () => {
           previousPeriodRealSales: 0,
           operatingRate: 0,
           totalOperatingCost: 0,
-          totalProfitOrLoss: 390,
+          totalProfitOrLoss: 540,
         }}
       />,
     );
@@ -237,6 +237,35 @@ describe("ProfitSummaryCards", () => {
     expect(
       tooltip.getByText(`${formatMXN(1000)} × 8.00% = ${formatMXN(80)}`),
     ).toBeInTheDocument();
+  });
+
+  it("no muestra una fórmula de merma contradictoria cuando no hay base disponible", () => {
+    const allAlly = {
+      ...eggGrossProfitReport.batchDetails[0],
+      initialQuantity: 100,
+      allyQuantity: 100,
+      adjustedQuantity: 10,
+      mermaCost: 110,
+    };
+    render(
+      <ProfitSummaryCards
+        report={{
+          ...eggGrossProfitReport,
+          totalMermaCost: 110,
+          batchDetails: [allAlly],
+        }}
+      />,
+    );
+
+    const tooltip = openTooltip("profit-card-merma");
+    expect(
+      tooltip.getByText(
+        "Participación de merma (sin aliado): sin cantidad inicial para calcular.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.queryByText(`${formatMXN(600)} × 0.00% = ${formatMXN(110)}`),
+    ).not.toBeInTheDocument();
   });
 
   it("pinta en rojo la utilidad o pérdida negativa", () => {

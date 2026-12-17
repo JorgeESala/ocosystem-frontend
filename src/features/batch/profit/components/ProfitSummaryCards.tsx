@@ -81,6 +81,10 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
   );
   const first = report.batchDetails[0];
   const firstMermaShare = first ? getMermaShare(first) : null;
+  const firstMermaLabel =
+    first && (first.allyQuantity > 0 || (first.allyWeight ?? 0) > 0)
+      ? "Participación de merma (sin aliado)"
+      : "Participación de merma";
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -166,16 +170,20 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
                 <p className="mt-1 font-semibold text-gray-400">
                   Ejemplo real (remesa #{first.batchId}):
                 </p>
-                <p>
-                  {first.allyQuantity > 0 || (first.allyWeight ?? 0) > 0
-                    ? `Participación de merma (sin aliado): ${formatPercent(firstMermaShare.ratio)}`
-                    : `Participación de merma: ${formatPercent(firstMermaShare.ratio)}`}
-                </p>
-                <FormulaLine>
-                  {formatMXN(first.primaryCost)} ×{" "}
-                  {formatPercent(firstMermaShare.ratio)} ={" "}
-                  {formatMXN(first.mermaCost)}
-                </FormulaLine>
+                {firstMermaShare.initial > 0 ? (
+                  <>
+                    <p>
+                      {firstMermaLabel}: {formatPercent(firstMermaShare.ratio)}
+                    </p>
+                    <FormulaLine>
+                      {formatMXN(first.primaryCost)} ×{" "}
+                      {formatPercent(firstMermaShare.ratio)} ={" "}
+                      {formatMXN(first.mermaCost)}
+                    </FormulaLine>
+                  </>
+                ) : (
+                  <p>{firstMermaLabel}: sin cantidad inicial para calcular.</p>
+                )}
               </>
             ) : null}
             <FormulaLine>
