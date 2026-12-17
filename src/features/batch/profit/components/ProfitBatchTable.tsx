@@ -162,11 +162,17 @@ const SoldCalculation: React.FC<{
   );
 };
 
+const hasAlly = (row: GrossProfitBatchDetail): boolean =>
+  row.allyQuantity > 0 || (row.allyWeight ?? 0) > 0;
+
 const MermaCalculation: React.FC<{
   row: GrossProfitBatchDetail;
   unitType: BusinessUnitType;
 }> = ({ row, unitType }) => {
   const basis = getMermaShare(row);
+  const mermaLabel = hasAlly(row)
+    ? "Participación de merma (sin aliado)"
+    : "Participación de merma";
   const hasMerma =
     row.adjustedQuantity !== 0 || (row.adjustedWeight ?? 0) !== 0;
   return (
@@ -187,11 +193,13 @@ const MermaCalculation: React.FC<{
       )}
       {hasMerma ? (
         <>
-          <ShareLine basis={basis} label="Participación de merma" />
-          <FormulaLine>
-            {formatMXN(row.primaryCost)} × {formatPercent(basis.ratio)} ={" "}
-            {formatMXN(row.mermaCost)}
-          </FormulaLine>
+          <ShareLine basis={basis} label={mermaLabel} />
+          {basis.initial > 0 ? (
+            <FormulaLine>
+              {formatMXN(row.primaryCost)} × {formatPercent(basis.ratio)} ={" "}
+              {formatMXN(row.mermaCost)}
+            </FormulaLine>
+          ) : null}
         </>
       ) : (
         <p>Sin merma registrada en esta remesa.</p>
@@ -204,17 +212,22 @@ const PrimaryCostCalculation: React.FC<{
   row: GrossProfitBatchDetail;
 }> = ({ row }) => {
   const basis = getSoldShare(row);
+  const soldLabel = hasAlly(row)
+    ? "Participación real vendida (sin aliado)"
+    : "Participación vendida";
   return (
     <>
       <FormulaLine>
         Costo primario de la remesa: {formatMXN(row.totalPaid)} −{" "}
         {formatMXN(row.allySalesAmount)} = {formatMXN(row.primaryCost)}
       </FormulaLine>
-      <ShareLine basis={basis} label="Participación vendida" />
-      <FormulaLine>
-        {formatMXN(row.primaryCost)} × {formatPercent(basis.ratio)} ={" "}
-        {formatMXN(row.primarySoldCost)}
-      </FormulaLine>
+      <ShareLine basis={basis} label={soldLabel} />
+      {basis.initial > 0 ? (
+        <FormulaLine>
+          {formatMXN(row.primaryCost)} × {formatPercent(basis.ratio)} ={" "}
+          {formatMXN(row.primarySoldCost)}
+        </FormulaLine>
+      ) : null}
     </>
   );
 };

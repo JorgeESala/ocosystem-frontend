@@ -81,6 +81,10 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
   );
   const first = report.batchDetails[0];
   const firstMermaShare = first ? getMermaShare(first) : null;
+  const firstMermaLabel =
+    first && (first.allyQuantity > 0 || (first.allyWeight ?? 0) > 0)
+      ? "Participación de merma (sin aliado)"
+      : "Participación de merma";
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -121,8 +125,9 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
         tooltipDesc={
           <>
             <p>
-              Costo de las unidades vendidas de cada remesa usando el costo
-              primario: lo pagado por la remesa menos la venta del aliado.
+              Costo de las unidades reales vendidas de cada remesa usando el
+              costo primario: lo pagado por la remesa menos la venta del aliado,
+              sin contar las unidades del aliado.
             </p>
             <p>Pagado por las remesas: {formatMXN(totalPaid)}</p>
             <p>Venta aliado: {formatMXN(totalAllySales)}</p>
@@ -157,21 +162,28 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
           <>
             <p>
               Costo de todas las bajas y mermas de las remesas creadas en el
-              rango, valuado con el mismo costo primario por unidad.
+              rango, valuado con el mismo costo primario por unidad y sin
+              incluir las unidades del aliado.
             </p>
             {first && firstMermaShare ? (
               <>
                 <p className="mt-1 font-semibold text-gray-400">
                   Ejemplo real (remesa #{first.batchId}):
                 </p>
-                <p>
-                  Participación de merma: {formatPercent(firstMermaShare.ratio)}
-                </p>
-                <FormulaLine>
-                  {formatMXN(first.primaryCost)} ×{" "}
-                  {formatPercent(firstMermaShare.ratio)} ={" "}
-                  {formatMXN(first.mermaCost)}
-                </FormulaLine>
+                {firstMermaShare.initial > 0 ? (
+                  <>
+                    <p>
+                      {firstMermaLabel}: {formatPercent(firstMermaShare.ratio)}
+                    </p>
+                    <FormulaLine>
+                      {formatMXN(first.primaryCost)} ×{" "}
+                      {formatPercent(firstMermaShare.ratio)} ={" "}
+                      {formatMXN(first.mermaCost)}
+                    </FormulaLine>
+                  </>
+                ) : (
+                  <p>{firstMermaLabel}: sin cantidad inicial para calcular.</p>
+                )}
               </>
             ) : null}
             <FormulaLine>

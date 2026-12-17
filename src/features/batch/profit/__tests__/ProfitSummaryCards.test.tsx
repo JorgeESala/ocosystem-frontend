@@ -24,10 +24,10 @@ describe("ProfitSummaryCards", () => {
     expect(screen.queryByText("Costos Proporcionales")).not.toBeInTheDocument();
 
     expect(screen.getByText(formatMXN(900))).toBeInTheDocument();
-    expect(screen.getByText(formatMXN(450))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(300))).toBeInTheDocument();
     expect(screen.getByText(formatMXN(60))).toBeInTheDocument();
     expect(screen.getByText(formatMXN(180))).toBeInTheDocument();
-    expect(screen.getByText(formatMXN(210))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(360))).toBeInTheDocument();
   });
 
   it("muestra la fórmula de ventas con los importes reales del rango", () => {
@@ -68,7 +68,7 @@ describe("ProfitSummaryCards", () => {
     ).toBeInTheDocument();
     expect(
       tooltip.getByText(
-        `${formatMXN(600)} − ${formatMXN(60)} − ${formatMXN(90)} = ${formatMXN(450)}`,
+        `${formatMXN(600)} − ${formatMXN(60)} − ${formatMXN(240)} = ${formatMXN(300)}`,
       ),
     ).toBeInTheDocument();
   });
@@ -82,7 +82,7 @@ describe("ProfitSummaryCards", () => {
       tooltip.getByText(/Ejemplo real \(remesa #68\):/),
     ).toBeInTheDocument();
     expect(
-      tooltip.getByText("Participación de merma: 10.00%"),
+      tooltip.getByText("Participación de merma (sin aliado): 10.00%"),
     ).toBeInTheDocument();
     expect(
       tooltip.getByText(`${formatMXN(600)} × 10.00% = ${formatMXN(60)}`),
@@ -121,7 +121,7 @@ describe("ProfitSummaryCards", () => {
     ).toBeInTheDocument();
     expect(
       tooltip.getByText(
-        `${formatMXN(900)} − ${formatMXN(450)} − ${formatMXN(60)} − ${formatMXN(180)} = ${formatMXN(210)}`,
+        `${formatMXN(900)} − ${formatMXN(300)} − ${formatMXN(60)} − ${formatMXN(180)} = ${formatMXN(360)}`,
       ),
     ).toBeInTheDocument();
   });
@@ -133,10 +133,10 @@ describe("ProfitSummaryCards", () => {
         report={{
           ...eggGrossProfitReport,
           totalSales: 1400,
-          totalPrimaryCost: 750,
+          totalPrimaryCost: 550,
           totalMermaCost: 110,
           totalOperatingCost: 180,
-          totalProfitOrLoss: 360,
+          totalProfitOrLoss: 560,
           batchDetails: [
             first,
             {
@@ -146,15 +146,15 @@ describe("ProfitSummaryCards", () => {
               allySalesAmount: 100,
               allyQuantity: 50,
               primaryCost: 400,
-              soldQuantity: 300,
-              primarySoldCost: 300,
+              soldQuantity: 200,
+              primarySoldCost: 250,
               adjustedQuantity: 50,
               mermaCost: 50,
-              remainingInventoryValue: 50,
+              remainingInventoryValue: 100,
               realSales: 500,
               operatingCost: 0,
-              totalCost: 350,
-              profitOrLoss: 150,
+              totalCost: 300,
+              profitOrLoss: 200,
             },
           ],
         }}
@@ -183,7 +183,7 @@ describe("ProfitSummaryCards", () => {
     ).toBeInTheDocument();
     expect(
       primary.getByText(
-        `${formatMXN(1000)} − ${formatMXN(110)} − ${formatMXN(140)} = ${formatMXN(750)}`,
+        `${formatMXN(1000)} − ${formatMXN(110)} − ${formatMXN(340)} = ${formatMXN(550)}`,
       ),
     ).toBeInTheDocument();
   });
@@ -196,7 +196,7 @@ describe("ProfitSummaryCards", () => {
           previousPeriodRealSales: 0,
           operatingRate: 0,
           totalOperatingCost: 0,
-          totalProfitOrLoss: 390,
+          totalProfitOrLoss: 540,
         }}
       />,
     );
@@ -208,6 +208,64 @@ describe("ProfitSummaryCards", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/÷ \$0\.00/)).not.toBeInTheDocument();
+  });
+
+  it("conserva la etiqueta original de merma cuando la remesa no tiene aliado", () => {
+    const noAlly = {
+      ...eggGrossProfitReport.batchDetails[0],
+      allySalesAmount: 0,
+      allyQuantity: 0,
+      allyWeight: 0,
+      primaryCost: 1000,
+      mermaCost: 80,
+    };
+    render(
+      <ProfitSummaryCards
+        report={{
+          ...eggGrossProfitReport,
+          totalPrimaryCost: 600,
+          totalMermaCost: 80,
+          batchDetails: [noAlly],
+        }}
+      />,
+    );
+
+    const tooltip = openTooltip("profit-card-merma");
+    expect(
+      tooltip.getByText("Participación de merma: 8.00%"),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(`${formatMXN(1000)} × 8.00% = ${formatMXN(80)}`),
+    ).toBeInTheDocument();
+  });
+
+  it("no muestra una fórmula de merma contradictoria cuando no hay base disponible", () => {
+    const allAlly = {
+      ...eggGrossProfitReport.batchDetails[0],
+      initialQuantity: 100,
+      allyQuantity: 100,
+      adjustedQuantity: 10,
+      mermaCost: 110,
+    };
+    render(
+      <ProfitSummaryCards
+        report={{
+          ...eggGrossProfitReport,
+          totalMermaCost: 110,
+          batchDetails: [allAlly],
+        }}
+      />,
+    );
+
+    const tooltip = openTooltip("profit-card-merma");
+    expect(
+      tooltip.getByText(
+        "Participación de merma (sin aliado): sin cantidad inicial para calcular.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.queryByText(`${formatMXN(600)} × 0.00% = ${formatMXN(110)}`),
+    ).not.toBeInTheDocument();
   });
 
   it("pinta en rojo la utilidad o pérdida negativa", () => {
