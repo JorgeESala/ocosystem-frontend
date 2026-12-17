@@ -187,7 +187,10 @@ const MermaCalculation: React.FC<{
       )}
       {hasMerma ? (
         <>
-          <ShareLine basis={basis} label="Participación de merma" />
+          <ShareLine
+            basis={basis}
+            label="Participación de merma (sin aliado)"
+          />
           <FormulaLine>
             {formatMXN(row.primaryCost)} × {formatPercent(basis.ratio)} ={" "}
             {formatMXN(row.mermaCost)}
@@ -210,7 +213,10 @@ const PrimaryCostCalculation: React.FC<{
         Costo primario de la remesa: {formatMXN(row.totalPaid)} −{" "}
         {formatMXN(row.allySalesAmount)} = {formatMXN(row.primaryCost)}
       </FormulaLine>
-      <ShareLine basis={basis} label="Participación vendida" />
+      <ShareLine
+        basis={basis}
+        label="Participación real vendida (sin aliado)"
+      />
       <FormulaLine>
         {formatMXN(row.primaryCost)} × {formatPercent(basis.ratio)} ={" "}
         {formatMXN(row.primarySoldCost)}

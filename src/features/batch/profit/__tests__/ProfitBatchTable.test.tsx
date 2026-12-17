@@ -51,12 +51,12 @@ describe("ProfitBatchTable", () => {
       screen.queryByRole("columnheader", { name: /Ventas en rango/i }),
     ).not.toBeInTheDocument();
 
-    expect(screen.getByText(formatMXN(450))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(300))).toBeInTheDocument();
     expect(screen.getByText(formatMXN(60))).toBeInTheDocument();
-    expect(screen.getByText(formatMXN(90))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(240))).toBeInTheDocument();
     expect(screen.getByText(formatMXN(900))).toBeInTheDocument();
-    expect(screen.getByText(formatMXN(690))).toBeInTheDocument();
-    expect(screen.getByText(formatMXN(210))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(540))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(360))).toBeInTheDocument();
     expect(screen.getByText(formatMXN(180))).toBeInTheDocument();
   });
 
@@ -82,7 +82,7 @@ describe("ProfitBatchTable", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      header.getByText(`${formatMXN(600)} × 75.00% = ${formatMXN(450)}`),
+      header.getByText(`${formatMXN(600)} × 50.00% = ${formatMXN(300)}`),
     ).toBeInTheDocument();
     expect(header.queryByText(/proporción vendida/i)).not.toBeInTheDocument();
 
@@ -94,7 +94,7 @@ describe("ProfitBatchTable", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      cell.getByText(`${formatMXN(600)} × 75.00% = ${formatMXN(450)}`),
+      cell.getByText(`${formatMXN(600)} × 50.00% = ${formatMXN(300)}`),
     ).toBeInTheDocument();
   });
 
@@ -117,8 +117,8 @@ describe("ProfitBatchTable", () => {
         `${formatMXN(1300)} − ${formatMXN(400)} = ${formatMXN(900)}`,
       ),
     ).toBeInTheDocument();
-    expect(allyInfo.getByTitle("Casilleros")).toHaveTextContent("8");
-    expect(allyInfo.getByTitle("Piezas")).toHaveTextContent("10");
+    expect(allyInfo.getByTitle("Casilleros")).toHaveTextContent("6");
+    expect(allyInfo.getByTitle("Piezas")).toHaveTextContent("20");
   });
 
   it("muestra la fórmula completa del costo de operación con los valores reales usados", () => {
@@ -158,7 +158,9 @@ describe("ProfitBatchTable", () => {
 
     const merma = openTooltip("merma-info-68");
     expect(merma.getByText("Merma total de la remesa")).toBeInTheDocument();
-    expect(merma.getByText("Participación de merma:")).toBeInTheDocument();
+    expect(
+      merma.getByText("Participación de merma (sin aliado):"),
+    ).toBeInTheDocument();
     expect(merma.getByText("= 10.00%")).toBeInTheDocument();
     expect(
       merma.getByText(`${formatMXN(600)} × 10.00% = ${formatMXN(60)}`),
@@ -171,7 +173,7 @@ describe("ProfitBatchTable", () => {
     ).toBeInTheDocument();
     expect(
       inventory.getByText(
-        `${formatMXN(600)} − ${formatMXN(450)} − ${formatMXN(60)} = ${formatMXN(90)}`,
+        `${formatMXN(600)} − ${formatMXN(300)} − ${formatMXN(60)} = ${formatMXN(240)}`,
       ),
     ).toBeInTheDocument();
     fireEvent.mouseLeave(screen.getByTestId("remaining-info-68-trigger"));
@@ -180,7 +182,7 @@ describe("ProfitBatchTable", () => {
     expect(total.getByText("Costo total de la remesa")).toBeInTheDocument();
     expect(
       total.getByText(
-        `${formatMXN(450)} + ${formatMXN(60)} + ${formatMXN(180)} = ${formatMXN(690)}`,
+        `${formatMXN(300)} + ${formatMXN(60)} + ${formatMXN(180)} = ${formatMXN(540)}`,
       ),
     ).toBeInTheDocument();
     fireEvent.mouseLeave(screen.getByTestId("total-cost-info-68-trigger"));
@@ -191,7 +193,7 @@ describe("ProfitBatchTable", () => {
     ).toBeInTheDocument();
     expect(
       profit.getByText(
-        `${formatMXN(900)} − ${formatMXN(690)} = ${formatMXN(210)}`,
+        `${formatMXN(900)} − ${formatMXN(540)} = ${formatMXN(360)}`,
       ),
     ).toBeInTheDocument();
   });
@@ -206,8 +208,8 @@ describe("ProfitBatchTable", () => {
 
     expect(screen.getAllByText(/60/).length).toBeGreaterThan(0);
     expect(screen.getAllByText("aves").length).toBeGreaterThan(0);
-    expect(screen.getByText(formatMXN(1290))).toBeInTheDocument();
-    expect(screen.getByText(formatMXN(10))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(1180))).toBeInTheDocument();
+    expect(screen.getByText(formatMXN(120))).toBeInTheDocument();
 
     const primary = openTooltip("primary-cost-info-71");
     expect(
@@ -216,17 +218,21 @@ describe("ProfitBatchTable", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      primary.getByText("Participación vendida: 120 kg ÷ 200 kg = 60.00%"),
+      primary.getByText(
+        "Participación real vendida (sin aliado): 80 kg ÷ 160 kg = 50.00%",
+      ),
     ).toBeInTheDocument();
     expect(
-      primary.getByText(`${formatMXN(1100)} × 60.00% = ${formatMXN(660)}`),
+      primary.getByText(`${formatMXN(1100)} × 50.00% = ${formatMXN(550)}`),
     ).toBeInTheDocument();
     fireEvent.mouseLeave(screen.getByTestId("primary-cost-info-71-trigger"));
 
     const merma = openTooltip("merma-info-71");
-    expect(merma.getByText("10 aves · 20 kg")).toBeInTheDocument();
+    expect(merma.getByText("10 aves · 16 kg")).toBeInTheDocument();
     expect(
-      merma.getByText("Participación de merma: 20 kg ÷ 200 kg = 10.00%"),
+      merma.getByText(
+        "Participación de merma (sin aliado): 16 kg ÷ 160 kg = 10.00%",
+      ),
     ).toBeInTheDocument();
     expect(
       merma.getByText(`${formatMXN(1100)} × 10.00% = ${formatMXN(110)}`),
@@ -252,12 +258,18 @@ describe("ProfitBatchTable", () => {
       <ProfitBatchTable
         report={{
           ...chickenGrossProfitReport,
+          totalMermaCost: 137.5,
+          totalProfitOrLoss: 92.5,
           batchDetails: [
             {
               ...chickenGrossProfitReport.batchDetails[0],
               initialWeight: null,
               soldWeight: null,
               adjustedWeight: null,
+              mermaCost: 137.5,
+              remainingInventoryValue: 412.5,
+              totalCost: 1207.5,
+              profitOrLoss: 92.5,
             },
           ],
         }}
@@ -267,10 +279,12 @@ describe("ProfitBatchTable", () => {
 
     const primary = openTooltip("primary-cost-info-71");
     expect(
-      primary.getByText("Participación vendida: 60 aves ÷ 100 aves = 60.00%"),
+      primary.getByText(
+        "Participación real vendida (sin aliado): 40 aves ÷ 80 aves = 50.00%",
+      ),
     ).toBeInTheDocument();
     expect(
-      primary.getByText(`${formatMXN(1100)} × 60.00% = ${formatMXN(660)}`),
+      primary.getByText(`${formatMXN(1100)} × 50.00% = ${formatMXN(550)}`),
     ).toBeInTheDocument();
     expect(primary.queryByTitle("Cajas")).not.toBeInTheDocument();
     expect(primary.queryByTitle("Piezas")).not.toBeInTheDocument();
@@ -278,10 +292,12 @@ describe("ProfitBatchTable", () => {
 
     const merma = openTooltip("merma-info-71");
     expect(
-      merma.getByText("Participación de merma: 10 aves ÷ 100 aves = 10.00%"),
+      merma.getByText(
+        "Participación de merma (sin aliado): 10 aves ÷ 80 aves = 12.50%",
+      ),
     ).toBeInTheDocument();
     expect(
-      merma.getByText(`${formatMXN(1100)} × 10.00% = ${formatMXN(110)}`),
+      merma.getByText(`${formatMXN(1100)} × 12.50% = ${formatMXN(137.5)}`),
     ).toBeInTheDocument();
   });
 
@@ -290,11 +306,17 @@ describe("ProfitBatchTable", () => {
       <ProfitBatchTable
         report={{
           ...chickenGrossProfitReport,
+          totalMermaCost: 137.5,
+          totalProfitOrLoss: 92.5,
           batchDetails: [
             {
               ...chickenGrossProfitReport.batchDetails[0],
               soldWeight: null,
               adjustedWeight: null,
+              mermaCost: 137.5,
+              remainingInventoryValue: 412.5,
+              totalCost: 1207.5,
+              profitOrLoss: 92.5,
             },
           ],
         }}
@@ -304,19 +326,23 @@ describe("ProfitBatchTable", () => {
 
     const primary = openTooltip("primary-cost-info-71");
     expect(
-      primary.getByText("Participación vendida: 60 aves ÷ 100 aves = 60.00%"),
+      primary.getByText(
+        "Participación real vendida (sin aliado): 40 aves ÷ 80 aves = 50.00%",
+      ),
     ).toBeInTheDocument();
     expect(
-      primary.getByText(`${formatMXN(1100)} × 60.00% = ${formatMXN(660)}`),
+      primary.getByText(`${formatMXN(1100)} × 50.00% = ${formatMXN(550)}`),
     ).toBeInTheDocument();
     fireEvent.mouseLeave(screen.getByTestId("primary-cost-info-71-trigger"));
 
     const merma = openTooltip("merma-info-71");
     expect(
-      merma.getByText("Participación de merma: 10 aves ÷ 100 aves = 10.00%"),
+      merma.getByText(
+        "Participación de merma (sin aliado): 10 aves ÷ 80 aves = 12.50%",
+      ),
     ).toBeInTheDocument();
     expect(
-      merma.getByText(`${formatMXN(1100)} × 10.00% = ${formatMXN(110)}`),
+      merma.getByText(`${formatMXN(1100)} × 12.50% = ${formatMXN(137.5)}`),
     ).toBeInTheDocument();
   });
 
@@ -328,13 +354,13 @@ describe("ProfitBatchTable", () => {
           previousPeriodRealSales: 0,
           operatingRate: 0,
           totalOperatingCost: 0,
-          totalProfitOrLoss: 390,
+          totalProfitOrLoss: 360,
           batchDetails: [
             {
               ...eggGrossProfitReport.batchDetails[0],
               operatingCost: 0,
-              totalCost: 510,
-              profitOrLoss: 390,
+              totalCost: 360,
+              profitOrLoss: 360,
             },
           ],
         }}
@@ -349,6 +375,57 @@ describe("ProfitBatchTable", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/÷ \$0\.00/)).not.toBeInTheDocument();
+  });
+
+  it("muestra utilidad cero cuando solo hay venta del aliado y aún no hay ventas reales", () => {
+    const allyOnly = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 78,
+      totalPaid: 22000,
+      allySalesAmount: 11000,
+      allyQuantity: 20,
+      primaryCost: 11000,
+      initialQuantity: 100,
+      soldQuantity: 20,
+      primarySoldCost: 0,
+      adjustedQuantity: 0,
+      mermaCost: 0,
+      remainingInventoryValue: 11000,
+      realSales: 0,
+      operatingCost: 0,
+      totalCost: 0,
+      profitOrLoss: 0,
+    };
+    render(
+      <ProfitBatchTable
+        report={{
+          ...eggGrossProfitReport,
+          totalSales: 0,
+          totalPrimaryCost: 0,
+          totalMermaCost: 0,
+          totalOperatingCost: 0,
+          totalProfitOrLoss: 0,
+          batchDetails: [allyOnly],
+        }}
+        unitType="EGG"
+      />,
+    );
+
+    const profit = openTooltip("profit-info-78");
+    expect(
+      profit.getByText(`${formatMXN(0)} − ${formatMXN(0)} = ${formatMXN(0)}`),
+    ).toBeInTheDocument();
+    fireEvent.mouseLeave(screen.getByTestId("profit-info-78-trigger"));
+
+    const primary = openTooltip("primary-cost-info-78");
+    expect(
+      primary.getByText(
+        `Costo primario de la remesa: ${formatMXN(22000)} − ${formatMXN(11000)} = ${formatMXN(11000)}`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      primary.getByText(`${formatMXN(11000)} × 0.00% = ${formatMXN(0)}`),
+    ).toBeInTheDocument();
   });
 
   it("pinta en rojo la utilidad o pérdida negativa de una remesa", () => {
