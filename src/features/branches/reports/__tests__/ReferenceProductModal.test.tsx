@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn().mockResolvedValue(undefined),
   remove: vi.fn().mockResolvedValue(undefined),
   refetch: vi.fn(),
+  referenceError: false,
   rows: [
     {
       branchId: 1,
@@ -94,7 +95,7 @@ vi.mock("../api/expectedSales.queries", () => ({
   useReferenceProducts: () => ({
     data: mocks.rows,
     isLoading: false,
-    isError: false,
+    isError: mocks.referenceError,
     refetch: mocks.refetch,
   }),
   useUpdateReferenceProduct: () => ({
@@ -123,6 +124,7 @@ vi.mock(
 describe("ReferenceProductModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.referenceError = false;
     mocks.update.mockResolvedValue(undefined);
     mocks.remove.mockResolvedValue(undefined);
     vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -237,5 +239,18 @@ describe("ReferenceProductModal", () => {
         screen.getByText("No se pudo guardar el producto de referencia."),
       ).toBeTruthy(),
     );
+  });
+
+  it("renders the reference error retry as a red button", () => {
+    mocks.referenceError = true;
+    render(
+      <ReferenceProductModal asOf={new Date(2026, 5, 7)} onClose={vi.fn()} />,
+    );
+
+    const retryButton = screen.getByRole("button", { name: "Reintentar" });
+    expect(retryButton).toHaveClass("bg-red-700", "text-white");
+
+    fireEvent.click(retryButton);
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
   });
 });

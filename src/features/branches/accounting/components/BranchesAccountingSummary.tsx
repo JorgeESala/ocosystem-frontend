@@ -10,6 +10,7 @@ import {
   TableCell,
 } from "flowbite-react";
 import { HiDocumentDownload, HiChevronDown, HiChevronUp } from "react-icons/hi";
+import { HiDocumentText } from "react-icons/hi2";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { formatHumanDate } from "@/utils/date.utils";
 import {
@@ -21,12 +22,14 @@ interface Props {
   selectedBranchIds: number[];
   from?: string;
   to?: string;
+  onViewBranchReport?: (branchId: number, branchName: string) => void;
 }
 
 export const BranchesAccountingSummary = ({
   selectedBranchIds,
   from,
   to,
+  onViewBranchReport,
 }: Props) => {
   const {
     data: rows = [],
@@ -189,6 +192,7 @@ export const BranchesAccountingSummary = ({
             <TableHeadCell>Ventas sin entrega</TableHeadCell>
             <TableHeadCell>Inventario</TableHeadCell>
             <TableHeadCell>Balance neto</TableHeadCell>
+            {onViewBranchReport && <TableHeadCell>Acciones</TableHeadCell>}
           </TableHead>
           <TableBody>
             {rows.map((m) => {
@@ -236,10 +240,26 @@ export const BranchesAccountingSummary = ({
                     >
                       {formatMXN(m.netBalance)}
                     </TableCell>
+                    {onViewBranchReport && (
+                      <TableCell>
+                        <Button
+                          size="xs"
+                          color="gray"
+                          aria-label={`Reporte de la sucursal de ${m.branchName}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onViewBranchReport(m.branchId, m.branchName);
+                          }}
+                        >
+                          <HiDocumentText className="mr-1 h-4 w-4" />
+                          Reporte
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                   {isExpanded && hasBreakdown && (
                     <TableRow key={`${m.branchId}-breakdown`}>
-                      <TableCell colSpan={5}>
+                      <TableCell colSpan={onViewBranchReport ? 6 : 5}>
                         <div className="ml-6 rounded border border-blue-800 bg-blue-950/10 p-3">
                           <p className="mb-2 text-xs font-semibold text-blue-400">
                             Desglose de inventario — {m.branchName}

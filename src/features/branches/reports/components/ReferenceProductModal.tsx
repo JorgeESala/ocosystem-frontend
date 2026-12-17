@@ -100,7 +100,7 @@ export const ReferenceProductModal = ({ asOf, onClose }: Props) => {
                 <span>No se pudieron cargar los productos de referencia.</span>
                 <Button
                   size="xs"
-                  color="failure"
+                  color="red"
                   onClick={() => void referenceQuery.refetch()}
                 >
                   Reintentar

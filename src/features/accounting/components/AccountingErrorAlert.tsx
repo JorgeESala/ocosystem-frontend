@@ -20,7 +20,7 @@ export const AccountingErrorAlert = ({
         <span className="text-sm">{extractErrorMessage(error)}</span>
         {onRetry && (
           <div>
-            <Button size="xs" color="failure" onClick={onRetry}>
+            <Button size="xs" color="red" onClick={onRetry}>
               Reintentar
             </Button>
           </div>

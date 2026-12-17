@@ -70,7 +70,7 @@ export default function PendingTasksWidget() {
           </p>
           <Button
             size="xs"
-            color="failure"
+            color="red"
             className="mt-2"
             onClick={() => void refetch()}
           >

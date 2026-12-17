@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { formatHumanDate } from "@/utils/date.utils";
 import {
   buildMonthlyHtml,
+  exportClientMonthlyPdf,
+} from "@/features/accounting/utils/clientReportPdf";
+import {
   buildOpenAccountsHtml,
   buildStatementHtml,
   toFileName,
@@ -132,5 +135,121 @@ describe("buildMonthlyHtml", () => {
     expect(html).toContain("Pagos sin aplicar");
     expect(html).toContain("2417");
     expect(html).toContain(formatMXN(1400));
+  });
+
+  it("labels branch statements as sucursal", () => {
+    const html = buildMonthlyHtml(
+      {
+        debtorName: "Sucursal Centro",
+        debtorLabel: "sucursal",
+        from: "2026-11-01",
+        to: "2026-11-30",
+        openingBalance: 0,
+        totalCharges: 1000,
+        totalPayments: 0,
+        closingBalance: 1000,
+        movements: [],
+        payments: [
+          {
+            paymentDate: "2026-11-30",
+            creditorName: "CEDIS Norte",
+            paymentMethod: "Efectivo",
+            amount: 200,
+            appliedAmount: 0,
+            remainingAmount: 200,
+            folio: "F-1",
+            status: "ACTIVE",
+          },
+        ],
+      },
+      "ahora",
+    );
+    expect(html).toContain("Reporte de la sucursal · Sucursal Centro");
+    expect(html).toContain("no reducen el saldo de la sucursal");
+  });
+
+  it("renders movement rows and escapes special characters", () => {
+    const html = buildMonthlyHtml(
+      {
+        debtorName: "Roneli",
+        from: "2026-06-01",
+        to: "2026-06-30",
+        openingBalance: 0,
+        totalCharges: 100,
+        totalPayments: 0,
+        closingBalance: 100,
+        movements: [
+          {
+            movementDate: "2026-06-02",
+            creditorName: `A & B <C> "D" 'E'`,
+            movementType: "CHARGE",
+            amount: 100,
+            balanceAfter: 100,
+            folio: null,
+            note: null,
+          },
+        ],
+        payments: [],
+      },
+      "ahora",
+    );
+    expect(html).toContain("A &amp; B &lt;C&gt; &quot;D&quot; &#39;E&#39;");
+    expect(html).toContain("Cargo");
+  });
+});
+
+describe("exportClientMonthlyPdf", () => {
+  it("opens a printable report with the branch file name", () => {
+    const doc = {
+      open: vi.fn(),
+      write: vi.fn(),
+      title: "",
+      close: vi.fn(),
+    };
+    const openSpy = vi
+      .spyOn(window, "open")
+      .mockReturnValue({ document: doc } as unknown as Window);
+
+    exportClientMonthlyPdf({
+      debtorName: "Sucursal Centro",
+      debtorLabel: "sucursal",
+      from: "2026-11-01",
+      to: "2026-11-30",
+      openingBalance: 0,
+      totalCharges: 0,
+      totalPayments: 0,
+      closingBalance: 0,
+      movements: [],
+      payments: [],
+    });
+
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(doc.title).toBe(
+      "reporte-sucursal-centro-2026-11-01-al-2026-11-30.pdf",
+    );
+    expect(doc.write).toHaveBeenCalledWith(
+      expect.stringContaining("Reporte de la sucursal · Sucursal Centro"),
+    );
+    expect(doc.close).toHaveBeenCalledTimes(1);
+    openSpy.mockRestore();
+  });
+
+  it("does nothing when the popup is blocked", () => {
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
+
+    expect(() =>
+      exportClientMonthlyPdf({
+        debtorName: "Roneli",
+        from: "2026-11-01",
+        to: "2026-11-30",
+        openingBalance: 0,
+        totalCharges: 0,
+        totalPayments: 0,
+        closingBalance: 0,
+        movements: [],
+        payments: [],
+      }),
+    ).not.toThrow();
+    openSpy.mockRestore();
   });
 });

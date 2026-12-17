@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import { FaMoneyBillWave } from "react-icons/fa";
 import { FaRegFileLines } from "react-icons/fa6";
 import { HiSortAscending, HiSortDescending } from "react-icons/hi";
+import { HiDocumentText } from "react-icons/hi2";
 import type { AccountsPayableResponse } from "@/features/live-chicken/accounting/accounts-payable/types";
 import { SourceBadge } from "@/features/accounting/components/SourceBadge";
 import { BatchPreviewDrawer } from "@/features/batch/components/BatchPreviewDrawer";
@@ -22,12 +23,14 @@ interface Props {
   data: AccountsPayableResponse[];
   onPay: (account: AccountsPayableResponse) => void;
   onViewHistory: (account: AccountsPayableResponse) => void;
+  onViewBranchReport: (account: AccountsPayableResponse) => void;
 }
 
 export const BranchesAccountsOpenTable = ({
   data,
   onPay,
   onViewHistory,
+  onViewBranchReport,
 }: Props) => {
   const [dateSort, setDateSort] = useState<"desc" | "asc">("desc");
   const [previewBatchId, setPreviewBatchId] = useState<number | null>(null);
@@ -116,12 +119,26 @@ export const BranchesAccountsOpenTable = ({
                   <Button
                     size="xs"
                     color="gray"
+                    aria-label="Mostrar información"
                     onClick={(e) => {
                       e.stopPropagation();
                       onViewHistory(row);
                     }}
                   >
                     <FaRegFileLines size={20} />
+                  </Button>
+                </Tooltip>
+                <Tooltip content="Reporte de la sucursal">
+                  <Button
+                    size="xs"
+                    color="gray"
+                    aria-label={`Reporte de la sucursal de ${row.debtorName}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onViewBranchReport(row);
+                    }}
+                  >
+                    <HiDocumentText size={20} />
                   </Button>
                 </Tooltip>
               </TableCell>

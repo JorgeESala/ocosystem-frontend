@@ -2,10 +2,15 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button, ToggleSwitch } from "flowbite-react";
 import { HiClock, HiPlus } from "react-icons/hi";
+import { HiDocumentText } from "react-icons/hi2";
 
 import type { AccountsPayableResponse } from "@/features/live-chicken/accounting/accounts-payable/types";
 import { useOpenAccounts } from "@/features/accounting/api/accounts-payable.queries";
+import { useAccountingEntities } from "@/features/accounting/api/accounting-entities.queries";
 import { AccountsPayableHistoryDrawer } from "@/features/accounting/components/AccountsPayableHistoryDrawer";
+import { ClientReportDrawer } from "@/features/accounting/components/ClientReportDrawer";
+import { exportClientMonthlyPdf } from "@/features/accounting/utils/clientReportPdf";
+import { recentClientReportRange } from "@/features/accounting/utils/clientReportRange";
 import { AccountingSummaryCards } from "@/features/accounting/components/AccountingSummaryCards";
 import { AccountingErrorAlert } from "@/features/accounting/components/AccountingErrorAlert";
 import { AccountingToast } from "@/features/accounting/components/AccountingToast";
@@ -34,6 +39,15 @@ export const BranchAccountsPage = () => {
     searchParams.get("branch") ? [Number(searchParams.get("branch"))] : [],
   );
   const { data: branches, isLoading: loadingBranches } = useBranches();
+  const { data: branchEntities = [] } = useAccountingEntities("BRANCH");
+
+  const [selectedBranchForReport, setSelectedBranchForReport] = useState<{
+    debtorEntityId: number;
+    debtorName: string;
+  } | null>(null);
+  const [reportRange, setReportRange] = useState(() =>
+    recentClientReportRange(),
+  );
 
   const [openCreateModal, setOpenCreateModal] = useState(false);
   const [selectedAccountForPay, setSelectedAccountForPay] =
@@ -75,6 +89,32 @@ export const BranchAccountsPage = () => {
   const handleViewHistory = (account: AccountsPayableResponse) => {
     setSelectedAccountForHistory(account);
     setHistoryOpen(true);
+  };
+  const openBranchReportFromAccount = (account: AccountsPayableResponse) => {
+    setSelectedBranchForReport({
+      debtorEntityId: account.debtorId,
+      debtorName: account.debtorName,
+    });
+  };
+  const openBranchReportForBranch = (branchId: number, branchName: string) => {
+    const entity = branchEntities.find((item) => item.entityId === branchId);
+    if (!entity) {
+      setToastMessage("La sucursal no tiene movimientos registrados.");
+      return;
+    }
+    setSelectedBranchForReport({
+      debtorEntityId: entity.id,
+      debtorName: branchName,
+    });
+  };
+  const handleOpenSelectedBranchReport = () => {
+    if (selectedBranches.length !== 1) return;
+    const branchId = selectedBranches[0];
+    const branchName =
+      branches?.find((branch) => branch.id === branchId)?.name ??
+      branchEntities.find((entity) => entity.entityId === branchId)?.name ??
+      "Sucursal";
+    openBranchReportForBranch(branchId, branchName);
   };
 
   const dateRangeModified = !(
@@ -150,6 +190,16 @@ export const BranchAccountsPage = () => {
           </div>
         </div>
 
+        <Button
+          size="xs"
+          color="gray"
+          disabled={selectedBranches.length !== 1}
+          onClick={handleOpenSelectedBranchReport}
+        >
+          <HiDocumentText className="mr-1 h-4 w-4" />
+          Reporte de la sucursal
+        </Button>
+
         {viewMode === "FINANCIAL" && (
           <ToggleSwitch
             checked={showFinancialDates}
@@ -214,6 +264,7 @@ export const BranchAccountsPage = () => {
                 data={data}
                 onPay={handlePay}
                 onViewHistory={handleViewHistory}
+                onViewBranchReport={openBranchReportFromAccount}
               />
             )}
           </div>
@@ -227,6 +278,7 @@ export const BranchAccountsPage = () => {
             showFinancialDates ? formatDateToISO(dateRange.start) : undefined
           }
           to={showFinancialDates ? formatDateToISO(dateRange.end) : undefined}
+          onViewBranchReport={openBranchReportForBranch}
         />
       )}
 
@@ -235,6 +287,22 @@ export const BranchAccountsPage = () => {
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
         account={selectedAccountForHistory}
+        onOpenClientReport={openBranchReportFromAccount}
+        clientReportLabel="Reporte de la sucursal"
+      />
+
+      <ClientReportDrawer
+        open={!!selectedBranchForReport}
+        onClose={() => setSelectedBranchForReport(null)}
+        title="Reporte de la sucursal"
+        debtorLabel="sucursal"
+        debtorEntityId={selectedBranchForReport?.debtorEntityId}
+        debtorName={selectedBranchForReport?.debtorName}
+        from={reportRange.from}
+        to={reportRange.to}
+        onRangeChange={(from, to) => setReportRange({ from, to })}
+        onExportPdf={(input) => exportClientMonthlyPdf(input)}
+        onSuccessToast={setToastMessage}
       />
 
       {/* Modal: Crear Cuenta */}

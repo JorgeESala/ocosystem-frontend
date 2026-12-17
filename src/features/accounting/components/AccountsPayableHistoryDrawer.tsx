@@ -6,6 +6,8 @@ interface Props {
   onClose: () => void;
   account?: AccountsPayableResponse | null;
   allowCrossCreditor?: boolean;
+  onOpenClientReport?: (account: AccountsPayableResponse) => void;
+  clientReportLabel?: string;
 }
 
 export const AccountsPayableHistoryDrawer = ({
@@ -13,6 +15,8 @@ export const AccountsPayableHistoryDrawer = ({
   onClose,
   account,
   allowCrossCreditor,
+  onOpenClientReport,
+  clientReportLabel,
 }: Props) => {
   return (
     <AccountDetailDrawer
@@ -20,6 +24,8 @@ export const AccountsPayableHistoryDrawer = ({
       onClose={onClose}
       account={account}
       allowCrossCreditor={allowCrossCreditor}
+      onOpenClientReport={onOpenClientReport}
+      clientReportLabel={clientReportLabel}
     />
   );
 };

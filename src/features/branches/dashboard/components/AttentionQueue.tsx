@@ -191,7 +191,7 @@ export default function AttentionQueue({
             </p>
           </div>
           {onRetry && (
-            <Button size="xs" color="failure" onClick={onRetry}>
+            <Button size="xs" color="red" onClick={onRetry}>
               Reintentar
             </Button>
           )}

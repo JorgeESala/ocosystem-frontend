@@ -149,7 +149,7 @@ export default function BranchHealthTable({
             </p>
           </div>
           {onRetry && (
-            <Button size="xs" color="failure" onClick={onRetry}>
+            <Button size="xs" color="red" onClick={onRetry}>
               Reintentar
             </Button>
           )}

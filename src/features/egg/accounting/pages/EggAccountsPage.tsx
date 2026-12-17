@@ -38,9 +38,9 @@ import { formatDateToISO, formatUiDate, getLastDays } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 import type { AccountsPayableResponse } from "@/features/live-chicken/accounting/accounts-payable/types";
 import { CedisFinancialSummary } from "@/features/branches/accounting/components/CedisFinancialSummary";
+import { exportClientMonthlyPdf } from "@/features/accounting/utils/clientReportPdf";
 import {
   exportAccountStatementPdf,
-  exportClientMonthlyPdf,
   exportOpenAccountsPdf,
 } from "../utils/openAccountsPdf";
 import {

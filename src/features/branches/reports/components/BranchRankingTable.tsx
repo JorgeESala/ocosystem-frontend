@@ -589,7 +589,7 @@ export const BranchRankingTable = ({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {expectedError && onRetryExpected && (
-            <Button size="xs" color="failure" onClick={onRetryExpected}>
+            <Button size="xs" color="red" onClick={onRetryExpected}>
               Reintentar venta esperada
             </Button>
           )}

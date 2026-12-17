@@ -61,7 +61,7 @@ export default function GeneralCashSummaryWidget() {
           </p>
           <Button
             size="xs"
-            color="failure"
+            color="red"
             className="mt-2"
             onClick={() => void reservesQuery.refetch()}
           >
