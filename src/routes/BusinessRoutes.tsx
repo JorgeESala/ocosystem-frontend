@@ -45,6 +45,8 @@ import RouteOrdersPage from "@/features/route-orders/pages/RouteOrdersPage";
 import RouteGuard from "./RouteGuard";
 import ProductApprovalsPage from "@/features/branches/product-approvals/pages/ProductApprovalsPage";
 import ProductReceiptsPage from "@/features/branches/product-receipts/pages/ProductReceiptsPage";
+import InventoryPage from "@/features/branches/inventory/pages/InventoryPage";
+import InventoryHelpPage from "@/features/branches/inventory/pages/InventoryHelpPage";
 import ProductsPage from "@/features/branches/product-catalog/pages/ProductsPage";
 import DiagnosticsPage from "@/features/branches/diagnostics/pages/DiagnosticsPage";
 
@@ -146,6 +148,8 @@ export default function BusinessRoutes() {
         <Route path="accounting" element={<BranchAccountsPage />} />
         <Route path="salesAndBatches" element={<SalesAndBatches />} />
         <Route path="recepciones" element={<ProductReceiptsPage />} />
+        <Route path="existencias" element={<InventoryPage />} />
+        <Route path="existencias/help" element={<InventoryHelpPage />} />
         <Route path="productos" element={<ProductsPage />} />
         <Route path="expenses" element={<BranchExpensesPage />} />
         <Route path="checklist" element={<ChecklistPage />} />
@@ -175,7 +179,10 @@ export default function BusinessRoutes() {
         <Route path="profit" element={<BranchProfitReportPage />} />
         <Route path="profit/help" element={<BranchProfitHelpPage />} />
         <Route path="conciliacion" element={<BranchCashReceiptsPage />} />
-        <Route path="conciliacion/help" element={<BranchCashReceiptsHelpPage />} />
+        <Route
+          path="conciliacion/help"
+          element={<BranchCashReceiptsHelpPage />}
+        />
         <Route path="cobranza" element={<ConciliacionRedirect />} />
         <Route path="cobranza/help" element={<ConciliacionRedirect help />} />
         <Route
