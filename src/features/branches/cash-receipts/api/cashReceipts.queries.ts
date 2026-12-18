@@ -33,6 +33,29 @@ export const usePendingCashReceipts = (
     placeholderData: keepPreviousData,
   });
 
+export const useReceivedMoneyReport = (
+  branchIds: number[],
+  from: string,
+  to: string,
+  excludeChicken: boolean,
+) =>
+  useQuery({
+    queryKey: cashReceiptKeys.receivedReport(
+      branchIds,
+      from,
+      to,
+      excludeChicken,
+    ),
+    queryFn: () =>
+      cashReceiptsApi.receivedMoneyReport(
+        branchIds,
+        from,
+        to,
+        excludeChicken,
+      ),
+    enabled: branchIds.length > 0 && from !== "" && to !== "",
+  });
+
 export const useCashReceiptPreview = (
   branchId: number | null,
   periodStart: string | null,

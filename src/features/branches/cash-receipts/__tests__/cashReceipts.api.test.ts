@@ -35,6 +35,21 @@ describe("cashReceiptsApi", () => {
     expect(get.mock.calls[0][0]).toContain("expectedTo=2026-10-10");
   });
 
+  it("builds the received money report query", async () => {
+    await cashReceiptsApi.receivedMoneyReport(
+      [1, 2],
+      "2026-12-01",
+      "2026-12-07",
+      true,
+    );
+    const url = get.mock.calls[0][0] as string;
+    expect(url).toContain("/api/v1/branches/cash-receipts/received-report?");
+    expect(url).toContain("branchIds=1&branchIds=2");
+    expect(url).toContain("from=2026-12-01");
+    expect(url).toContain("to=2026-12-07");
+    expect(url).toContain("excludeChicken=true");
+  });
+
   it("builds the preview query", async () => {
     await cashReceiptsApi.preview(1, "2026-10-01", "2026-10-03");
     expect(get.mock.calls[0][0]).toContain(
