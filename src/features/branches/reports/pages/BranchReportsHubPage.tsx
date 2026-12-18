@@ -3,23 +3,17 @@ import { useSearchParams } from "react-router-dom";
 import ComparisonsGraphs from "@/components/ComparisonGraphs";
 import { UploadSalesReportPage } from "@/features/branches/report-reader/pages/UploadSalesReportPage";
 import BranchReportsPage from "./BranchReportsPage";
-import ReceivedMoneyReportPage from "./ReceivedMoneyReportPage";
 
-type HubTab = "resumen" | "comparativas" | "dinero-recibido" | "importar";
+type HubTab = "resumen" | "comparativas" | "importar";
 
 const TABS: { id: HubTab; label: string }[] = [
   { id: "resumen", label: "Resumen" },
   { id: "comparativas", label: "Comparativas" },
-  { id: "dinero-recibido", label: "Dinero recibido" },
   { id: "importar", label: "Importar" },
 ];
 
 const parseTab = (value: string | null): HubTab =>
-  value === "comparativas" ||
-  value === "dinero-recibido" ||
-  value === "importar"
-    ? value
-    : "resumen";
+  value === "comparativas" || value === "importar" ? value : "resumen";
 
 export default function BranchReportsHubPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -51,7 +45,6 @@ export default function BranchReportsHubPage() {
 
       {tab === "resumen" && <BranchReportsPage />}
       {tab === "comparativas" && <ComparisonsGraphs />}
-      {tab === "dinero-recibido" && <ReceivedMoneyReportPage />}
       {tab === "importar" && <UploadSalesReportPage />}
     </div>
   );

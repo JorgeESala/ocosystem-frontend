@@ -25,5 +25,8 @@ describe("BranchCashReceiptsHelpPage", () => {
         "¿Qué diferencia hay entre el saldo por días y el saldo anterior?",
       ),
     ).toBeTruthy();
+    expect(
+      screen.getByText("¿Qué muestra el reporte de dinero recibido?"),
+    ).toBeTruthy();
   });
 });

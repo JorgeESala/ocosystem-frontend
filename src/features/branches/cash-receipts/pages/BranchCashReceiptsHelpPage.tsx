@@ -28,6 +28,10 @@ const sections = [
     body: "Es el efectivo esperado por unidad de negocio. Por defecto se muestran los últimos 7 días completos; puedes cambiar el rango con las fechas. El botón alterna entre todo el esperado del rango y solo los días sin recepción. Incluye días ya recibidos y no incluye el saldo anterior; el pendiente por días se muestra en las tarjetas de arriba. Las unidades con importe negativo aparecen en la leyenda y no se grafican. Usa el selector de la tarjeta para ver el mismo desglose de una sola sucursal. El rango solo afecta esta tarjeta, no la tabla de pendientes ni el historial.",
   },
   {
+    title: "¿Qué muestra el reporte de dinero recibido?",
+    body: "Está en la pestaña Dinero recibido. El filtro es por fecha de recepción: muestra el dinero que llegó en ese rango, aunque el periodo de cuentas que cubre sea anterior. Hay una fila por sucursal: si hay varias recepciones, los montos se suman, Cuentas desde y Cuentas hasta abarcan del primer al último periodo y Recibido el muestra la primera fecha con +N; al pasar el cursor, enfocar o tocar +N se ven todas las fechas. Las columnas por unidad de negocio salen del desglose recibido capturado; si falta, las celdas muestran — y la fila indica Sin desglose o Desglose parcial, pero el monto siempre está incluido en Total recibido. La casilla Sin pollo quita la columna POLLO y su monto del total; las recepciones sin desglose que incluyen pollo se omiten con aviso. La exportación a Excel lleva todas las fechas, las mismas columnas, totales y notas.",
+  },
+  {
     title: "¿Qué sucursales aparecen?",
     body: "Se ocultan las sucursales excluidas en Desempeño → Sucursales excluidas. No aparecen en pendientes, historial, configuración ni en el desglose por unidad de negocio.",
   },
