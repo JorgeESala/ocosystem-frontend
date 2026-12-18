@@ -259,6 +259,55 @@ vi.mock("../components/CashReceiptSettingsModal", () => ({
     ) : null,
 }));
 
+vi.mock("../components/ReceivedMoneyReportSection", () => ({
+  default: (props: {
+    branchIds: number[];
+    branchesLoading: boolean;
+    dates: { start: Date; end: Date };
+    onDatesChange: (range: { start: Date; end: Date }) => void;
+    excludeChicken: boolean;
+    onExcludeChickenChange: (value: boolean) => void;
+  }) => {
+    const format = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    return (
+      <div data-testid="received-money-report-section">
+        <span data-testid="received-branch-ids">
+          {props.branchIds.join(",")}
+        </span>
+        <span data-testid="received-branches-loading">
+          {String(props.branchesLoading)}
+        </span>
+        <span data-testid="received-dates">
+          {format(props.dates.start)}..{format(props.dates.end)}
+        </span>
+        <span data-testid="received-exclude">
+          {String(props.excludeChicken)}
+        </span>
+        <button
+          type="button"
+          onClick={() =>
+            props.onDatesChange({
+              start: new Date(2026, 11, 1),
+              end: new Date(2026, 11, 7),
+            })
+          }
+        >
+          mock-section-dates
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            props.onExcludeChickenChange(!props.excludeChicken)
+          }
+        >
+          mock-section-sin-pollo
+        </button>
+      </div>
+    );
+  },
+}));
+
 const renderPage = (entry = "/business/sucursales/conciliacion") =>
   render(
     <MemoryRouter initialEntries={[entry]}>
@@ -332,6 +381,44 @@ describe("BranchCashReceiptsPage", () => {
     expect(
       screen.getByText("No hay recepciones en el rango seleccionado."),
     ).toBeTruthy();
+  });
+
+  it("shows the received money report tab with shared branches and preserves filters", () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dinero recibido" }));
+
+    expect(
+      screen.getByTestId("received-money-report-section"),
+    ).toBeTruthy();
+    expect(screen.getByTestId("received-branch-ids").textContent).toBe(
+      "1,2,3",
+    );
+    expect(
+      screen.getByTestId("received-branches-loading").textContent,
+    ).toBe("false");
+    expect(screen.getByTestId("received-dates").textContent).toMatch(/\.\./);
+    expect(screen.getByTestId("received-exclude").textContent).toBe("false");
+
+    fireEvent.click(screen.getByRole("button", { name: "mock-section-dates" }));
+    expect(screen.getByTestId("received-dates").textContent).toBe(
+      "2026-12-01..2026-12-07",
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "mock-section-sin-pollo" }),
+    );
+    expect(screen.getByTestId("received-exclude").textContent).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Pendientes" }));
+    expect(
+      screen.queryByTestId("received-money-report-section"),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dinero recibido" }));
+    expect(screen.getByTestId("received-dates").textContent).toBe(
+      "2026-12-01..2026-12-07",
+    );
+    expect(screen.getByTestId("received-exclude").textContent).toBe("true");
   });
 
   it("handles pending loading and error states", () => {

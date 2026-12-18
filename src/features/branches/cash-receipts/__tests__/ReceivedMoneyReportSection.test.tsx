@@ -1,25 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
-import type { ReceivedMoneyReport } from "@/features/branches/cash-receipts/types";
-import { formatHumanDate, toLocalDateString } from "@/utils/date.utils";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReceivedMoneyReport } from "../types";
+import ReceivedMoneyReportSection from "../components/ReceivedMoneyReportSection";
+import { exportReceivedMoneyReport } from "../utils/receivedMoneyReport";
+import { formatHumanDate } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
-import ReceivedMoneyReportPage from "../pages/ReceivedMoneyReportPage";
-import {
-  defaultReceivedMoneyRange,
-  exportReceivedMoneyReport,
-} from "../utils/receivedMoneyReport";
 
 const state = vi.hoisted(() => ({
-  branches: [
-    { id: 1, name: "Norte" },
-    { id: 2, name: "Sur" },
-  ],
-  excluded: [{ branchId: 3, branchName: "Centro" }] as {
-    branchId: number;
-    branchName: string;
-  }[],
-  branchesLoading: false,
   report: undefined as ReceivedMoneyReport | undefined,
   isLoading: false,
   isError: false,
@@ -28,51 +15,17 @@ const state = vi.hoisted(() => ({
   queryArgs: [] as unknown[][],
 }));
 
-vi.mock("@/features/branches/branch/reportBranches.queries", () => ({
-  useReportBranches: () => ({
-    branches: state.branches,
-    excluded: state.excluded,
-    isLoading: state.branchesLoading,
-  }),
-}));
-
-vi.mock(
-  "@/features/branches/cash-receipts/api/cashReceipts.queries",
-  () => ({
-    useReceivedMoneyReport: (...args: unknown[]) => {
-      state.queryArgs.push(args);
-      return {
-        data: state.report,
-        isLoading: state.isLoading,
-        isError: state.isError,
-        isFetching: state.isFetching,
-        refetch: state.refetch,
-      };
-    },
-  }),
-);
-
-vi.mock("@/components/BranchMultiSelect", () => ({
-  default: ({
-    branches,
-    selected,
-    onChange,
-  }: {
-    branches: { id: number; name: string }[];
-    selected: number[];
-    onChange: (ids: number[]) => void;
-  }) => (
-    <div>
-      <span data-testid="selected-branches">{selected.join(",")}</span>
-      <span data-testid="branch-count">{branches.length}</span>
-      <button type="button" onClick={() => onChange([1])}>
-        pick-branch
-      </button>
-      <button type="button" onClick={() => onChange([])}>
-        clear-branches
-      </button>
-    </div>
-  ),
+vi.mock("../api/cashReceipts.queries", () => ({
+  useReceivedMoneyReport: (...args: unknown[]) => {
+    state.queryArgs.push(args);
+    return {
+      data: state.report,
+      isLoading: state.isLoading,
+      isError: state.isError,
+      isFetching: state.isFetching,
+      refetch: state.refetch,
+    };
+  },
 }));
 
 vi.mock("@/components/DateRangeControls", () => ({
@@ -94,8 +47,8 @@ vi.mock("@/components/DateRangeControls", () => ({
           type="button"
           onClick={() =>
             onChange({
-              start: new Date(2026, 11, 1),
-              end: new Date(2026, 11, 7),
+              start: new Date(2026, 11, 10),
+              end: new Date(2026, 11, 16),
             })
           }
         >
@@ -127,7 +80,7 @@ const baseReport: ReceivedMoneyReport = {
       branchName: "Norte",
       periodStart: "2026-11-24",
       periodEnd: "2026-11-30",
-      receivedDates: ["2026-12-01", "2026-12-03"],
+      receivedDates: ["2026-12-01", "2026-12-03", "2026-12-05"],
       receivedTotal: 1300,
       hasBreakdown: true,
       amounts: [
@@ -176,6 +129,7 @@ const sinPolloReport: ReceivedMoneyReport = {
           receivedCash: 100,
         },
       ],
+      receivedDates: ["2026-12-01"],
     },
   ],
   totalReceived: 300,
@@ -185,27 +139,31 @@ const sinPolloReport: ReceivedMoneyReport = {
   ],
 };
 
-const LocationProbe = () => {
-  const location = useLocation();
-  return <div data-testid="location-search">{location.search}</div>;
+interface SectionProps {
+  branchIds: number[];
+  branchesLoading: boolean;
+  dates: { start: Date; end: Date };
+  onDatesChange: (range: { start: Date; end: Date }) => void;
+  excludeChicken: boolean;
+  onExcludeChickenChange: (excludeChicken: boolean) => void;
+}
+
+const renderSection = (overrides: Partial<SectionProps> = {}) => {
+  const props: SectionProps = {
+    branchIds: [1, 2],
+    branchesLoading: false,
+    dates: { start: new Date(2026, 11, 1), end: new Date(2026, 11, 7) },
+    onDatesChange: vi.fn(),
+    excludeChicken: false,
+    onExcludeChickenChange: vi.fn(),
+    ...overrides,
+  };
+  const utils = render(<ReceivedMoneyReportSection {...props} />);
+  return { ...utils, props };
 };
 
-const renderPage = (entry = "/business/sucursales/reports?tab=dinero-recibido") =>
-  render(
-    <MemoryRouter initialEntries={[entry]}>
-      <ReceivedMoneyReportPage />
-      <LocationProbe />
-    </MemoryRouter>,
-  );
-
-describe("ReceivedMoneyReportPage", () => {
+describe("ReceivedMoneyReportSection", () => {
   beforeEach(() => {
-    state.branches = [
-      { id: 1, name: "Norte" },
-      { id: 2, name: "Sur" },
-    ];
-    state.excluded = [{ branchId: 3, branchName: "Centro" }];
-    state.branchesLoading = false;
     state.report = baseReport;
     state.isLoading = false;
     state.isError = false;
@@ -215,22 +173,24 @@ describe("ReceivedMoneyReportPage", () => {
     vi.mocked(exportReceivedMoneyReport).mockClear();
   });
 
-  it("renders the report with dynamic units, missing breakdown and totals", () => {
-    renderPage();
+  it("renders the report with tooltips, compact dates, totals and export", () => {
+    renderSection();
 
-    const expectedRange = defaultReceivedMoneyRange();
     expect(state.queryArgs[0]).toEqual([
       [1, 2],
-      toLocalDateString(expectedRange.start),
-      toLocalDateString(expectedRange.end),
+      "2026-12-01",
+      "2026-12-07",
       false,
     ]);
     expect(
       screen.getByRole("heading", { name: "Dinero recibido" }),
     ).toBeTruthy();
-    expect(
-      screen.getByText(/1 sucursal excluida del análisis/),
-    ).toBeTruthy();
+    expect(screen.getByLabelText("Dinero recibido")).toBeTruthy();
+    expect(screen.getByLabelText("Fecha de recepción")).toBeTruthy();
+    expect(screen.getByLabelText("Reporte sin pollo")).toBeTruthy();
+    expect(screen.getByLabelText("Cuentas desde y hasta")).toBeTruthy();
+    expect(screen.getByLabelText("Fechas de recepción")).toBeTruthy();
+    expect(screen.getByLabelText("Total recibido y desglose")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Pollo" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Huevo" })).toBeTruthy();
     expect(
@@ -244,21 +204,26 @@ describe("ReceivedMoneyReportPage", () => {
     expect(screen.getByText(formatMXN(1300))).toBeTruthy();
     expect(screen.getByText(formatMXN(500))).toBeTruthy();
     expect(screen.getByText(formatMXN(1800))).toBeTruthy();
-    expect(
-      screen.getByText(
-        `${formatHumanDate("2026-12-01")}, ${formatHumanDate("2026-12-03")}`,
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(formatHumanDate("2026-12-01"))).toBeTruthy();
     expect(screen.getByText(formatHumanDate("2026-12-02"))).toBeTruthy();
-    expect(
-      screen.getAllByText(formatHumanDate("2026-11-24")).length,
-    ).toBeGreaterThan(0);
+    expect(screen.queryByText(formatHumanDate("2026-12-03"))).toBeNull();
     expect(screen.getByText("Sin desglose")).toBeTruthy();
     expect(screen.getAllByText("—")).toHaveLength(3);
     expect(screen.getByText("Total")).toBeTruthy();
     expect(
-      screen.getByText(/Las celdas con — indican recepciones sin desglose/),
-    ).toBeTruthy();
+      screen.getAllByText(/Las celdas con — indican recepciones sin desglose/)
+        .length,
+    ).toBeGreaterThan(0);
+
+    const compactButton = screen.getByRole("button", {
+      name: /Ver las 3 fechas de recepción/,
+    });
+    expect(compactButton.textContent).toBe("+2");
+    fireEvent.click(compactButton);
+    const tooltip = screen.getByTestId("received-dates-tooltip");
+    expect(within(tooltip).getByText(formatHumanDate("2026-12-01"))).toBeTruthy();
+    expect(within(tooltip).getByText(formatHumanDate("2026-12-03"))).toBeTruthy();
+    expect(within(tooltip).getByText(formatHumanDate("2026-12-05"))).toBeTruthy();
 
     const exportButton = screen.getByRole("button", {
       name: /Exportar Excel/,
@@ -268,79 +233,124 @@ describe("ReceivedMoneyReportPage", () => {
     expect(exportReceivedMoneyReport).toHaveBeenCalledWith(baseReport);
   });
 
-  it("applies scope params from the URL and shows sin pollo mode", async () => {
-    state.report = sinPolloReport;
-    renderPage(
-      "/business/sucursales/reports?tab=dinero-recibido&branches=1&start=2026-12-01&end=2026-12-07&excludeChicken=1",
-    );
+  it("opens and closes the dates tooltip from hover, focus, click and outside interactions", () => {
+    renderSection();
+    const button = screen.getByRole("button", {
+      name: /Ver las 3 fechas de recepción/,
+    });
 
-    await waitFor(() =>
-      expect(state.queryArgs[state.queryArgs.length - 1]).toEqual([
-        [1],
-        "2026-12-01",
-        "2026-12-07",
-        true,
-      ]),
-    );
-    expect(screen.getByTestId("date-range").textContent).toBe(
-      "2026-12-01..2026-12-07",
-    );
-    expect(screen.getByTestId("selected-branches").textContent).toBe("1");
+    fireEvent.mouseEnter(button);
+    expect(screen.getByTestId("received-dates-tooltip").style.top).toBe("6px");
+    fireEvent.mouseLeave(button);
+    expect(screen.queryByTestId("received-dates-tooltip")).toBeNull();
+
+    fireEvent.focus(button);
+    expect(screen.getByTestId("received-dates-tooltip").style.top).toBe("6px");
+    fireEvent.blur(button);
+    expect(screen.queryByTestId("received-dates-tooltip")).toBeNull();
+
+    fireEvent.click(button);
+    expect(screen.getByTestId("received-dates-tooltip")).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByTestId("received-dates-tooltip")).toBeNull();
+
+    fireEvent.click(button);
+    fireEvent.scroll(window);
+    expect(screen.queryByTestId("received-dates-tooltip")).toBeNull();
+
+    fireEvent.click(button);
+    fireEvent(window, new Event("resize"));
+    expect(screen.queryByTestId("received-dates-tooltip")).toBeNull();
+  });
+
+  it("positions the dates tooltip above when there is no room below", () => {
+    renderSection();
+    const button = screen.getByRole("button", {
+      name: /Ver las 3 fechas de recepción/,
+    });
+    vi.spyOn(button, "getBoundingClientRect").mockReturnValue({
+      left: 900,
+      right: 920,
+      top: 680,
+      bottom: 700,
+      width: 20,
+      height: 20,
+      x: 900,
+      y: 680,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    fireEvent.click(button);
+
+    const tooltip = screen.getByTestId("received-dates-tooltip");
+    expect(tooltip.style.bottom).not.toBe("");
+    expect(tooltip.style.left).toBe("760px");
+  });
+
+  it("shows a dash when a row has no reception dates", () => {
+    state.report = {
+      ...baseReport,
+      rows: [
+        {
+          ...baseReport.rows[0],
+          receivedDates: [],
+        },
+      ],
+    };
+    renderSection();
+
+    expect(screen.getByText("—")).toBeTruthy();
+  });
+
+  it("shows partial breakdown and missing total defaults", () => {
+    state.report = {
+      ...baseReport,
+      rows: [
+        {
+          ...baseReport.rows[0],
+          receivedTotal: 1500,
+        },
+      ],
+      totalReceived: 1500,
+      totalsByBusinessUnit: [],
+    };
+    renderSection();
+
+    expect(screen.getByText("Desglose parcial")).toBeTruthy();
+    expect(screen.queryByText("Sin desglose")).toBeNull();
+    expect(screen.getAllByText(formatMXN(0))).toHaveLength(3);
+    expect(screen.getAllByText(formatMXN(1500)).length).toBeGreaterThan(0);
+  });
+
+  it("calls date and sin pollo callbacks and shows sin pollo state", () => {
+    const { props } = renderSection();
+    fireEvent.click(screen.getByRole("button", { name: "pick-dates" }));
+    expect(props.onDatesChange).toHaveBeenCalledWith({
+      start: new Date(2026, 11, 10),
+      end: new Date(2026, 11, 16),
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sin pollo" }));
+    expect(props.onExcludeChickenChange).toHaveBeenCalledWith(true);
+  });
+
+  it("shows sin pollo mode with its callbacks and footnote", () => {
+    state.report = sinPolloReport;
+    const { props } = renderSection({ excludeChicken: true });
+
+    expect(screen.getAllByText("Sin pollo").length).toBeGreaterThan(0);
     expect(
       (screen.getByRole("checkbox", { name: "Sin pollo" }) as HTMLInputElement)
         .checked,
     ).toBe(true);
-    expect(screen.queryByRole("columnheader", { name: "Pollo" })).toBeNull();
-    expect(screen.getAllByText("Sin pollo").length).toBeGreaterThan(0);
     expect(
       screen.getByText(/En el reporte sin pollo se excluye la columna POLLO/),
     ).toBeTruthy();
-    expect(screen.getAllByText(formatMXN(300)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("columnheader", { name: "Pollo" })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sin pollo" }));
+    expect(props.onExcludeChickenChange).toHaveBeenCalledWith(false);
   });
 
-  it("updates the URL and query when branches, dates and sin pollo change", () => {
-    renderPage();
-
-    fireEvent.click(screen.getByRole("button", { name: "pick-branch" }));
-    fireEvent.click(screen.getByRole("button", { name: "pick-dates" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Sin pollo" }));
-
-    let search = screen.getByTestId("location-search").textContent ?? "";
-    expect(search).toContain("branches=1");
-    expect(search).toContain("start=2026-12-01");
-    expect(search).toContain("end=2026-12-07");
-    expect(search).toContain("excludeChicken=1");
-    expect(search).toContain("tab=dinero-recibido");
-    expect(state.queryArgs[state.queryArgs.length - 1]).toEqual([
-      [1],
-      "2026-12-01",
-      "2026-12-07",
-      true,
-    ]);
-
-    fireEvent.click(screen.getByRole("button", { name: "clear-branches" }));
-    expect(state.queryArgs[state.queryArgs.length - 1]).toEqual([
-      [1, 2],
-      "2026-12-01",
-      "2026-12-07",
-      true,
-    ]);
-    search = screen.getByTestId("location-search").textContent ?? "";
-    expect(search).not.toContain("branches=");
-
-    fireEvent.click(screen.getByRole("checkbox", { name: "Sin pollo" }));
-    expect(state.queryArgs[state.queryArgs.length - 1]).toEqual([
-      [1, 2],
-      "2026-12-01",
-      "2026-12-07",
-      false,
-    ]);
-    expect(screen.getByTestId("location-search").textContent).not.toContain(
-      "excludeChicken=1",
-    );
-  });
-
-  it("shows the omitted receipts notice, singular and plural, and the empty state", () => {
+  it("shows omitted notices, singular and plural, and the empty state", () => {
     state.report = {
       ...sinPolloReport,
       rows: [],
@@ -349,7 +359,7 @@ describe("ReceivedMoneyReportPage", () => {
       omittedNoBreakdownReceipts: 2,
       omittedNoBreakdownTotal: 700,
     };
-    const first = renderPage();
+    const first = renderSection({ excludeChicken: true });
 
     expect(
       screen.getByText(/Se omitieron 2 recepciones sin desglose que incluyen pollo/),
@@ -369,7 +379,7 @@ describe("ReceivedMoneyReportPage", () => {
       omittedNoBreakdownReceipts: 1,
       omittedNoBreakdownTotal: 500,
     };
-    renderPage();
+    renderSection({ excludeChicken: true });
 
     expect(
       screen.getByText(/Se omitieron 1 recepción sin desglose que incluyen pollo/),
@@ -382,33 +392,26 @@ describe("ReceivedMoneyReportPage", () => {
   });
 
   it("handles branch loading, no branches, report loading and errors", () => {
-    state.branchesLoading = true;
-    const first = renderPage();
-    expect(screen.queryByTestId("selected-branches")).toBeNull();
+    const first = renderSection({ branchesLoading: true });
+    expect(screen.queryByText("Fecha de recepción")).toBeNull();
     first.unmount();
 
-    state.branchesLoading = false;
-    state.branches = [];
-    const second = renderPage();
+    const second = renderSection({ branchIds: [] });
     expect(
       screen.getByText("No hay sucursales disponibles para analizar."),
     ).toBeTruthy();
     second.unmount();
 
-    state.branches = [
-      { id: 1, name: "Norte" },
-      { id: 2, name: "Sur" },
-    ];
     state.isLoading = true;
     state.report = undefined;
-    const third = renderPage();
-    expect(screen.getByTestId("selected-branches")).toBeTruthy();
+    const third = renderSection();
+    expect(screen.getByRole("button", { name: /Exportar Excel/ })).toBeTruthy();
     expect(screen.queryByText("Sin desglose")).toBeNull();
     third.unmount();
 
     state.isLoading = false;
     state.isError = true;
-    renderPage();
+    renderSection();
     expect(
       screen.getByText("No se pudo cargar el dinero recibido."),
     ).toBeTruthy();
@@ -418,7 +421,7 @@ describe("ReceivedMoneyReportPage", () => {
 
   it("shows an updating indicator while refreshing", () => {
     state.isFetching = true;
-    renderPage();
+    renderSection();
 
     expect(
       screen.getByRole("status", { name: "Actualizando reporte" }),
@@ -427,31 +430,5 @@ describe("ReceivedMoneyReportPage", () => {
       (screen.getByRole("button", { name: /Exportar Excel/ }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
-  });
-
-  it("labels a branch with some missing breakdowns as partial", () => {
-    state.report = {
-      ...baseReport,
-      rows: [
-        {
-          ...baseReport.rows[0],
-          receivedTotal: 1500,
-        },
-      ],
-      totalReceived: 1500,
-    };
-    renderPage();
-
-    expect(screen.getByText("Desglose parcial")).toBeTruthy();
-    expect(screen.queryByText("Sin desglose")).toBeNull();
-    expect(screen.getAllByText(formatMXN(1500)).length).toBeGreaterThan(0);
-  });
-
-  it("defaults missing unit totals to zero in the total row", () => {
-    state.report = { ...baseReport, totalsByBusinessUnit: [] };
-    renderPage();
-
-    expect(screen.getAllByText(formatMXN(0))).toHaveLength(3);
-    expect(screen.getByText(formatMXN(1800))).toBeTruthy();
   });
 });

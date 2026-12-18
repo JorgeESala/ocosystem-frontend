@@ -147,12 +147,6 @@ export const REPORTS_SECTIONS: HelpSection[] = [
       "Sirve para ver rápido qué productos importan más. Se ordenan de mayor a menor venta: la clase A son los que juntos hacen el 80% de la venta (productos clave), la B los que llevan el acumulado al 95% (venta media) y la C el resto (baja rotación). Ejemplo: si con 5 productos ya cubres el 80% del periodo, esos 5 son A; los siguientes que llegan al 95% son B; el resto, C. Se calcula con todo el catálogo del periodo, sin Merma ni Matados, y no cambia al buscar ni al paginar: solo cambia si ocultas pollo o huevo en Ocultar en tops.",
   },
   {
-    id: "dinero-recibido",
-    title: "Reporte de dinero recibido",
-    content:
-      "En Reportes › Dinero recibido el filtro es por fecha de recepción: muestra el dinero que llegó en ese rango, aunque el periodo de cuentas que cubre sea anterior. Hay una fila por sucursal: si en el rango hay varias recepciones de la misma sucursal, los montos se suman, Cuentas desde y Cuentas hasta abarcan del primer al último periodo y Recibido el lista todas las fechas de recepción. Las columnas por unidad de negocio salen del desglose recibido capturado al registrar la recepción; si falta en una o más recepciones, las celdas muestran — y la fila indica Sin desglose o Desglose parcial, pero el monto recibido siempre está incluido en Total recibido. La casilla Sin pollo quita la columna POLLO y su monto del total; las recepciones sin desglose que incluyen pollo se omiten y se avisa cuántas fueron. La exportación a Excel lleva las mismas columnas, totales, notas y el nombre del archivo indica si es sin pollo.",
-  },
-  {
     id: "periodos",
     title: "Comparación de periodos",
     content:

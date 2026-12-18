@@ -1,9 +1,9 @@
 import { addDays, startOfDay } from "date-fns";
 import * as XLSX from "xlsx";
-import type { ReceivedMoneyReport } from "@/features/branches/cash-receipts/types";
+import { appendSheet, type SheetSpec } from "@/features/branches/reports/utils/reportExcel";
 import type { DateRange } from "@/utils/dateRangePresets";
 import { formatMXN } from "@/utils/moneyNumbers";
-import { appendSheet, type SheetSpec } from "./reportExcel";
+import type { ReceivedMoneyReport } from "../types";
 
 export const defaultReceivedMoneyRange = (
   now: Date = new Date(),
