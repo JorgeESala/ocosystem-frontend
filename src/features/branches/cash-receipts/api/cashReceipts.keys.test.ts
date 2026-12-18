@@ -30,4 +30,22 @@ describe("cashReceiptKeys", () => {
       "",
     ]);
   });
+
+  it("includes dates and the chicken flag in the received report key", () => {
+    expect(
+      cashReceiptKeys.receivedReport(
+        [1, 2],
+        "2026-12-01",
+        "2026-12-07",
+        true,
+      ),
+    ).toEqual([
+      "branch-cash-receipts",
+      "received-report",
+      "1,2",
+      "2026-12-01",
+      "2026-12-07",
+      "true",
+    ]);
+  });
 });

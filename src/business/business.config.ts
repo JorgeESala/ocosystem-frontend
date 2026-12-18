@@ -65,6 +65,12 @@ const BRANCHES_MENU = [
     group: "Operación",
   },
   {
+    to: "existencias",
+    label: "Existencias",
+    icon: FaEgg,
+    group: "Operación",
+  },
+  {
     to: "productos",
     label: "Productos",
     icon: FaTags,

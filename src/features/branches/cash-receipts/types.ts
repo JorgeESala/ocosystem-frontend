@@ -66,6 +66,46 @@ export interface BusinessUnitPending {
   expectedCash: number;
 }
 
+export interface ReceivedMoneyBusinessUnit {
+  businessUnitId: number | null;
+  businessUnitName: string;
+}
+
+export interface ReceivedMoneyLine {
+  businessUnitId: number | null;
+  businessUnitName: string;
+  receivedCash: number;
+}
+
+export interface ReceivedMoneyBusinessUnitTotal {
+  businessUnitId: number | null;
+  businessUnitName: string;
+  receivedCash: number;
+}
+
+export interface ReceivedMoneyReportRow {
+  branchId: number;
+  branchName: string;
+  periodStart: string;
+  periodEnd: string;
+  receivedDates: string[];
+  receivedTotal: number;
+  hasBreakdown: boolean;
+  amounts: ReceivedMoneyLine[];
+}
+
+export interface ReceivedMoneyReport {
+  from: string;
+  to: string;
+  excludeChicken: boolean;
+  businessUnits: ReceivedMoneyBusinessUnit[];
+  rows: ReceivedMoneyReportRow[];
+  totalReceived: number;
+  totalsByBusinessUnit: ReceivedMoneyBusinessUnitTotal[];
+  omittedNoBreakdownReceipts: number;
+  omittedNoBreakdownTotal: number;
+}
+
 export interface CashReceiptPreview {
   branchId: number;
   branchName: string;

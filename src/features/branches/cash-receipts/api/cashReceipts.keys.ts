@@ -32,6 +32,20 @@ export const cashReceiptKeys = {
       status,
     ] as const,
   detail: (id: number) => [...cashReceiptKeys.all, "detail", id] as const,
+  receivedReport: (
+    branchIds: number[],
+    from: string,
+    to: string,
+    excludeChicken: boolean,
+  ) =>
+    [
+      ...cashReceiptKeys.all,
+      "received-report",
+      branchIds.join(","),
+      from,
+      to,
+      String(excludeChicken),
+    ] as const,
   settings: (branchIds: number[]) =>
     [...cashReceiptKeys.all, "settings", branchIds.join(",")] as const,
 };
