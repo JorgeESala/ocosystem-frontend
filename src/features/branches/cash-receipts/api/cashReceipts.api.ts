@@ -7,6 +7,7 @@ import type {
   CashReceiptSettings,
   CreateCashReceiptRequest,
   PendingCashReceipts,
+  ReceivedMoneyReport,
   UpdateCashReceiptSettingsRequest,
 } from "../types";
 
@@ -30,6 +31,23 @@ export const cashReceiptsApi = {
     if (expectedTo) params.set("expectedTo", expectedTo);
     const { data } = await http.get<PendingCashReceipts>(
       `${API}/pending?${params.toString()}`,
+    );
+    return data;
+  },
+
+  receivedMoneyReport: async (
+    branchIds: number[],
+    from: string,
+    to: string,
+    excludeChicken: boolean,
+  ): Promise<ReceivedMoneyReport> => {
+    const params = new URLSearchParams();
+    appendMany(params, "branchIds", branchIds);
+    params.set("from", from);
+    params.set("to", to);
+    params.set("excludeChicken", String(excludeChicken));
+    const { data } = await http.get<ReceivedMoneyReport>(
+      `${API}/received-report?${params.toString()}`,
     );
     return data;
   },

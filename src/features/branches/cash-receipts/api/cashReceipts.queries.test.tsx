@@ -11,6 +11,7 @@ import {
   useCashReceiptsList,
   useCreateCashReceipt,
   usePendingCashReceipts,
+  useReceivedMoneyReport,
   useUpdateCashReceiptSettings,
   useVoidCashReceipt,
 } from "./cashReceipts.queries";
@@ -18,6 +19,7 @@ import {
 vi.mock("./cashReceipts.api", () => ({
   cashReceiptsApi: {
     pending: vi.fn(async () => ({ branches: [] })),
+    receivedMoneyReport: vi.fn(async () => ({ rows: [] })),
     preview: vi.fn(async () => ({ branchId: 1 })),
     list: vi.fn(async () => []),
     detail: vi.fn(async () => ({ id: 1 })),
@@ -94,6 +96,30 @@ describe("cash receipt queries", () => {
 
     renderHook(() => useCashReceiptSettings([1]), options);
     await waitFor(() => expect(cashReceiptsApi.settings).toHaveBeenCalled());
+  });
+
+  it("loads the received money report with its filters", async () => {
+    const qc = newQueryClient();
+    const options = { wrapper: wrapper(qc) };
+
+    renderHook(
+      () =>
+        useReceivedMoneyReport(
+          [1, 2],
+          "2026-12-01",
+          "2026-12-07",
+          true,
+        ),
+      options,
+    );
+    await waitFor(() =>
+      expect(cashReceiptsApi.receivedMoneyReport).toHaveBeenCalledWith(
+        [1, 2],
+        "2026-12-01",
+        "2026-12-07",
+        true,
+      ),
+    );
   });
 
   it("runs create, void and settings mutations", async () => {
