@@ -48,6 +48,17 @@ const amountForUnit = (
     ?.receivedCash;
 };
 
+const breakdownLabel = (row: ReceivedMoneyReportRow): string | null => {
+  if (!row.hasBreakdown || row.amounts.length === 0) {
+    return "Sin desglose";
+  }
+  const captured = row.amounts.reduce(
+    (sum, amount) => sum + amount.receivedCash,
+    0,
+  );
+  return row.receivedTotal - captured > 0.01 ? "Desglose parcial" : null;
+};
+
 export default function ReceivedMoneyReportPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const {
@@ -298,47 +309,50 @@ export default function ReceivedMoneyReportPage() {
                         </TableRow>
                       </TableHead>
                       <TableBody className="divide-y divide-gray-800">
-                        {report.rows.map((row) => (
-                          <TableRow
-                            key={`${row.branchId}-${row.periodStart}-${row.periodEnd}-${row.receivedDate}`}
-                          >
-                            <TableCell className="font-medium text-slate-100">
-                              {row.branchName}
-                            </TableCell>
-                            {businessUnits.map((unit) => {
-                              const amount = amountForUnit(row, unit);
-                              return (
-                                <TableCell
-                                  key={`${receivedMoneyUnitKey(unit)}-${row.branchId}-${row.periodStart}-${row.receivedDate}`}
-                                  className="text-right font-mono text-gray-300"
-                                >
-                                  {amount == null ? "—" : formatMXN(amount)}
-                                </TableCell>
-                              );
-                            })}
-                            <TableCell className="text-right">
-                              <div className="flex flex-col items-end">
-                                <span className="font-mono font-semibold text-white">
-                                  {formatMXN(row.receivedTotal)}
-                                </span>
-                                {!row.hasBreakdown && (
-                                  <span className="text-[10px] font-medium tracking-wide text-amber-300 uppercase">
-                                    Sin desglose
+                        {report.rows.map((row) => {
+                          const label = breakdownLabel(row);
+                          return (
+                            <TableRow key={row.branchId}>
+                              <TableCell className="font-medium text-slate-100">
+                                {row.branchName}
+                              </TableCell>
+                              {businessUnits.map((unit) => {
+                                const amount = amountForUnit(row, unit);
+                                return (
+                                  <TableCell
+                                    key={`${receivedMoneyUnitKey(unit)}-${row.branchId}`}
+                                    className="text-right font-mono text-gray-300"
+                                  >
+                                    {amount == null ? "—" : formatMXN(amount)}
+                                  </TableCell>
+                                );
+                              })}
+                              <TableCell className="text-right">
+                                <div className="flex flex-col items-end">
+                                  <span className="font-mono font-semibold text-white">
+                                    {formatMXN(row.receivedTotal)}
                                   </span>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap text-gray-300">
-                              {formatHumanDate(row.periodStart)}
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap text-gray-300">
-                              {formatHumanDate(row.periodEnd)}
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap text-gray-300">
-                              {formatHumanDate(row.receivedDate)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                                  {label && (
+                                    <span className="text-[10px] font-medium tracking-wide text-amber-300 uppercase">
+                                      {label}
+                                    </span>
+                                  )}
+                                </div>
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap text-gray-300">
+                                {formatHumanDate(row.periodStart)}
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap text-gray-300">
+                                {formatHumanDate(row.periodEnd)}
+                              </TableCell>
+                              <TableCell className="text-gray-300">
+                                {row.receivedDates
+                                  .map((date) => formatHumanDate(date))
+                                  .join(", ")}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
                         <TableRow className="bg-gray-900/80">
                           <TableCell className="font-semibold text-white">
                             Total
@@ -363,10 +377,12 @@ export default function ReceivedMoneyReportPage() {
                     </Table>
                   </div>
                   <p className="mt-3 text-[11px] text-gray-500">
-                    Las celdas con — indican recepciones sin desglose por unidad
-                    de negocio; su monto sí está incluido en Total recibido. El
-                    filtro usa la fecha de recepción; Cuentas desde y Cuentas
-                    hasta son el periodo que cubre ese dinero.
+                    Las celdas con — indican recepciones sin desglose o
+                    desglose parcial por unidad de negocio; su monto sí está
+                    incluido en Total recibido. Hay una fila por sucursal:
+                    Cuentas desde y Cuentas hasta abarcan del primer al último
+                    periodo y Recibido el lista todas las fechas de recepción.
+                    El filtro usa la fecha de recepción.
                     {excludeChicken
                       ? " En el reporte sin pollo se excluye la columna POLLO y su monto del total."
                       : ""}

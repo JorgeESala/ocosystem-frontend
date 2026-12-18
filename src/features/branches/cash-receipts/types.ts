@@ -88,7 +88,7 @@ export interface ReceivedMoneyReportRow {
   branchName: string;
   periodStart: string;
   periodEnd: string;
-  receivedDate: string;
+  receivedDates: string[];
   receivedTotal: number;
   hasBreakdown: boolean;
   amounts: ReceivedMoneyLine[];

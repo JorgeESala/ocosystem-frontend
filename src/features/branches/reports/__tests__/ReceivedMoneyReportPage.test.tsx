@@ -127,7 +127,7 @@ const baseReport: ReceivedMoneyReport = {
       branchName: "Norte",
       periodStart: "2026-11-24",
       periodEnd: "2026-11-30",
-      receivedDate: "2026-12-01",
+      receivedDates: ["2026-12-01", "2026-12-03"],
       receivedTotal: 1300,
       hasBreakdown: true,
       amounts: [
@@ -141,7 +141,7 @@ const baseReport: ReceivedMoneyReport = {
       branchName: "Sur",
       periodStart: "2026-11-24",
       periodEnd: "2026-11-30",
-      receivedDate: "2026-12-02",
+      receivedDates: ["2026-12-02"],
       receivedTotal: 500,
       hasBreakdown: false,
       amounts: [],
@@ -244,7 +244,12 @@ describe("ReceivedMoneyReportPage", () => {
     expect(screen.getByText(formatMXN(1300))).toBeTruthy();
     expect(screen.getByText(formatMXN(500))).toBeTruthy();
     expect(screen.getByText(formatMXN(1800))).toBeTruthy();
-    expect(screen.getByText(formatHumanDate("2026-12-01"))).toBeTruthy();
+    expect(
+      screen.getByText(
+        `${formatHumanDate("2026-12-01")}, ${formatHumanDate("2026-12-03")}`,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(formatHumanDate("2026-12-02"))).toBeTruthy();
     expect(
       screen.getAllByText(formatHumanDate("2026-11-24")).length,
     ).toBeGreaterThan(0);
@@ -422,6 +427,24 @@ describe("ReceivedMoneyReportPage", () => {
       (screen.getByRole("button", { name: /Exportar Excel/ }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+
+  it("labels a branch with some missing breakdowns as partial", () => {
+    state.report = {
+      ...baseReport,
+      rows: [
+        {
+          ...baseReport.rows[0],
+          receivedTotal: 1500,
+        },
+      ],
+      totalReceived: 1500,
+    };
+    renderPage();
+
+    expect(screen.getByText("Desglose parcial")).toBeTruthy();
+    expect(screen.queryByText("Sin desglose")).toBeNull();
+    expect(screen.getAllByText(formatMXN(1500)).length).toBeGreaterThan(0);
   });
 
   it("defaults missing unit totals to zero in the total row", () => {

@@ -69,7 +69,7 @@ export const receivedMoneySheet = (
         row.receivedTotal,
         formatReportDate(row.periodStart),
         formatReportDate(row.periodEnd),
-        formatReportDate(row.receivedDate),
+        row.receivedDates.map(formatReportDate).join(", "),
       ];
     }),
     [
@@ -87,7 +87,10 @@ export const receivedMoneySheet = (
       `Filtrado por fecha de recepción: ${formatReportDate(report.from)} al ${formatReportDate(report.to)}.`,
     ],
     [
-      "Las celdas vacías indican recepciones sin desglose por unidad de negocio; su monto está incluido en Total recibido.",
+      "Una fila por sucursal: si hay varias recepciones en el rango, los montos se suman y el periodo y las fechas se combinan.",
+    ],
+    [
+      "Las celdas vacías indican recepciones sin desglose o desglose parcial por unidad de negocio; su monto está incluido en Total recibido.",
     ],
   ];
   if (report.excludeChicken) {
@@ -111,7 +114,7 @@ export const receivedMoneySheet = (
       { wch: 16 },
       { wch: 14 },
       { wch: 14 },
-      { wch: 13 },
+      { wch: 28 },
     ],
   };
 };
