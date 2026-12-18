@@ -34,7 +34,7 @@ const baseReport: ReceivedMoneyReport = {
       branchName: "Norte",
       periodStart: "2026-11-24",
       periodEnd: "2026-11-30",
-      receivedDate: "2026-12-01",
+      receivedDates: ["2026-12-01", "2026-12-03"],
       receivedTotal: 1300,
       hasBreakdown: true,
       amounts: [
@@ -48,7 +48,7 @@ const baseReport: ReceivedMoneyReport = {
       branchName: "Sur",
       periodStart: "2026-11-24",
       periodEnd: "2026-11-30",
-      receivedDate: "2026-12-02",
+      receivedDates: ["2026-12-02"],
       receivedTotal: 500,
       hasBreakdown: false,
       amounts: [],
@@ -105,7 +105,7 @@ describe("receivedMoneyReport utilities", () => {
       1300,
       "24/11/2026",
       "30/11/2026",
-      "01/12/2026",
+      "01/12/2026, 03/12/2026",
     ]);
     expect(sheet.rows[2]).toEqual([
       "Sur",
@@ -131,7 +131,10 @@ describe("receivedMoneyReport utilities", () => {
       "Filtrado por fecha de recepción: 01/12/2026 al 07/12/2026.",
     ]);
     expect(sheet.rows[6]).toEqual([
-      "Las celdas vacías indican recepciones sin desglose por unidad de negocio; su monto está incluido en Total recibido.",
+      "Una fila por sucursal: si hay varias recepciones en el rango, los montos se suman y el periodo y las fechas se combinan.",
+    ]);
+    expect(sheet.rows[7]).toEqual([
+      "Las celdas vacías indican recepciones sin desglose o desglose parcial por unidad de negocio; su monto está incluido en Total recibido.",
     ]);
     expect(sheet.cols).toHaveLength(8);
   });
