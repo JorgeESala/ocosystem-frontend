@@ -329,6 +329,63 @@ describe("ClientMonthlyReport payment cancellation", () => {
     expect(screen.getByText("+$500.00")).toBeInTheDocument();
   });
 
+  it("hides zero-value synthetic cargo rows from the list and PDF export", () => {
+    mocks.useClientStatementSummary.mockReturnValue({
+      data: {
+        debtorEntityId: 3,
+        from: "2026-09-01",
+        to: "2026-09-30",
+        openingBalance: 1000,
+        totalCharges: 0,
+        totalPayments: 600,
+        closingBalance: 400,
+        movements: [
+          {
+            accountsPayableId: 11,
+            creditorEntityId: 2,
+            movementDate: "2026-09-01",
+            movementType: "CHARGE",
+            balanceBefore: 0,
+            amount: 0,
+            balanceAfter: 0,
+            folio: null,
+            note: null,
+            paymentId: null,
+            paymentStatus: null,
+          },
+          paymentMovement,
+        ],
+        payments: [],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { onExportPdf } = renderReport();
+
+    expect(screen.queryByText("Cargo")).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Saldo total después:/)).toHaveLength(1);
+    expect(
+      screen.getByText(/Saldo total después: \$400\.00/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("-$600.00")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Exportar PDF" }));
+
+    expect(onExportPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        movements: [
+          expect.objectContaining({
+            movementType: "PAYMENT",
+            amount: 600,
+          }),
+        ],
+      }),
+    );
+  });
+
   it("marks cancelled payments without a cancel action", () => {
     mocks.useClientStatementSummary.mockReturnValue({
       data: summaryWith({ ...paymentMovement, paymentStatus: "CANCELLED" }),

@@ -31,11 +31,14 @@ export const buildStatementMovementTotals = (
   openingBalance: number,
 ): StatementMovementTotal[] => {
   let running = roundMoney(openingBalance);
-  return movements.map((movement) => {
+  const rows: StatementMovementTotal[] = [];
+  for (const movement of movements) {
     const effect = statementMovementEffect(movement);
+    if (movement.movementType === "CHARGE" && effect === 0) continue;
     running = roundMoney(running + effect);
-    return { movement, effect, totalAfter: running };
-  });
+    rows.push({ movement, effect, totalAfter: running });
+  }
+  return rows;
 };
 
 export const formatStatementMovementEffect = (effect: number): string => {
