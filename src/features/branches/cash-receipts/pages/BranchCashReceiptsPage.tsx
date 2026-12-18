@@ -48,13 +48,15 @@ import CashReceiptDetailModal from "../components/CashReceiptDetailModal";
 import CashReceiptSettingsModal from "../components/CashReceiptSettingsModal";
 import RegisterCashReceiptModal from "../components/RegisterCashReceiptModal";
 import ExpectedByUnitCard from "../components/ExpectedByUnitCard";
+import ReceivedMoneyReportSection from "../components/ReceivedMoneyReportSection";
+import { defaultReceivedMoneyRange } from "../utils/receivedMoneyReport";
 import {
   PendingDayBadge,
   ReceiptMethodBadge,
   ReceiptStatusBadge,
 } from "../components/CashReceiptBadges";
 
-type Tab = "pending" | "history";
+type Tab = "pending" | "history" | "received";
 
 const defaultHistoryFrom = () => {
   const date = new Date();
@@ -187,6 +189,10 @@ export default function BranchCashReceiptsPage() {
     initialExpectedRange.end,
   );
   const [expectedRangeTouched, setExpectedRangeTouched] = useState(false);
+  const [receivedDates, setReceivedDates] = useState(() =>
+    defaultReceivedMoneyRange(),
+  );
+  const [excludeChicken, setExcludeChicken] = useState(false);
 
   const effectiveBranchIds = useMemo(
     () =>
@@ -350,10 +356,16 @@ export default function BranchCashReceiptsPage() {
           >
             Historial
           </Button>
+          <Button
+            color={tab === "received" ? "blue" : "gray"}
+            onClick={() => setTab("received")}
+          >
+            Dinero recibido
+          </Button>
         </div>
       </div>
 
-      {pendingQuery.isError && (
+      {tab === "pending" && pendingQuery.isError && (
         <Alert color="failure">
           No se pudo cargar el dinero pendiente de las sucursales.
         </Alert>
@@ -639,6 +651,17 @@ export default function BranchCashReceiptsPage() {
             </div>
           )}
         </div>
+      )}
+
+      {tab === "received" && (
+        <ReceivedMoneyReportSection
+          branchIds={effectiveBranchIds}
+          branchesLoading={branchesLoading}
+          dates={receivedDates}
+          onDatesChange={setReceivedDates}
+          excludeChicken={excludeChicken}
+          onExcludeChickenChange={setExcludeChicken}
+        />
       )}
 
       <RegisterCashReceiptModal
