@@ -181,7 +181,7 @@ export const ClientMonthlyReport = ({
                 totalCharges: data.totalCharges,
                 totalPayments: data.totalPayments,
                 closingBalance: data.closingBalance,
-                movements: data.movements.map((m) => ({
+                movements: movementRows.map(({ movement: m }) => ({
                   movementDate: m.movementDate,
                   creditorName:
                     creditorNames.get(m.creditorEntityId) ??

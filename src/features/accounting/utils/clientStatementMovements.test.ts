@@ -171,6 +171,30 @@ describe("buildStatementMovementTotals", () => {
 
     expect(rows[0].totalAfter).toBe(0.3);
   });
+
+  it("hides zero-value synthetic charges", () => {
+    const rows = buildStatementMovementTotals(
+      [
+        movement({
+          movementType: "CHARGE",
+          balanceBefore: 0,
+          balanceAfter: 0,
+          amount: 0,
+        }),
+        movement({
+          movementType: "PAYMENT",
+          balanceBefore: 500,
+          balanceAfter: 200,
+          amount: 300,
+        }),
+      ],
+      500,
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].movement.movementType).toBe("PAYMENT");
+    expect(rows[0].totalAfter).toBe(200);
+  });
 });
 
 describe("formatStatementMovementEffect", () => {
