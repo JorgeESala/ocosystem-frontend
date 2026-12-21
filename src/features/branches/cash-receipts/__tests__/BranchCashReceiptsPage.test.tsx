@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import BranchCashReceiptsPage from "../pages/BranchCashReceiptsPage";
 import type { CashReceipt, PendingCashReceipts } from "../types";
@@ -232,7 +238,11 @@ vi.mock("../api/cashReceipts.queries", () => ({
 }));
 
 vi.mock("../components/RegisterCashReceiptModal", () => ({
-  default: (props: { open: boolean; onSaved: () => void; onClose: () => void }) =>
+  default: (props: {
+    open: boolean;
+    onSaved: () => void;
+    onClose: () => void;
+  }) =>
     props.open ? (
       <div>
         <button onClick={props.onSaved}>mock-register-saved</button>
@@ -241,7 +251,11 @@ vi.mock("../components/RegisterCashReceiptModal", () => ({
     ) : null,
 }));
 vi.mock("../components/CashReceiptDetailModal", () => ({
-  default: (props: { open: boolean; onVoided: () => void; onClose: () => void }) =>
+  default: (props: {
+    open: boolean;
+    onVoided: () => void;
+    onClose: () => void;
+  }) =>
     props.open ? (
       <div>
         <button onClick={props.onVoided}>mock-detail-voided</button>
@@ -250,7 +264,11 @@ vi.mock("../components/CashReceiptDetailModal", () => ({
     ) : null,
 }));
 vi.mock("../components/CashReceiptSettingsModal", () => ({
-  default: (props: { open: boolean; onSaved: () => void; onClose: () => void }) =>
+  default: (props: {
+    open: boolean;
+    onSaved: () => void;
+    onClose: () => void;
+  }) =>
     props.open ? (
       <div>
         <button onClick={props.onSaved}>mock-settings-saved</button>
@@ -297,9 +315,7 @@ vi.mock("../components/ReceivedMoneyReportSection", () => ({
         </button>
         <button
           type="button"
-          onClick={() =>
-            props.onExcludeChickenChange(!props.excludeChicken)
-          }
+          onClick={() => props.onExcludeChickenChange(!props.excludeChicken)}
         >
           mock-section-sin-pollo
         </button>
@@ -337,6 +353,13 @@ describe("BranchCashReceiptsPage", () => {
     state.historyError = false;
   });
 
+  it("shows the branch selector label only once", () => {
+    renderPage();
+
+    expect(screen.getAllByText("Sucursales")).toHaveLength(1);
+    expect(screen.getByText("Ninguna seleccionada")).toBeTruthy();
+  });
+
   it("shows pending days and their state", () => {
     renderPage();
 
@@ -365,7 +388,9 @@ describe("BranchCashReceiptsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Configurar" }));
     fireEvent.click(screen.getByText("mock-settings-saved"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Registrar recepción" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Registrar recepción" }),
+    );
     fireEvent.click(screen.getByText("mock-register-saved"));
   });
 
@@ -388,15 +413,11 @@ describe("BranchCashReceiptsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Dinero recibido" }));
 
-    expect(
-      screen.getByTestId("received-money-report-section"),
-    ).toBeTruthy();
-    expect(screen.getByTestId("received-branch-ids").textContent).toBe(
-      "1,2,3",
+    expect(screen.getByTestId("received-money-report-section")).toBeTruthy();
+    expect(screen.getByTestId("received-branch-ids").textContent).toBe("1,2,3");
+    expect(screen.getByTestId("received-branches-loading").textContent).toBe(
+      "false",
     );
-    expect(
-      screen.getByTestId("received-branches-loading").textContent,
-    ).toBe("false");
     expect(screen.getByTestId("received-dates").textContent).toMatch(/\.\./);
     expect(screen.getByTestId("received-exclude").textContent).toBe("false");
 
@@ -410,9 +431,7 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByTestId("received-exclude").textContent).toBe("true");
 
     fireEvent.click(screen.getByRole("button", { name: "Pendientes" }));
-    expect(
-      screen.queryByTestId("received-money-report-section"),
-    ).toBeNull();
+    expect(screen.queryByTestId("received-money-report-section")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Dinero recibido" }));
     expect(screen.getByTestId("received-dates").textContent).toBe(
@@ -431,7 +450,9 @@ describe("BranchCashReceiptsPage", () => {
     state.pendingError = true;
     renderPage();
     expect(
-      screen.getByText("No se pudo cargar el dinero pendiente de las sucursales."),
+      screen.getByText(
+        "No se pudo cargar el dinero pendiente de las sucursales.",
+      ),
     ).toBeTruthy();
   });
 
@@ -527,7 +548,8 @@ describe("BranchCashReceiptsPage", () => {
     );
   });
 
-  it("reads the receipt and branch URL params", () => {    const first = renderPage(
+  it("reads the receipt and branch URL params", () => {
+    const first = renderPage(
       "/business/sucursales/conciliacion?receipt=9&branches=1,2",
     );
     expect(screen.getByText("mock-detail-voided")).toBeTruthy();
