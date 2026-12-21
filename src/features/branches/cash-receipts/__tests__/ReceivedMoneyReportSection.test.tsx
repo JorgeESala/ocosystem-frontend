@@ -493,6 +493,60 @@ describe("ReceivedMoneyReportSection", () => {
     expect(exportReceivedMoneyReport).toHaveBeenCalledWith(report);
   });
 
+  it("uses readable dark-theme colors for the omitted warning and report headers", () => {
+    state.report = {
+      ...sinPolloReport,
+      omittedNoBreakdownReceipts: 1,
+      omittedNoBreakdownTotal: 500,
+      omittedReceipts: [
+        {
+          receiptId: 91,
+          branchId: 2,
+          branchName: "Sur",
+          periodStart: "2026-11-24",
+          periodEnd: "2026-11-30",
+          receivedDate: "2026-12-02",
+          receivedTotal: 500,
+        },
+      ],
+    };
+    renderSection({ excludeChicken: true });
+
+    const warning = screen.getByRole("alert");
+    expect(warning.className).toContain("bg-amber-950/30");
+    expect(warning.className).toContain("text-amber-100");
+    expect(warning.className).toContain("border-amber-500/40");
+    expect(
+      screen.getByText(/1 recepción no se incluye en este reporte sin pollo/)
+        .className,
+    ).toContain("text-amber-50");
+
+    const omittedTable = screen.getByTestId("omitted-receipts-table");
+    expect(omittedTable.className).toContain("bg-slate-950/60");
+    expect(omittedTable.className).toContain("border-amber-500/30");
+    const omittedHeader = within(omittedTable).getByRole("columnheader", {
+      name: "Sucursal",
+    });
+    expect(omittedHeader.className).toContain("bg-amber-950/50");
+    expect(omittedHeader.className).toContain("text-amber-100");
+    expect(omittedHeader.className).toContain("px-4");
+
+    const toggle = screen.getByRole("button", {
+      name: "Ocultar recepción omitida",
+    });
+    expect(toggle.className).toContain("bg-amber-500/10");
+    expect(toggle.className).toContain("text-amber-100");
+
+    const reportHeader = screen.getByRole("columnheader", { name: "Huevo" });
+    expect(reportHeader.className).toContain("bg-slate-900/80");
+    expect(reportHeader.className).toContain("text-slate-300");
+    expect(reportHeader.className).toContain("px-4");
+    const footnote = screen
+      .getAllByText(/Las celdas con — indican recepciones sin desglose/)
+      .find((element) => element.tagName === "P");
+    expect(footnote?.className).toContain("text-slate-400");
+  });
+
   it("auto-opens the single omitted receipt and allows hiding and showing it", () => {
     state.report = {
       ...sinPolloReport,
