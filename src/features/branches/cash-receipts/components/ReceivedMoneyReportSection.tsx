@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Alert,
@@ -168,8 +168,10 @@ const OmittedReceiptsWarning = ({
   total: number;
   receipts: OmittedNoBreakdownReceipt[];
 }) => {
-  const singular = count === 1;
   const hasList = receipts.length > 0;
+  const displayedCount = hasList ? receipts.length : count;
+  const singular = displayedCount === 1;
+  const tableId = useId();
   const [expanded, setExpanded] = useState(receipts.length === 1);
 
   return (
@@ -178,7 +180,7 @@ const OmittedReceiptsWarning = ({
         <p className="font-semibold text-amber-100">
           {singular
             ? `1 recepción no se incluye en este reporte sin pollo (${formatMXN(total)} recibidos).`
-            : `${count} recepciones no se incluyen en este reporte sin pollo (${formatMXN(total)} recibidos).`}
+            : `${displayedCount} recepciones no se incluyen en este reporte sin pollo (${formatMXN(total)} recibidos).`}
         </p>
         <p className="text-sm">
           {singular
@@ -192,6 +194,7 @@ const OmittedReceiptsWarning = ({
               size="xs"
               onClick={() => setExpanded((value) => !value)}
               aria-expanded={expanded}
+              aria-controls={expanded ? tableId : undefined}
             >
               {expanded ? (
                 <HiChevronUp className="mr-1.5 h-4 w-4" />
@@ -201,17 +204,21 @@ const OmittedReceiptsWarning = ({
               {expanded
                 ? singular
                   ? "Ocultar recepción omitida"
-                  : `Ocultar ${receipts.length} recepciones omitidas`
+                  : `Ocultar ${displayedCount} recepciones omitidas`
                 : singular
                   ? "Ver recepción omitida"
-                  : `Ver ${receipts.length} recepciones omitidas`}
+                  : `Ver ${displayedCount} recepciones omitidas`}
             </Button>
             {expanded && (
               <div
+                id={tableId}
                 className="overflow-x-auto rounded-lg border border-amber-500/30"
                 data-testid="omitted-receipts-table"
               >
                 <Table>
+                  <caption className="sr-only">
+                    Recepciones omitidas sin desglose
+                  </caption>
                   <TableHead>
                     <TableRow>
                       <TableHeadCell>Sucursal</TableHeadCell>
@@ -224,8 +231,10 @@ const OmittedReceiptsWarning = ({
                     </TableRow>
                   </TableHead>
                   <TableBody className="divide-y divide-amber-500/20">
-                    {receipts.map((receipt) => (
-                      <TableRow key={receipt.receiptId}>
+                    {receipts.map((receipt, index) => (
+                      <TableRow
+                        key={`${receipt.receiptId ?? "sin-id"}-${receipt.branchId}-${receipt.receivedDate}-${index}`}
+                      >
                         <TableCell className="font-medium text-slate-100">
                           {receipt.branchName}
                         </TableCell>
@@ -284,11 +293,15 @@ export default function ReceivedMoneyReportSection({
   );
 
   const handleExport = () => {
-    if (!report || report.rows.length === 0 || reportQuery.isFetching) return;
+    if (!report || reportQuery.isFetching) return;
+    if (report.rows.length === 0 && report.omittedNoBreakdownReceipts === 0) {
+      return;
+    }
     exportReceivedMoneyReport(report);
   };
 
   const hasRows = (report?.rows.length ?? 0) > 0;
+  const canExport = hasRows || (report?.omittedNoBreakdownReceipts ?? 0) > 0;
 
   if (branchesLoading) {
     return (
@@ -376,7 +389,7 @@ export default function ReceivedMoneyReportSection({
               size="sm"
               onClick={handleExport}
               disabled={
-                !hasRows || reportQuery.isFetching || reportQuery.isLoading
+                !canExport || reportQuery.isFetching || reportQuery.isLoading
               }
             >
               <HiDownload className="mr-2 h-4 w-4" />
@@ -420,7 +433,9 @@ export default function ReceivedMoneyReportSection({
 
           {!hasRows ? (
             <div className="rounded-2xl border border-slate-800 p-8 text-center text-sm text-slate-400">
-              No hay dinero recibido en el rango seleccionado.
+              {report.omittedNoBreakdownReceipts > 0
+                ? "No hay dinero recibido incluido en este reporte; las recepciones del rango se omitieron en Sin pollo."
+                : "No hay dinero recibido en el rango seleccionado."}
             </div>
           ) : (
             <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">

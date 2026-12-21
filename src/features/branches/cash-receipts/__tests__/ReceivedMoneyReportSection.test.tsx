@@ -347,14 +347,17 @@ describe("ReceivedMoneyReportSection", () => {
         .checked,
     ).toBe(true);
     expect(
-      screen.getByText(/En el reporte sin pollo se excluye la columna POLLO/),
+      screen.getByText(
+        /En el reporte sin pollo se excluye la columna POLLO y su monto del total; las recepciones sin desglose que incluyen pollo se omiten y se listan en el aviso/,
+      ),
     ).toBeTruthy();
+    expect(screen.getByText(/se listan en el aviso del reporte/)).toBeTruthy();
     expect(screen.queryByRole("columnheader", { name: "Pollo" })).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Sin pollo" }));
     expect(props.onExcludeChickenChange).toHaveBeenCalledWith(false);
   });
 
-  it("shows omitted notices, singular and plural, and the empty state", () => {
+  it("shows omitted notices, singular and plural, and the omitted empty state", () => {
     state.report = {
       ...sinPolloReport,
       rows: [],
@@ -384,7 +387,9 @@ describe("ReceivedMoneyReportSection", () => {
       screen.queryByRole("button", { name: /recepciones omitidas/ }),
     ).toBeNull();
     expect(
-      screen.getByText("No hay dinero recibido en el rango seleccionado."),
+      screen.getByText(
+        "No hay dinero recibido incluido en este reporte; las recepciones del rango se omitieron en Sin pollo.",
+      ),
     ).toBeTruthy();
     expect(
       (
@@ -392,11 +397,14 @@ describe("ReceivedMoneyReportSection", () => {
           name: /Exportar Excel/,
         }) as HTMLButtonElement
       ).disabled,
-    ).toBe(true);
+    ).toBe(false);
     first.unmount();
 
     state.report = {
       ...sinPolloReport,
+      rows: [],
+      totalReceived: 0,
+      totalsByBusinessUnit: [],
       omittedNoBreakdownReceipts: 1,
       omittedNoBreakdownTotal: 500,
     };
@@ -427,6 +435,64 @@ describe("ReceivedMoneyReportSection", () => {
     ).toBe(false);
   });
 
+  it("shows the regular empty state and disables export when there is no money", () => {
+    state.report = {
+      ...baseReport,
+      rows: [],
+      totalReceived: 0,
+      totalsByBusinessUnit: [],
+    };
+    renderSection();
+
+    expect(
+      screen.getByText("No hay dinero recibido en el rango seleccionado."),
+    ).toBeTruthy();
+    expect(
+      (
+        screen.getByRole("button", {
+          name: /Exportar Excel/,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it("exports and lists omitted receipts even when every receipt was omitted", () => {
+    const report: ReceivedMoneyReport = {
+      ...sinPolloReport,
+      rows: [],
+      totalReceived: 0,
+      totalsByBusinessUnit: [],
+      omittedNoBreakdownReceipts: 1,
+      omittedNoBreakdownTotal: 500,
+      omittedReceipts: [
+        {
+          receiptId: 91,
+          branchId: 2,
+          branchName: "Sur",
+          periodStart: "2026-11-24",
+          periodEnd: "2026-11-30",
+          receivedDate: "2026-12-02",
+          receivedTotal: 500,
+        },
+      ],
+    };
+    state.report = report;
+    renderSection({ excludeChicken: true });
+
+    expect(screen.getByTestId("omitted-receipts-table")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "No hay dinero recibido incluido en este reporte; las recepciones del rango se omitieron en Sin pollo.",
+      ),
+    ).toBeTruthy();
+    const exportButton = screen.getByRole("button", {
+      name: /Exportar Excel/,
+    }) as HTMLButtonElement;
+    expect(exportButton.disabled).toBe(false);
+    fireEvent.click(exportButton);
+    expect(exportReceivedMoneyReport).toHaveBeenCalledWith(report);
+  });
+
   it("auto-opens the single omitted receipt and allows hiding and showing it", () => {
     state.report = {
       ...sinPolloReport,
@@ -451,6 +517,13 @@ describe("ReceivedMoneyReportSection", () => {
     });
     expect(hideButton.getAttribute("aria-expanded")).toBe("true");
     const table = screen.getByTestId("omitted-receipts-table");
+    expect(table.id).not.toBe("");
+    expect(hideButton.getAttribute("aria-controls")).toBe(table.id);
+    expect(
+      within(table).getByRole("table", {
+        name: "Recepciones omitidas sin desglose",
+      }),
+    ).toBeTruthy();
     expect(
       within(table).getByRole("columnheader", { name: "Sucursal" }),
     ).toBeTruthy();
@@ -516,9 +589,11 @@ describe("ReceivedMoneyReportSection", () => {
       name: "Ver 2 recepciones omitidas",
     });
     expect(showButton.getAttribute("aria-expanded")).toBe("false");
+    expect(showButton.getAttribute("aria-controls")).toBeNull();
     fireEvent.click(showButton);
 
     const table = screen.getByTestId("omitted-receipts-table");
+    expect(showButton.getAttribute("aria-controls")).toBe(table.id);
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(within(table).getByText("Sur")).toBeTruthy();
     expect(within(table).getByText("Norte")).toBeTruthy();
