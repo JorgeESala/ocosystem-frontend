@@ -94,6 +94,16 @@ export interface ReceivedMoneyReportRow {
   amounts: ReceivedMoneyLine[];
 }
 
+export interface OmittedNoBreakdownReceipt {
+  receiptId: number;
+  branchId: number;
+  branchName: string;
+  periodStart: string;
+  periodEnd: string;
+  receivedDate: string;
+  receivedTotal: number;
+}
+
 export interface ReceivedMoneyReport {
   from: string;
   to: string;
@@ -104,6 +114,7 @@ export interface ReceivedMoneyReport {
   totalsByBusinessUnit: ReceivedMoneyBusinessUnitTotal[];
   omittedNoBreakdownReceipts: number;
   omittedNoBreakdownTotal: number;
+  omittedReceipts?: OmittedNoBreakdownReceipt[];
 }
 
 export interface CashReceiptPreview {

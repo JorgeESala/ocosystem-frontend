@@ -8,13 +8,19 @@ const summaryMock = vi.hoisted(() => ({
   props: [] as Array<Record<string, unknown>>,
 }));
 
+const recentEntryDate = (() => {
+  const date = new Date();
+  date.setDate(date.getDate() - 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+})();
+
 const batch = {
   id: 130,
   supplierId: 1,
   supplierName: "Proveedor",
   cedisId: 1,
   cedisName: "CEDIS",
-  entryDate: "2026-11-19",
+  entryDate: recentEntryDate,
   totalAmount: "1000",
   type: "LIVE_CHICKEN" as const,
   metadata: {},
