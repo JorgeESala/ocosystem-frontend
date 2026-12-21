@@ -98,7 +98,10 @@ export default function ExpensesPage({ unitType }: ExpensesPageProps) {
   const showSpinner = isLoading && !rawExpenses.length;
   const showFullError = isError && !rawExpenses.length;
 
-  const summary = buildExpenseSummary(displayedExpenses);
+  const summary = buildExpenseSummary(
+    displayedExpenses,
+    activeDateFilters ?? initialRange,
+  );
 
   const scopeLabel = (() => {
     const parts: string[] = [`Rango ${currentLabel}`];
@@ -187,9 +190,9 @@ export default function ExpensesPage({ unitType }: ExpensesPageProps) {
       <ExpenseSummary
         totalAmount={summary.totalAmount}
         expenseCount={summary.expenseCount}
-        averageAmount={summary.averageAmount}
+        dayCount={summary.dayCount}
+        averageDailyAmount={summary.averageDailyAmount}
         scopeLabel={scopeLabel}
-        topCategory={summary.topCategory?.label}
       />
 
       <ExpenseComparison

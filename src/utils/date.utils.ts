@@ -120,6 +120,17 @@ export const getLastDays = (days: number) => {
 const daysInMonth = (year: number, month: number): number =>
   new Date(year, month + 1, 0).getDate();
 
+export const countCalendarDaysInclusive = (start: Date, end: Date): number => {
+  const startUtc = Date.UTC(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate(),
+  );
+  const endUtc = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  if (endUtc < startUtc) return 0;
+  return Math.round((endUtc - startUtc) / 86400000) + 1;
+};
+
 const shiftMonth = (date: Date, months: number): Date => {
   const target = new Date(date.getFullYear(), date.getMonth() + months, 1);
   const day = Math.min(
