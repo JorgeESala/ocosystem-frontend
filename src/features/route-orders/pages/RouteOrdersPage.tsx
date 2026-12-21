@@ -30,6 +30,10 @@ import { useVehicles } from "@/core/vehicle/api/vehicle.queries";
 import { useReorderRouteLocalities } from "@/core/api/route/routes.queries";
 import type { Client, VehicleResponseDTO } from "@/core/api/types";
 import { formatMXN } from "@/utils/moneyNumbers";
+import {
+  isChunkLoadError,
+  reloadOnceForChunkError,
+} from "@/shared/chunkRecovery";
 import { useDrivers } from "@/features/employee/api/employees.queries";
 import type { Employee } from "@/features/employee/types";
 import {
@@ -683,6 +687,21 @@ export default function RouteOrdersPage({ unitType }: Props) {
     openRouteOrdersPrint(inputs);
   };
 
+  const showExcelError = (error: unknown) => {
+    if (isChunkLoadError(error)) {
+      if (reloadOnceForChunkError()) return;
+      setToast({
+        type: "warning",
+        text: "Hay una nueva versión de la aplicación. Recarga la página para continuar.",
+      });
+      return;
+    }
+    setToast({
+      type: "failure",
+      text: "No se pudo generar el Excel. Intenta de nuevo.",
+    });
+  };
+
   const handleExportRoute = async () => {
     if (!draft || !selectedSheet) return;
     const nextDraft = isDirty ? await persistDraft() : draft;
@@ -702,11 +721,8 @@ export default function RouteOrdersPage({ unitType }: Props) {
         [buildPrintInput(selectedSheet, nextDraft)],
         `pedido-${slug ?? "ruta"}-${dateString}.xlsx`,
       );
-    } catch {
-      setToast({
-        type: "failure",
-        text: "No se pudo generar el Excel. Intenta de nuevo.",
-      });
+    } catch (error) {
+      showExcelError(error);
     }
   };
 
@@ -729,11 +745,8 @@ export default function RouteOrdersPage({ unitType }: Props) {
         inputs,
         `pedidos-${slug ?? "rutas"}-${dateString}.xlsx`,
       );
-    } catch {
-      setToast({
-        type: "failure",
-        text: "No se pudo generar el Excel. Intenta de nuevo.",
-      });
+    } catch (error) {
+      showExcelError(error);
     }
   };
 

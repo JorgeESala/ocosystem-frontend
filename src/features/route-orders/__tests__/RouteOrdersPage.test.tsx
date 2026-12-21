@@ -22,6 +22,8 @@ const LocationProbe = () => {
 const mocks = vi.hoisted(() => ({
   saveMutateAsync: vi.fn(),
   reorderLocalitiesMutateAsync: vi.fn(),
+  downloadRouteOrdersExcel: vi.fn(),
+  reloadOnceForChunkError: vi.fn(),
   sheet: {
     date: "2030-01-07",
     route: { id: 1, name: "Ruta Centro" },
@@ -143,6 +145,19 @@ vi.mock("@/features/employee/api/employees.queries", () => ({
   }),
 }));
 
+vi.mock("@/shared/chunkRecovery", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/shared/chunkRecovery")>();
+  return {
+    ...actual,
+    reloadOnceForChunkError: mocks.reloadOnceForChunkError,
+  };
+});
+
+vi.mock("../utils/routeOrderExcel", () => ({
+  downloadRouteOrdersExcel: mocks.downloadRouteOrdersExcel,
+}));
+
 vi.mock("@/core/vehicle/api/vehicle.queries", () => ({
   useVehicles: () => ({
     data: [{ id: 1, name: "Camión Uno" }],
@@ -174,6 +189,9 @@ describe("RouteOrdersPage", () => {
   beforeEach(() => {
     mocks.saveMutateAsync.mockReset();
     mocks.reorderLocalitiesMutateAsync.mockReset();
+    mocks.downloadRouteOrdersExcel.mockReset();
+    mocks.downloadRouteOrdersExcel.mockResolvedValue(undefined);
+    mocks.reloadOnceForChunkError.mockReset();
     mocks.reorderLocalitiesMutateAsync.mockResolvedValue({
       id: 1,
       name: "Ruta Centro",
@@ -702,6 +720,82 @@ describe("RouteOrdersPage", () => {
       driverName: "Chofer Uno",
       vehicleName: "Camión Uno",
     });
+  });
+
+  it("recarga la aplicación al exportar con un módulo de Excel de una versión anterior", async () => {
+    mocks.downloadRouteOrdersExcel.mockRejectedValue(
+      new TypeError(
+        "Failed to fetch dynamically imported module: https://ocosur.app/assets/exceljs.min-Dadn66-9.js",
+      ),
+    );
+    mocks.reloadOnceForChunkError.mockReturnValue(true);
+
+    render(
+      <MemoryRouter initialEntries={["/business/egg/orders"]}>
+        <RouteOrdersPage unitType="EGG" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Excel ruta/i }));
+
+    await waitFor(() =>
+      expect(mocks.reloadOnceForChunkError).toHaveBeenCalled(),
+    );
+    expect(
+      screen.queryByText("No se pudo generar el Excel. Intenta de nuevo."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "Hay una nueva versión de la aplicación. Recarga la página para continuar.",
+      ),
+    ).not.toBeInTheDocument();
+  });
+
+  it("avisa que hay una nueva versión si no se puede recargar al exportar todas las rutas", async () => {
+    mocks.downloadRouteOrdersExcel.mockRejectedValue(
+      new Error(
+        'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".',
+      ),
+    );
+    mocks.reloadOnceForChunkError.mockReturnValue(false);
+
+    render(
+      <MemoryRouter initialEntries={["/business/egg/orders"]}>
+        <RouteOrdersPage unitType="EGG" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Excel todas las rutas/i }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Hay una nueva versión de la aplicación. Recarga la página para continuar.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("muestra el aviso de error general cuando la exportación falla por otra causa", async () => {
+    mocks.downloadRouteOrdersExcel.mockRejectedValue(
+      new Error("No hay espacio disponible"),
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/business/egg/orders"]}>
+        <RouteOrdersPage unitType="EGG" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Excel ruta/i }));
+
+    expect(
+      await screen.findByText("No se pudo generar el Excel. Intenta de nuevo."),
+    ).toBeInTheDocument();
+    expect(mocks.reloadOnceForChunkError).not.toHaveBeenCalled();
   });
 
   it("ofrece abrir las ventas del viaje vinculado", async () => {
