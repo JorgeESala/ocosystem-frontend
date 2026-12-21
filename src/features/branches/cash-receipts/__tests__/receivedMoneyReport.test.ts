@@ -6,6 +6,7 @@ import {
   exportReceivedMoneyReport,
   formatReportDate,
   receivedMoneyFileName,
+  receivedMoneyOmittedSheet,
   receivedMoneySheet,
   receivedMoneyUnitKey,
 } from "../utils/receivedMoneyReport";
@@ -77,7 +78,10 @@ describe("receivedMoneyReport utilities", () => {
       receivedMoneyUnitKey({ businessUnitId: 1, businessUnitName: "Pollo" }),
     ).toBe("id:1");
     expect(
-      receivedMoneyUnitKey({ businessUnitId: null, businessUnitName: " Huevo " }),
+      receivedMoneyUnitKey({
+        businessUnitId: null,
+        businessUnitName: " Huevo ",
+      }),
     ).toBe("name:huevo");
     expect(formatReportDate("2026-12-01")).toBe("01/12/2026");
     expect(formatReportDate("sin-fecha")).toBe("sin-fecha");
@@ -117,16 +121,7 @@ describe("receivedMoneyReport utilities", () => {
       "30/11/2026",
       "02/12/2026",
     ]);
-    expect(sheet.rows[3]).toEqual([
-      "Total",
-      1000,
-      200,
-      100,
-      1800,
-      "",
-      "",
-      "",
-    ]);
+    expect(sheet.rows[3]).toEqual(["Total", 1000, 200, 100, 1800, "", "", ""]);
     expect(sheet.rows[5]).toEqual([
       "Filtrado por fecha de recepción: 01/12/2026 al 07/12/2026.",
     ]);
@@ -194,6 +189,91 @@ describe("receivedMoneyReport utilities", () => {
     ).toBe(true);
   });
 
+  it("builds the omitted receipts sheet with receipt details and notes", () => {
+    const report: ReceivedMoneyReport = {
+      ...baseReport,
+      excludeChicken: true,
+      omittedNoBreakdownReceipts: 2,
+      omittedNoBreakdownTotal: 700,
+      omittedReceipts: [
+        {
+          receiptId: 10,
+          branchId: 2,
+          branchName: "Sur",
+          periodStart: "2026-11-24",
+          periodEnd: "2026-11-30",
+          receivedDate: "2026-12-02",
+          receivedTotal: 500,
+        },
+        {
+          receiptId: 11,
+          branchId: 1,
+          branchName: "Norte",
+          periodStart: "2026-11-17",
+          periodEnd: "2026-11-23",
+          receivedDate: "2026-12-04",
+          receivedTotal: 200,
+        },
+      ],
+    };
+
+    const main = receivedMoneySheet(report);
+    expect(
+      main.rows.some((row) =>
+        String(row[0]).includes(
+          'El detalle está en la hoja "Omitidas sin desglose"',
+        ),
+      ),
+    ).toBe(true);
+    const omitted = receivedMoneyOmittedSheet(report);
+    expect(omitted).not.toBeNull();
+    expect(omitted?.name).toBe("Omitidas sin desglose");
+    expect(omitted?.rows[0]).toEqual([
+      "Sucursal",
+      "Cuentas desde",
+      "Cuentas hasta",
+      "Recibido el",
+      "Total recibido",
+    ]);
+    expect(omitted?.rows[1]).toEqual([
+      "Sur",
+      "24/11/2026",
+      "30/11/2026",
+      "02/12/2026",
+      500,
+    ]);
+    expect(omitted?.rows[2]).toEqual([
+      "Norte",
+      "17/11/2026",
+      "23/11/2026",
+      "04/12/2026",
+      200,
+    ]);
+    expect(String(omitted?.rows[4]?.[0])).toContain("no solo el de Pollo");
+    expect(omitted?.cols).toHaveLength(5);
+  });
+
+  it("returns no omitted sheet when there are no omitted receipts", () => {
+    expect(receivedMoneyOmittedSheet(baseReport)).toBeNull();
+    expect(receivedMoneyOmittedSheet({ omittedReceipts: [] })).toBeNull();
+  });
+
+  it("keeps the summary note when omitted details are not available", () => {
+    const sheet = receivedMoneySheet({
+      ...baseReport,
+      omittedNoBreakdownReceipts: 1,
+      omittedNoBreakdownTotal: 500,
+    });
+
+    expect(
+      sheet.rows.some((row) =>
+        String(row[0]).includes(
+          "Se omitieron 1 recepción(es) sin desglose que incluyen pollo ($500.00 recibidos)",
+        ),
+      ),
+    ).toBe(true);
+  });
+
   it("writes the workbook with the report file name", () => {
     exportReceivedMoneyReport(baseReport);
 
@@ -201,5 +281,35 @@ describe("receivedMoneyReport utilities", () => {
       expect.anything(),
       "dinero-recibido-2026-12-01_2026-12-07.xlsx",
     );
+  });
+
+  it("adds the omitted receipts sheet only when details exist", () => {
+    const report: ReceivedMoneyReport = {
+      ...baseReport,
+      excludeChicken: true,
+      omittedNoBreakdownReceipts: 1,
+      omittedNoBreakdownTotal: 500,
+      omittedReceipts: [
+        {
+          receiptId: 10,
+          branchId: 2,
+          branchName: "Sur",
+          periodStart: "2026-11-24",
+          periodEnd: "2026-11-30",
+          receivedDate: "2026-12-02",
+          receivedTotal: 500,
+        },
+      ],
+    };
+    vi.mocked(XLSX.utils.book_append_sheet).mockClear();
+
+    exportReceivedMoneyReport(baseReport);
+    expect(XLSX.utils.book_append_sheet).toHaveBeenCalledTimes(1);
+
+    vi.mocked(XLSX.utils.book_append_sheet).mockClear();
+    exportReceivedMoneyReport(report);
+    expect(
+      vi.mocked(XLSX.utils.book_append_sheet).mock.calls.map((call) => call[2]),
+    ).toEqual(["Dinero recibido sin pollo", "Omitidas sin desglose"]);
   });
 });

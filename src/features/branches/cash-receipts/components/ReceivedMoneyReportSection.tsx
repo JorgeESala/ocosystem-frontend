@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Alert,
@@ -12,17 +12,15 @@ import {
   TableHeadCell,
   TableRow,
 } from "flowbite-react";
-import { HiDownload } from "react-icons/hi";
+import { HiChevronDown, HiChevronUp, HiDownload } from "react-icons/hi";
 import DateRangeControls from "@/components/DateRangeControls";
 import { InfoTip } from "@/components/InfoTip";
-import {
-  REPORT_DATE_PRESETS,
-  type DateRange,
-} from "@/utils/dateRangePresets";
+import { REPORT_DATE_PRESETS, type DateRange } from "@/utils/dateRangePresets";
 import { formatHumanDate, toLocalDateString } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { useReceivedMoneyReport } from "../api/cashReceipts.queries";
 import type {
+  OmittedNoBreakdownReceipt,
   ReceivedMoneyBusinessUnit,
   ReceivedMoneyReportRow,
 } from "../types";
@@ -161,6 +159,110 @@ const ReceivedDatesCell = ({ dates }: { dates: string[] }) => {
   );
 };
 
+const OmittedReceiptsWarning = ({
+  count,
+  total,
+  receipts,
+}: {
+  count: number;
+  total: number;
+  receipts: OmittedNoBreakdownReceipt[];
+}) => {
+  const hasList = receipts.length > 0;
+  const displayedCount = hasList ? receipts.length : count;
+  const singular = displayedCount === 1;
+  const tableId = useId();
+  const [expanded, setExpanded] = useState(receipts.length === 1);
+
+  return (
+    <Alert color="warning">
+      <div className="space-y-2">
+        <p className="font-semibold text-amber-100">
+          {singular
+            ? `1 recepción no se incluye en este reporte sin pollo (${formatMXN(total)} recibidos).`
+            : `${displayedCount} recepciones no se incluyen en este reporte sin pollo (${formatMXN(total)} recibidos).`}
+        </p>
+        <p className="text-sm">
+          {singular
+            ? "La recepción se registró solo con el monto total, sin dividirlo por unidad de negocio. Como su periodo incluye Pollo en el esperado, no se puede separar cuánto corresponde a Pollo y cuánto a las demás unidades. El monto indicado es el total recibido de la recepción, no solo el de Pollo."
+            : "Las recepciones se registraron solo con el monto total, sin dividirlo por unidad de negocio. Como sus periodos incluyen Pollo en el esperado, no se puede separar cuánto corresponde a Pollo y cuánto a las demás unidades. El monto indicado es el total recibido de esas recepciones, no solo el de Pollo."}
+        </p>
+        {hasList && (
+          <>
+            <Button
+              color="gray"
+              size="xs"
+              onClick={() => setExpanded((value) => !value)}
+              aria-expanded={expanded}
+              aria-controls={expanded ? tableId : undefined}
+            >
+              {expanded ? (
+                <HiChevronUp className="mr-1.5 h-4 w-4" />
+              ) : (
+                <HiChevronDown className="mr-1.5 h-4 w-4" />
+              )}
+              {expanded
+                ? singular
+                  ? "Ocultar recepción omitida"
+                  : `Ocultar ${displayedCount} recepciones omitidas`
+                : singular
+                  ? "Ver recepción omitida"
+                  : `Ver ${displayedCount} recepciones omitidas`}
+            </Button>
+            {expanded && (
+              <div
+                id={tableId}
+                className="overflow-x-auto rounded-lg border border-amber-500/30"
+                data-testid="omitted-receipts-table"
+              >
+                <Table>
+                  <caption className="sr-only">
+                    Recepciones omitidas sin desglose
+                  </caption>
+                  <TableHead>
+                    <TableRow>
+                      <TableHeadCell>Sucursal</TableHeadCell>
+                      <TableHeadCell>Cuentas desde</TableHeadCell>
+                      <TableHeadCell>Cuentas hasta</TableHeadCell>
+                      <TableHeadCell>Recibido el</TableHeadCell>
+                      <TableHeadCell className="text-right">
+                        Total recibido
+                      </TableHeadCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody className="divide-y divide-amber-500/20">
+                    {receipts.map((receipt, index) => (
+                      <TableRow
+                        key={`${receipt.receiptId ?? "sin-id"}-${receipt.branchId}-${receipt.receivedDate}-${index}`}
+                      >
+                        <TableCell className="font-medium text-slate-100">
+                          {receipt.branchName}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-slate-300">
+                          {formatHumanDate(receipt.periodStart)}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-slate-300">
+                          {formatHumanDate(receipt.periodEnd)}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-slate-300">
+                          {formatHumanDate(receipt.receivedDate)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-semibold text-white">
+                          {formatMXN(receipt.receivedTotal)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Alert>
+  );
+};
+
 export default function ReceivedMoneyReportSection({
   branchIds,
   branchesLoading,
@@ -191,11 +293,15 @@ export default function ReceivedMoneyReportSection({
   );
 
   const handleExport = () => {
-    if (!report || report.rows.length === 0 || reportQuery.isFetching) return;
+    if (!report || reportQuery.isFetching) return;
+    if (report.rows.length === 0 && report.omittedNoBreakdownReceipts === 0) {
+      return;
+    }
     exportReceivedMoneyReport(report);
   };
 
   const hasRows = (report?.rows.length ?? 0) > 0;
+  const canExport = hasRows || (report?.omittedNoBreakdownReceipts ?? 0) > 0;
 
   if (branchesLoading) {
     return (
@@ -207,9 +313,7 @@ export default function ReceivedMoneyReportSection({
 
   if (branchIds.length === 0) {
     return (
-      <Alert color="info">
-        No hay sucursales disponibles para analizar.
-      </Alert>
+      <Alert color="info">No hay sucursales disponibles para analizar.</Alert>
     );
   }
 
@@ -247,9 +351,9 @@ export default function ReceivedMoneyReportSection({
             <span className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-400">
               Fecha de recepción
               <InfoTip title="Fecha de recepción">
-                Filtra por el día en que llegó el dinero a la oficina, no por
-                el periodo de ventas que cubre. Por defecto se muestran los
-                últimos 7 días completos.
+                Filtra por el día en que llegó el dinero a la oficina, no por el
+                periodo de ventas que cubre. Por defecto se muestran los últimos
+                7 días completos.
               </InfoTip>
             </span>
             <DateRangeControls
@@ -271,7 +375,7 @@ export default function ReceivedMoneyReportSection({
             <InfoTip title="Reporte sin pollo" align="left">
               Quita la columna POLLO y su monto del total. Las recepciones sin
               desglose que incluyen pollo se omiten porque no se puede separar
-              cuánto corresponde a pollo.
+              cuánto corresponde a pollo y se listan en el aviso del reporte.
             </InfoTip>
           </div>
           <div className="ml-auto flex items-center gap-2 pb-1">
@@ -285,7 +389,7 @@ export default function ReceivedMoneyReportSection({
               size="sm"
               onClick={handleExport}
               disabled={
-                !hasRows || reportQuery.isFetching || reportQuery.isLoading
+                !canExport || reportQuery.isFetching || reportQuery.isLoading
               }
             >
               <HiDownload className="mr-2 h-4 w-4" />
@@ -319,151 +423,149 @@ export default function ReceivedMoneyReportSection({
       {!reportQuery.isError && report && (
         <>
           {report.omittedNoBreakdownReceipts > 0 && (
-                <Alert color="warning">
-                  Se omitieron {report.omittedNoBreakdownReceipts}{" "}
-                  {report.omittedNoBreakdownReceipts === 1
-                    ? "recepción"
-                    : "recepciones"}{" "}
-                  sin desglose que incluyen pollo (
-                  {formatMXN(report.omittedNoBreakdownTotal)} recibidos) porque
-                  no se puede separar el monto de pollo.
-                </Alert>
-              )}
+            <OmittedReceiptsWarning
+              key={`${report.omittedNoBreakdownReceipts}:${report.omittedNoBreakdownTotal}:${(report.omittedReceipts ?? []).map((receipt) => receipt.receiptId).join(",")}`}
+              count={report.omittedNoBreakdownReceipts}
+              total={report.omittedNoBreakdownTotal}
+              receipts={report.omittedReceipts ?? []}
+            />
+          )}
 
-              {!hasRows ? (
-                <div className="rounded-2xl border border-slate-800 p-8 text-center text-sm text-slate-400">
-                  No hay dinero recibido en el rango seleccionado.
-                </div>
-              ) : (
-                <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-                  <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-400">
-                    <span className="inline-flex items-center gap-1">
-                      Cuentas desde / hasta
-                      <InfoTip title="Cuentas desde y hasta" align="left">
-                        Periodo de ventas que cubre el dinero recibido. Si hay
-                        varias recepciones por sucursal, abarca del primer
-                        inicio al último fin.
-                      </InfoTip>
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      Recibido el
-                      <InfoTip title="Fechas de recepción" align="left">
-                        Días en que llegó el dinero. Con varias recepciones se
-                        muestra la primera fecha y +N; pasa el cursor, enfoca o
-                        toca +N para ver todas las fechas.
-                      </InfoTip>
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      Total y desglose
-                      <InfoTip title="Total recibido y desglose" align="left">
-                        Total recibido incluye todas las recepciones de la
-                        sucursal. Las celdas con — indican recepciones sin
-                        desglose por unidad de negocio; Sin desglose o Desglose
-                        parcial señalan que falta el detalle de una o más
-                        recepciones, pero su monto sí está en el total.
-                      </InfoTip>
-                    </span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHead>
-                        <TableRow>
-                          <TableHeadCell>Sucursal</TableHeadCell>
-                          {businessUnits.map((unit) => (
-                            <TableHeadCell
-                              key={receivedMoneyUnitKey(unit)}
-                              className="text-right"
-                            >
-                              {unit.businessUnitName}
-                            </TableHeadCell>
-                          ))}
-                          <TableHeadCell className="text-right">
-                            Total recibido
-                          </TableHeadCell>
-                          <TableHeadCell>Cuentas desde</TableHeadCell>
-                          <TableHeadCell>Cuentas hasta</TableHeadCell>
-                          <TableHeadCell>Recibido el</TableHeadCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody className="divide-y divide-slate-800">
-                        {report.rows.map((row) => {
-                          const label = breakdownLabel(row);
-                          return (
-                            <TableRow key={row.branchId}>
-                              <TableCell className="font-medium text-slate-100">
-                                {row.branchName}
-                              </TableCell>
-                              {businessUnits.map((unit) => {
-                                const amount = amountForUnit(row, unit);
-                                return (
-                                  <TableCell
-                                    key={`${receivedMoneyUnitKey(unit)}-${row.branchId}`}
-                                    className="text-right font-mono text-slate-300"
-                                  >
-                                    {amount == null ? "—" : formatMXN(amount)}
-                                  </TableCell>
-                                );
-                              })}
-                              <TableCell className="text-right">
-                                <div className="flex flex-col items-end">
-                                  <span className="font-mono font-semibold text-white">
-                                    {formatMXN(row.receivedTotal)}
-                                  </span>
-                                  {label && (
-                                    <span className="text-[10px] font-medium tracking-wide text-amber-300 uppercase">
-                                      {label}
-                                    </span>
-                                  )}
-                                </div>
-                              </TableCell>
-                              <TableCell className="whitespace-nowrap text-slate-300">
-                                {formatHumanDate(row.periodStart)}
-                              </TableCell>
-                              <TableCell className="whitespace-nowrap text-slate-300">
-                                {formatHumanDate(row.periodEnd)}
-                              </TableCell>
-                              <TableCell className="text-slate-300">
-                                <ReceivedDatesCell dates={row.receivedDates} />
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                        <TableRow className="bg-slate-900/80">
-                          <TableCell className="font-semibold text-white">
-                            Total
+          {!hasRows ? (
+            <div className="rounded-2xl border border-slate-800 p-8 text-center text-sm text-slate-400">
+              {report.omittedNoBreakdownReceipts > 0
+                ? "No hay dinero recibido incluido en este reporte; las recepciones del rango se omitieron en Sin pollo."
+                : "No hay dinero recibido en el rango seleccionado."}
+            </div>
+          ) : (
+            <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+              <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-400">
+                <span className="inline-flex items-center gap-1">
+                  Cuentas desde / hasta
+                  <InfoTip title="Cuentas desde y hasta" align="left">
+                    Periodo de ventas que cubre el dinero recibido. Si hay
+                    varias recepciones por sucursal, abarca del primer inicio al
+                    último fin.
+                  </InfoTip>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  Recibido el
+                  <InfoTip title="Fechas de recepción" align="left">
+                    Días en que llegó el dinero. Con varias recepciones se
+                    muestra la primera fecha y +N; pasa el cursor, enfoca o toca
+                    +N para ver todas las fechas.
+                  </InfoTip>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  Total y desglose
+                  <InfoTip title="Total recibido y desglose" align="left">
+                    Total recibido incluye todas las recepciones de la sucursal.
+                    Las celdas con — indican recepciones sin desglose por unidad
+                    de negocio; Sin desglose o Desglose parcial señalan que
+                    falta el detalle de una o más recepciones, pero su monto sí
+                    está en el total.
+                  </InfoTip>
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      <TableHeadCell>Sucursal</TableHeadCell>
+                      {businessUnits.map((unit) => (
+                        <TableHeadCell
+                          key={receivedMoneyUnitKey(unit)}
+                          className="text-right"
+                        >
+                          {unit.businessUnitName}
+                        </TableHeadCell>
+                      ))}
+                      <TableHeadCell className="text-right">
+                        Total recibido
+                      </TableHeadCell>
+                      <TableHeadCell>Cuentas desde</TableHeadCell>
+                      <TableHeadCell>Cuentas hasta</TableHeadCell>
+                      <TableHeadCell>Recibido el</TableHeadCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody className="divide-y divide-slate-800">
+                    {report.rows.map((row) => {
+                      const label = breakdownLabel(row);
+                      return (
+                        <TableRow key={row.branchId}>
+                          <TableCell className="font-medium text-slate-100">
+                            {row.branchName}
                           </TableCell>
-                          {businessUnits.map((unit) => (
-                            <TableCell
-                              key={`total-${receivedMoneyUnitKey(unit)}`}
-                              className="text-right font-mono font-semibold text-white"
-                            >
-                              {formatMXN(
-                                totalsByUnit.get(receivedMoneyUnitKey(unit)) ??
-                                  0,
+                          {businessUnits.map((unit) => {
+                            const amount = amountForUnit(row, unit);
+                            return (
+                              <TableCell
+                                key={`${receivedMoneyUnitKey(unit)}-${row.branchId}`}
+                                className="text-right font-mono text-slate-300"
+                              >
+                                {amount == null ? "—" : formatMXN(amount)}
+                              </TableCell>
+                            );
+                          })}
+                          <TableCell className="text-right">
+                            <div className="flex flex-col items-end">
+                              <span className="font-mono font-semibold text-white">
+                                {formatMXN(row.receivedTotal)}
+                              </span>
+                              {label && (
+                                <span className="text-[10px] font-medium tracking-wide text-amber-300 uppercase">
+                                  {label}
+                                </span>
                               )}
-                            </TableCell>
-                          ))}
-                          <TableCell className="text-right font-mono font-semibold text-white">
-                            {formatMXN(report.totalReceived)}
+                            </div>
                           </TableCell>
-                          <TableCell colSpan={3} />
+                          <TableCell className="whitespace-nowrap text-slate-300">
+                            {formatHumanDate(row.periodStart)}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-slate-300">
+                            {formatHumanDate(row.periodEnd)}
+                          </TableCell>
+                          <TableCell className="text-slate-300">
+                            <ReceivedDatesCell dates={row.receivedDates} />
+                          </TableCell>
                         </TableRow>
-                      </TableBody>
-                    </Table>
-                  </div>
-                  <p className="mt-3 text-[11px] text-slate-500">
-                    Las celdas con — indican recepciones sin desglose o
-                    desglose parcial por unidad de negocio; su monto sí está
-                    incluido en Total recibido. Hay una fila por sucursal:
-                    Cuentas desde y Cuentas hasta abarcan del primer al último
-                    periodo y Recibido el lista todas las fechas de recepción.
-                    El filtro usa la fecha de recepción.
-                    {excludeChicken
-                      ? " En el reporte sin pollo se excluye la columna POLLO y su monto del total."
-                      : ""}
-                  </p>
-                </section>
-              )}
+                      );
+                    })}
+                    <TableRow className="bg-slate-900/80">
+                      <TableCell className="font-semibold text-white">
+                        Total
+                      </TableCell>
+                      {businessUnits.map((unit) => (
+                        <TableCell
+                          key={`total-${receivedMoneyUnitKey(unit)}`}
+                          className="text-right font-mono font-semibold text-white"
+                        >
+                          {formatMXN(
+                            totalsByUnit.get(receivedMoneyUnitKey(unit)) ?? 0,
+                          )}
+                        </TableCell>
+                      ))}
+                      <TableCell className="text-right font-mono font-semibold text-white">
+                        {formatMXN(report.totalReceived)}
+                      </TableCell>
+                      <TableCell colSpan={3} />
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </div>
+              <p className="mt-3 text-[11px] text-slate-500">
+                Las celdas con — indican recepciones sin desglose o desglose
+                parcial por unidad de negocio; su monto sí está incluido en
+                Total recibido. Hay una fila por sucursal: Cuentas desde y
+                Cuentas hasta abarcan del primer al último periodo y Recibido el
+                lista todas las fechas de recepción. El filtro usa la fecha de
+                recepción.
+                {excludeChicken
+                  ? " En el reporte sin pollo se excluye la columna POLLO y su monto del total; las recepciones sin desglose que incluyen pollo se omiten y se listan en el aviso."
+                  : ""}
+              </p>
+            </section>
+          )}
         </>
       )}
     </div>
