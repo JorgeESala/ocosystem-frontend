@@ -326,6 +326,27 @@ describe("ReceivedMoneyReportSection", () => {
     expect(screen.getAllByText(formatMXN(1500)).length).toBeGreaterThan(0);
   });
 
+  it("groups report actions in a fixed right column and keeps the date filter flexible", () => {
+    renderSection();
+
+    const dateFilter = screen.getByTestId("received-report-date-filter");
+    expect(dateFilter.className).toContain("min-w-0");
+    expect(dateFilter.className).toContain("flex-1");
+    expect(within(dateFilter).getByTestId("date-range")).toBeTruthy();
+
+    const actions = screen.getByTestId("received-report-actions");
+    expect(actions.className).toContain("lg:flex-col");
+    expect(actions.className).toContain("lg:items-end");
+    const checkbox = within(actions).getByRole("checkbox", {
+      name: "Sin pollo",
+    });
+    const exportButton = within(actions).getByRole("button", {
+      name: /Exportar Excel/,
+    });
+    expect(checkbox).toBeTruthy();
+    expect(exportButton).toBeTruthy();
+  });
+
   it("calls date and sin pollo callbacks and shows sin pollo state", () => {
     const { props } = renderSection();
     fireEvent.click(screen.getByRole("button", { name: "pick-dates" }));
