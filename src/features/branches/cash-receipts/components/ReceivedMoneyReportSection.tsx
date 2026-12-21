@@ -159,6 +159,10 @@ const ReceivedDatesCell = ({ dates }: { dates: string[] }) => {
   );
 };
 
+const reportHeadCellClass = "bg-slate-900/80 px-4 py-3 text-slate-300";
+const reportCellClass = "px-4";
+const omittedHeadCellClass = "bg-amber-950/50 px-4 py-3 text-amber-100";
+
 const OmittedReceiptsWarning = ({
   count,
   total,
@@ -175,14 +179,17 @@ const OmittedReceiptsWarning = ({
   const [expanded, setExpanded] = useState(receipts.length === 1);
 
   return (
-    <Alert color="warning">
+    <Alert
+      color="warning"
+      className="border-amber-500/40 bg-amber-950/30 text-amber-100 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100"
+    >
       <div className="space-y-2">
-        <p className="font-semibold text-amber-100">
+        <p className="font-semibold text-amber-50">
           {singular
             ? `1 recepción no se incluye en este reporte sin pollo (${formatMXN(total)} recibidos).`
             : `${displayedCount} recepciones no se incluyen en este reporte sin pollo (${formatMXN(total)} recibidos).`}
         </p>
-        <p className="text-sm">
+        <p className="text-sm text-amber-100/90">
           {singular
             ? "La recepción se registró solo con el monto total, sin dividirlo por unidad de negocio. Como su periodo incluye Pollo en el esperado, no se puede separar cuánto corresponde a Pollo y cuánto a las demás unidades. El monto indicado es el total recibido de la recepción, no solo el de Pollo."
             : "Las recepciones se registraron solo con el monto total, sin dividirlo por unidad de negocio. Como sus periodos incluyen Pollo en el esperado, no se puede separar cuánto corresponde a Pollo y cuánto a las demás unidades. El monto indicado es el total recibido de esas recepciones, no solo el de Pollo."}
@@ -192,6 +199,7 @@ const OmittedReceiptsWarning = ({
             <Button
               color="gray"
               size="xs"
+              className="w-fit border border-amber-500/40 bg-amber-500/10 text-amber-100 hover:bg-amber-500/20 focus:ring-amber-400"
               onClick={() => setExpanded((value) => !value)}
               aria-expanded={expanded}
               aria-controls={expanded ? tableId : undefined}
@@ -212,7 +220,7 @@ const OmittedReceiptsWarning = ({
             {expanded && (
               <div
                 id={tableId}
-                className="overflow-x-auto rounded-lg border border-amber-500/30"
+                className="overflow-x-auto rounded-lg border border-amber-500/30 bg-slate-950/60"
                 data-testid="omitted-receipts-table"
               >
                 <Table>
@@ -221,11 +229,21 @@ const OmittedReceiptsWarning = ({
                   </caption>
                   <TableHead>
                     <TableRow>
-                      <TableHeadCell>Sucursal</TableHeadCell>
-                      <TableHeadCell>Cuentas desde</TableHeadCell>
-                      <TableHeadCell>Cuentas hasta</TableHeadCell>
-                      <TableHeadCell>Recibido el</TableHeadCell>
-                      <TableHeadCell className="text-right">
+                      <TableHeadCell className={omittedHeadCellClass}>
+                        Sucursal
+                      </TableHeadCell>
+                      <TableHeadCell className={omittedHeadCellClass}>
+                        Cuentas desde
+                      </TableHeadCell>
+                      <TableHeadCell className={omittedHeadCellClass}>
+                        Cuentas hasta
+                      </TableHeadCell>
+                      <TableHeadCell className={omittedHeadCellClass}>
+                        Recibido el
+                      </TableHeadCell>
+                      <TableHeadCell
+                        className={`${omittedHeadCellClass} text-right`}
+                      >
                         Total recibido
                       </TableHeadCell>
                     </TableRow>
@@ -235,19 +253,29 @@ const OmittedReceiptsWarning = ({
                       <TableRow
                         key={`${receipt.receiptId ?? "sin-id"}-${receipt.branchId}-${receipt.receivedDate}-${index}`}
                       >
-                        <TableCell className="font-medium text-slate-100">
+                        <TableCell
+                          className={`${reportCellClass} font-medium text-slate-100`}
+                        >
                           {receipt.branchName}
                         </TableCell>
-                        <TableCell className="whitespace-nowrap text-slate-300">
+                        <TableCell
+                          className={`${reportCellClass} whitespace-nowrap text-slate-300`}
+                        >
                           {formatHumanDate(receipt.periodStart)}
                         </TableCell>
-                        <TableCell className="whitespace-nowrap text-slate-300">
+                        <TableCell
+                          className={`${reportCellClass} whitespace-nowrap text-slate-300`}
+                        >
                           {formatHumanDate(receipt.periodEnd)}
                         </TableCell>
-                        <TableCell className="whitespace-nowrap text-slate-300">
+                        <TableCell
+                          className={`${reportCellClass} whitespace-nowrap text-slate-300`}
+                        >
                           {formatHumanDate(receipt.receivedDate)}
                         </TableCell>
-                        <TableCell className="text-right font-mono font-semibold text-white">
+                        <TableCell
+                          className={`${reportCellClass} text-right font-mono font-semibold text-white`}
+                        >
                           {formatMXN(receipt.receivedTotal)}
                         </TableCell>
                       </TableRow>
@@ -471,21 +499,31 @@ export default function ReceivedMoneyReportSection({
                 <Table>
                   <TableHead>
                     <TableRow>
-                      <TableHeadCell>Sucursal</TableHeadCell>
+                      <TableHeadCell className={reportHeadCellClass}>
+                        Sucursal
+                      </TableHeadCell>
                       {businessUnits.map((unit) => (
                         <TableHeadCell
                           key={receivedMoneyUnitKey(unit)}
-                          className="text-right"
+                          className={`${reportHeadCellClass} text-right`}
                         >
                           {unit.businessUnitName}
                         </TableHeadCell>
                       ))}
-                      <TableHeadCell className="text-right">
+                      <TableHeadCell
+                        className={`${reportHeadCellClass} text-right`}
+                      >
                         Total recibido
                       </TableHeadCell>
-                      <TableHeadCell>Cuentas desde</TableHeadCell>
-                      <TableHeadCell>Cuentas hasta</TableHeadCell>
-                      <TableHeadCell>Recibido el</TableHeadCell>
+                      <TableHeadCell className={reportHeadCellClass}>
+                        Cuentas desde
+                      </TableHeadCell>
+                      <TableHeadCell className={reportHeadCellClass}>
+                        Cuentas hasta
+                      </TableHeadCell>
+                      <TableHeadCell className={reportHeadCellClass}>
+                        Recibido el
+                      </TableHeadCell>
                     </TableRow>
                   </TableHead>
                   <TableBody className="divide-y divide-slate-800">
@@ -493,7 +531,9 @@ export default function ReceivedMoneyReportSection({
                       const label = breakdownLabel(row);
                       return (
                         <TableRow key={row.branchId}>
-                          <TableCell className="font-medium text-slate-100">
+                          <TableCell
+                            className={`${reportCellClass} font-medium text-slate-100`}
+                          >
                             {row.branchName}
                           </TableCell>
                           {businessUnits.map((unit) => {
@@ -501,13 +541,15 @@ export default function ReceivedMoneyReportSection({
                             return (
                               <TableCell
                                 key={`${receivedMoneyUnitKey(unit)}-${row.branchId}`}
-                                className="text-right font-mono text-slate-300"
+                                className={`${reportCellClass} text-right font-mono text-slate-300`}
                               >
                                 {amount == null ? "—" : formatMXN(amount)}
                               </TableCell>
                             );
                           })}
-                          <TableCell className="text-right">
+                          <TableCell
+                            className={`${reportCellClass} text-right`}
+                          >
                             <div className="flex flex-col items-end">
                               <span className="font-mono font-semibold text-white">
                                 {formatMXN(row.receivedTotal)}
@@ -519,41 +561,51 @@ export default function ReceivedMoneyReportSection({
                               )}
                             </div>
                           </TableCell>
-                          <TableCell className="whitespace-nowrap text-slate-300">
+                          <TableCell
+                            className={`${reportCellClass} whitespace-nowrap text-slate-300`}
+                          >
                             {formatHumanDate(row.periodStart)}
                           </TableCell>
-                          <TableCell className="whitespace-nowrap text-slate-300">
+                          <TableCell
+                            className={`${reportCellClass} whitespace-nowrap text-slate-300`}
+                          >
                             {formatHumanDate(row.periodEnd)}
                           </TableCell>
-                          <TableCell className="text-slate-300">
+                          <TableCell
+                            className={`${reportCellClass} text-slate-300`}
+                          >
                             <ReceivedDatesCell dates={row.receivedDates} />
                           </TableCell>
                         </TableRow>
                       );
                     })}
                     <TableRow className="bg-slate-900/80">
-                      <TableCell className="font-semibold text-white">
+                      <TableCell
+                        className={`${reportCellClass} font-semibold text-white`}
+                      >
                         Total
                       </TableCell>
                       {businessUnits.map((unit) => (
                         <TableCell
                           key={`total-${receivedMoneyUnitKey(unit)}`}
-                          className="text-right font-mono font-semibold text-white"
+                          className={`${reportCellClass} text-right font-mono font-semibold text-white`}
                         >
                           {formatMXN(
                             totalsByUnit.get(receivedMoneyUnitKey(unit)) ?? 0,
                           )}
                         </TableCell>
                       ))}
-                      <TableCell className="text-right font-mono font-semibold text-white">
+                      <TableCell
+                        className={`${reportCellClass} text-right font-mono font-semibold text-white`}
+                      >
                         {formatMXN(report.totalReceived)}
                       </TableCell>
-                      <TableCell colSpan={3} />
+                      <TableCell colSpan={3} className={reportCellClass} />
                     </TableRow>
                   </TableBody>
                 </Table>
               </div>
-              <p className="mt-3 text-[11px] text-slate-500">
+              <p className="mt-3 text-[11px] text-slate-400">
                 Las celdas con — indican recepciones sin desglose o desglose
                 parcial por unidad de negocio; su monto sí está incluido en
                 Total recibido. Hay una fila por sucursal: Cuentas desde y
