@@ -1,5 +1,6 @@
 import type { ExpenseResponseDTO } from "../types/expense.types";
 import { ExpenseTypeLabels } from "@/core/api/types";
+import { countCalendarDaysInclusive } from "@/utils/date.utils";
 
 export interface ExpenseSummaryItem {
   label: string;
@@ -8,10 +9,16 @@ export interface ExpenseSummaryItem {
   percentage: number;
 }
 
+export interface ExpenseSummaryRange {
+  start: Date;
+  end: Date;
+}
+
 export interface ExpenseSummary {
   totalAmount: number;
   expenseCount: number;
-  averageAmount: number;
+  dayCount: number;
+  averageDailyAmount: number;
   topCategory?: ExpenseSummaryItem;
   byCategory: ExpenseSummaryItem[];
   byExpenseType: ExpenseSummaryItem[];
@@ -58,13 +65,15 @@ const addPercentages = (
 
 export const buildExpenseSummary = (
   expenses: ExpenseResponseDTO[],
+  range: ExpenseSummaryRange,
 ): ExpenseSummary => {
   const totalAmount = expenses.reduce(
     (sum, expense) => sum + Number(expense.amount || 0),
     0,
   );
   const expenseCount = expenses.length;
-  const averageAmount = expenseCount > 0 ? totalAmount / expenseCount : 0;
+  const dayCount = countCalendarDaysInclusive(range.start, range.end);
+  const averageDailyAmount = dayCount > 0 ? totalAmount / dayCount : 0;
 
   const byCategory = addPercentages(
     sumBy(expenses, (e) => e.categoryName || "Sin tipo"),
@@ -81,7 +90,8 @@ export const buildExpenseSummary = (
   return {
     totalAmount,
     expenseCount,
-    averageAmount,
+    dayCount,
+    averageDailyAmount,
     topCategory: byCategory[0],
     byCategory,
     byExpenseType,

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import ExpensesPage from "../pages/ExpensesPage";
+import { formatMXN } from "@/utils/moneyNumbers";
+import { ExpenseCategoryCode } from "@/core/api/types";
 
 const mocks = vi.hoisted(() => ({
   useFilterExpenses: vi.fn(),
@@ -107,5 +109,72 @@ describe("ExpensesPage comparison", () => {
       expect.any(Object),
       { categories: ["WATER"], expenseTypes: ["SERVICIOS"] },
     );
+  });
+
+  it("shows the average expense per day for the active range", () => {
+    mocks.useFilterExpenses.mockReturnValue({
+      data: [
+        {
+          id: 1,
+          categoryCode: ExpenseCategoryCode.FUEL,
+          categoryName: "Combustible",
+          expenseType: "COMBUSTIBLE",
+          amount: 3100,
+          date: "2026-11-03",
+        },
+      ],
+      isLoading: false,
+      isError: false,
+    });
+
+    renderPage();
+
+    expect(screen.getByText("Promedio diario")).toBeTruthy();
+    expect(screen.getByText(formatMXN(3100 / 11))).toBeTruthy();
+    expect(
+      screen.getByText("Calculado sobre 11 días del periodo"),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Comparar últimos 2 meses" }),
+    );
+
+    expect(screen.getByText(formatMXN(100))).toBeTruthy();
+    expect(
+      screen.getByText("Calculado sobre 31 días del periodo"),
+    ).toBeTruthy();
+  });
+
+  it("recalculates the daily average when category filters are applied", () => {
+    mocks.useFilterExpenses.mockReturnValue({
+      data: [
+        {
+          id: 1,
+          categoryCode: ExpenseCategoryCode.FUEL,
+          categoryName: "Combustible",
+          expenseType: "COMBUSTIBLE",
+          amount: 800,
+          date: "2026-11-03",
+        },
+        {
+          id: 2,
+          categoryCode: ExpenseCategoryCode.WATER,
+          categoryName: "Agua",
+          expenseType: "SERVICIOS",
+          amount: 300,
+          date: "2026-11-04",
+        },
+      ],
+      isLoading: false,
+      isError: false,
+    });
+
+    renderPage();
+
+    expect(screen.getByText(formatMXN(100))).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Agua" }));
+
+    expect(screen.getByText(formatMXN(300 / 11))).toBeTruthy();
   });
 });

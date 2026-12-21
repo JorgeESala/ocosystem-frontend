@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  countCalendarDaysInclusive,
   formatDateRange,
   formatDayMonth,
   formatHumanDate,
@@ -8,6 +9,35 @@ import {
   getMonthToDateRange,
   getPreviousComparisonRange,
 } from "../date.utils";
+
+describe("countCalendarDaysInclusive", () => {
+  it("counts both endpoints of a multi-day range", () => {
+    expect(
+      countCalendarDaysInclusive(new Date(2026, 10, 1), new Date(2026, 10, 11)),
+    ).toBe(11);
+  });
+
+  it("returns one for the same calendar day regardless of time", () => {
+    expect(
+      countCalendarDaysInclusive(
+        new Date(2026, 10, 5, 23, 59),
+        new Date(2026, 10, 5, 0, 1),
+      ),
+    ).toBe(1);
+  });
+
+  it("counts across months and leap years", () => {
+    expect(
+      countCalendarDaysInclusive(new Date(2024, 1, 27), new Date(2024, 2, 2)),
+    ).toBe(5);
+  });
+
+  it("returns zero when the end is before the start", () => {
+    expect(
+      countCalendarDaysInclusive(new Date(2026, 10, 11), new Date(2026, 10, 1)),
+    ).toBe(0);
+  });
+});
 
 describe("formatDayMonth", () => {
   it("formats the day without a leading zero", () => {

@@ -5,9 +5,9 @@ import { formatMXN } from "@/utils/moneyNumbers";
 interface ExpenseSummaryProps {
   totalAmount: number;
   expenseCount: number;
-  averageAmount: number;
+  dayCount: number;
+  averageDailyAmount: number;
   scopeLabel: string;
-  topCategory?: string;
 }
 
 const Stat = ({
@@ -40,9 +40,9 @@ const Stat = ({
 export default function ExpenseSummary({
   totalAmount,
   expenseCount,
-  averageAmount,
+  dayCount,
+  averageDailyAmount,
   scopeLabel,
-  topCategory,
 }: ExpenseSummaryProps) {
   return (
     <section className="rounded-3xl border border-slate-700/80 bg-slate-950/70 p-5">
@@ -75,12 +75,12 @@ export default function ExpenseSummary({
         />
         <Stat
           icon={HiChartBar}
-          label="Promedio"
-          value={formatMXN(averageAmount)}
+          label="Promedio diario"
+          value={formatMXN(averageDailyAmount)}
           hint={
-            topCategory
-              ? `Mayor gasto: ${topCategory}`
-              : "Monto promedio por gasto"
+            dayCount > 0
+              ? `Calculado sobre ${dayCount} ${dayCount === 1 ? "día" : "días"} del periodo`
+              : "Sin días en el periodo"
           }
         />
       </div>
