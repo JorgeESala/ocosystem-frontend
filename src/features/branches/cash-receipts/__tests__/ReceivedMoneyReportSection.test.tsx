@@ -193,9 +193,7 @@ describe("ReceivedMoneyReportSection", () => {
     expect(screen.getByLabelText("Total recibido y desglose")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Pollo" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Huevo" })).toBeTruthy();
-    expect(
-      screen.getByRole("columnheader", { name: "Verduras" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Verduras" })).toBeTruthy();
     expect(screen.getByText("Norte")).toBeTruthy();
     expect(screen.getByText("Sur")).toBeTruthy();
     expect(screen.getAllByText(formatMXN(1000)).length).toBeGreaterThan(0);
@@ -221,9 +219,15 @@ describe("ReceivedMoneyReportSection", () => {
     expect(compactButton.textContent).toBe("+2");
     fireEvent.click(compactButton);
     const tooltip = screen.getByTestId("received-dates-tooltip");
-    expect(within(tooltip).getByText(formatHumanDate("2026-12-01"))).toBeTruthy();
-    expect(within(tooltip).getByText(formatHumanDate("2026-12-03"))).toBeTruthy();
-    expect(within(tooltip).getByText(formatHumanDate("2026-12-05"))).toBeTruthy();
+    expect(
+      within(tooltip).getByText(formatHumanDate("2026-12-01")),
+    ).toBeTruthy();
+    expect(
+      within(tooltip).getByText(formatHumanDate("2026-12-03")),
+    ).toBeTruthy();
+    expect(
+      within(tooltip).getByText(formatHumanDate("2026-12-05")),
+    ).toBeTruthy();
 
     const exportButton = screen.getByRole("button", {
       name: /Exportar Excel/,
@@ -362,15 +366,32 @@ describe("ReceivedMoneyReportSection", () => {
     const first = renderSection({ excludeChicken: true });
 
     expect(
-      screen.getByText(/Se omitieron 2 recepciones sin desglose que incluyen pollo/),
+      screen.getByText(
+        /2 recepciones no se incluyen en este reporte sin pollo \(\$700\.00 recibidos\)/,
+      ),
     ).toBeTruthy();
-    expect(screen.getByText(/700\.00 recibidos/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Las recepciones se registraron solo con el monto total/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /El monto indicado es el total recibido de esas recepciones/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /recepciones omitidas/ }),
+    ).toBeNull();
     expect(
       screen.getByText("No hay dinero recibido en el rango seleccionado."),
     ).toBeTruthy();
     expect(
-      (screen.getByRole("button", { name: /Exportar Excel/ }) as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getByRole("button", {
+          name: /Exportar Excel/,
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(true);
     first.unmount();
 
@@ -382,13 +403,143 @@ describe("ReceivedMoneyReportSection", () => {
     renderSection({ excludeChicken: true });
 
     expect(
-      screen.getByText(/Se omitieron 1 recepción sin desglose que incluyen pollo/),
+      screen.getByText(
+        /1 recepción no se incluye en este reporte sin pollo \(\$500\.00 recibidos\)/,
+      ),
     ).toBeTruthy();
-    expect(screen.getByText(/500\.00 recibidos/)).toBeTruthy();
     expect(
-      (screen.getByRole("button", { name: /Exportar Excel/ }) as HTMLButtonElement)
-        .disabled,
+      screen.getByText(/La recepción se registró solo con el monto total/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /El monto indicado es el total recibido de la recepción, no solo el de Pollo/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /recepción omitida/ }),
+    ).toBeNull();
+    expect(
+      (
+        screen.getByRole("button", {
+          name: /Exportar Excel/,
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(false);
+  });
+
+  it("auto-opens the single omitted receipt and allows hiding and showing it", () => {
+    state.report = {
+      ...sinPolloReport,
+      omittedNoBreakdownReceipts: 1,
+      omittedNoBreakdownTotal: 500,
+      omittedReceipts: [
+        {
+          receiptId: 91,
+          branchId: 2,
+          branchName: "Sur",
+          periodStart: "2026-11-24",
+          periodEnd: "2026-11-30",
+          receivedDate: "2026-12-02",
+          receivedTotal: 500,
+        },
+      ],
+    };
+    renderSection({ excludeChicken: true });
+
+    const hideButton = screen.getByRole("button", {
+      name: "Ocultar recepción omitida",
+    });
+    expect(hideButton.getAttribute("aria-expanded")).toBe("true");
+    const table = screen.getByTestId("omitted-receipts-table");
+    expect(
+      within(table).getByRole("columnheader", { name: "Sucursal" }),
+    ).toBeTruthy();
+    expect(
+      within(table).getByRole("columnheader", { name: "Cuentas desde" }),
+    ).toBeTruthy();
+    expect(
+      within(table).getByRole("columnheader", { name: "Cuentas hasta" }),
+    ).toBeTruthy();
+    expect(
+      within(table).getByRole("columnheader", { name: "Recibido el" }),
+    ).toBeTruthy();
+    expect(
+      within(table).getByRole("columnheader", { name: "Total recibido" }),
+    ).toBeTruthy();
+    expect(within(table).getByText("Sur")).toBeTruthy();
+    expect(within(table).getByText(formatHumanDate("2026-11-24"))).toBeTruthy();
+    expect(within(table).getByText(formatHumanDate("2026-11-30"))).toBeTruthy();
+    expect(within(table).getByText(formatHumanDate("2026-12-02"))).toBeTruthy();
+    expect(within(table).getByText(formatMXN(500))).toBeTruthy();
+
+    fireEvent.click(hideButton);
+
+    expect(screen.queryByTestId("omitted-receipts-table")).toBeNull();
+    const showButton = screen.getByRole("button", {
+      name: "Ver recepción omitida",
+    });
+    expect(showButton.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(showButton);
+    expect(screen.getByTestId("omitted-receipts-table")).toBeTruthy();
+  });
+
+  it("keeps multiple omitted receipts collapsed and lists each one when expanded", () => {
+    state.report = {
+      ...sinPolloReport,
+      omittedNoBreakdownReceipts: 2,
+      omittedNoBreakdownTotal: 750,
+      omittedReceipts: [
+        {
+          receiptId: 91,
+          branchId: 2,
+          branchName: "Sur",
+          periodStart: "2026-11-24",
+          periodEnd: "2026-11-30",
+          receivedDate: "2026-12-02",
+          receivedTotal: 500,
+        },
+        {
+          receiptId: 92,
+          branchId: 1,
+          branchName: "Norte",
+          periodStart: "2026-11-17",
+          periodEnd: "2026-11-23",
+          receivedDate: "2026-12-04",
+          receivedTotal: 250,
+        },
+      ],
+    };
+    renderSection({ excludeChicken: true });
+
+    expect(screen.queryByTestId("omitted-receipts-table")).toBeNull();
+    const showButton = screen.getByRole("button", {
+      name: "Ver 2 recepciones omitidas",
+    });
+    expect(showButton.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(showButton);
+
+    const table = screen.getByTestId("omitted-receipts-table");
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(within(table).getByText("Sur")).toBeTruthy();
+    expect(within(table).getByText("Norte")).toBeTruthy();
+    expect(within(table).getByText(formatHumanDate("2026-11-24"))).toBeTruthy();
+    expect(within(table).getByText(formatHumanDate("2026-11-30"))).toBeTruthy();
+    expect(within(table).getByText(formatHumanDate("2026-12-02"))).toBeTruthy();
+    expect(within(table).getByText(formatMXN(500))).toBeTruthy();
+    expect(within(table).getByText(formatHumanDate("2026-11-17"))).toBeTruthy();
+    expect(within(table).getByText(formatHumanDate("2026-11-23"))).toBeTruthy();
+    expect(within(table).getByText(formatHumanDate("2026-12-04"))).toBeTruthy();
+    expect(within(table).getByText(formatMXN(250))).toBeTruthy();
+
+    const hideButton = screen.getByRole("button", {
+      name: "Ocultar 2 recepciones omitidas",
+    });
+    expect(hideButton.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(hideButton);
+    expect(screen.queryByTestId("omitted-receipts-table")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Ver 2 recepciones omitidas" }),
+    ).toBeTruthy();
   });
 
   it("handles branch loading, no branches, report loading and errors", () => {
@@ -427,8 +578,11 @@ describe("ReceivedMoneyReportSection", () => {
       screen.getByRole("status", { name: "Actualizando reporte" }),
     ).toBeTruthy();
     expect(
-      (screen.getByRole("button", { name: /Exportar Excel/ }) as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getByRole("button", {
+          name: /Exportar Excel/,
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(true);
   });
 });

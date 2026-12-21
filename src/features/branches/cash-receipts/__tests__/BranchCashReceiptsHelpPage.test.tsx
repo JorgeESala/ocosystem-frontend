@@ -28,5 +28,10 @@ describe("BranchCashReceiptsHelpPage", () => {
     expect(
       screen.getByText("¿Qué muestra el reporte de dinero recibido?"),
     ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /agrega una hoja Omitidas sin desglose con la misma lista/,
+      ),
+    ).toBeTruthy();
   });
 });
