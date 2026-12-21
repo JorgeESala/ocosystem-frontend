@@ -374,8 +374,11 @@ export default function ReceivedMoneyReportSection({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+          <div
+            className="min-w-0 flex-1"
+            data-testid="received-report-date-filter"
+          >
             <span className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-400">
               Fecha de recepción
               <InfoTip title="Fecha de recepción">
@@ -390,39 +393,44 @@ export default function ReceivedMoneyReportSection({
               pinnedPresets={REPORT_DATE_PRESETS}
             />
           </div>
-          <div className="flex items-center gap-2 pb-1">
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-200">
-              <Checkbox
-                checked={excludeChicken}
-                onChange={(event) =>
-                  onExcludeChickenChange(event.target.checked)
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 lg:flex-col lg:items-end lg:justify-start lg:gap-2 lg:pb-1"
+            data-testid="received-report-actions"
+          >
+            <div className="flex items-center gap-2">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-200">
+                <Checkbox
+                  checked={excludeChicken}
+                  onChange={(event) =>
+                    onExcludeChickenChange(event.target.checked)
+                  }
+                />
+                Sin pollo
+              </label>
+              <InfoTip title="Reporte sin pollo" align="left">
+                Quita la columna POLLO y su monto del total. Las recepciones sin
+                desglose que incluyen pollo se omiten porque no se puede separar
+                cuánto corresponde a pollo y se listan en el aviso del reporte.
+              </InfoTip>
+            </div>
+            <div className="flex items-center gap-2">
+              {reportQuery.isFetching && !reportQuery.isLoading && (
+                <span role="status" aria-label="Actualizando reporte">
+                  <Spinner size="sm" />
+                </span>
+              )}
+              <Button
+                color="gray"
+                size="sm"
+                onClick={handleExport}
+                disabled={
+                  !canExport || reportQuery.isFetching || reportQuery.isLoading
                 }
-              />
-              Sin pollo
-            </label>
-            <InfoTip title="Reporte sin pollo" align="left">
-              Quita la columna POLLO y su monto del total. Las recepciones sin
-              desglose que incluyen pollo se omiten porque no se puede separar
-              cuánto corresponde a pollo y se listan en el aviso del reporte.
-            </InfoTip>
-          </div>
-          <div className="ml-auto flex items-center gap-2 pb-1">
-            {reportQuery.isFetching && !reportQuery.isLoading && (
-              <span role="status" aria-label="Actualizando reporte">
-                <Spinner size="sm" />
-              </span>
-            )}
-            <Button
-              color="gray"
-              size="sm"
-              onClick={handleExport}
-              disabled={
-                !canExport || reportQuery.isFetching || reportQuery.isLoading
-              }
-            >
-              <HiDownload className="mr-2 h-4 w-4" />
-              Exportar Excel
-            </Button>
+              >
+                <HiDownload className="mr-2 h-4 w-4" />
+                Exportar Excel
+              </Button>
+            </div>
           </div>
         </div>
       </section>

@@ -26,7 +26,11 @@ import BranchMultiSelect from "@/components/BranchMultiSelect";
 import ExcludedBranchesNote from "@/components/ExcludedBranchesNote";
 import { AccountingToast } from "@/features/accounting/components/AccountingToast";
 import { useReportBranches } from "@/features/branches/branch/reportBranches.queries";
-import { formatHumanDate, stringToDate, toLocalDateString } from "@/utils/date.utils";
+import {
+  formatHumanDate,
+  stringToDate,
+  toLocalDateString,
+} from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
 import {
   useCashReceiptSettings,
@@ -178,9 +182,9 @@ export default function BranchCashReceiptsPage() {
     defaultHistoryFrom,
   );
   const [historyTo, setHistoryTo] = useState<Date | null>(new Date());
-  const [historyStatus, setHistoryStatus] = useState<
-    CashReceiptStatus | ""
-  >("");
+  const [historyStatus, setHistoryStatus] = useState<CashReceiptStatus | "">(
+    "",
+  );
   const [initialExpectedRange] = useState(defaultExpectedRange);
   const [expectedFrom, setExpectedFrom] = useState<Date | null>(
     initialExpectedRange.start,
@@ -310,11 +314,7 @@ export default function BranchCashReceiptsPage() {
           />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
-            color="light"
-            size="sm"
-            onClick={() => setSettingsOpen(true)}
-          >
+          <Button color="light" size="sm" onClick={() => setSettingsOpen(true)}>
             <HiCog className="mr-2 h-4 w-4" />
             Configurar
           </Button>
@@ -336,7 +336,6 @@ export default function BranchCashReceiptsPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-72">
-          <Label>Sucursales</Label>
           <BranchMultiSelect
             branches={branches}
             selected={selectedBranchIds}
@@ -437,7 +436,10 @@ export default function BranchCashReceiptsPage() {
                   <TableBody className="divide-y divide-slate-800">
                     {pendingBranches.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center text-slate-400">
+                        <TableCell
+                          colSpan={8}
+                          className="text-center text-slate-400"
+                        >
                           No hay sucursales para mostrar.
                         </TableCell>
                       </TableRow>
@@ -600,7 +602,10 @@ export default function BranchCashReceiptsPage() {
                 <TableBody className="divide-y divide-slate-800">
                   {(historyQuery.data ?? []).length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={10} className="text-center text-slate-400">
+                      <TableCell
+                        colSpan={10}
+                        className="text-center text-slate-400"
+                      >
                         No hay recepciones en el rango seleccionado.
                       </TableCell>
                     </TableRow>
