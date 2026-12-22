@@ -34,6 +34,11 @@ describe("BranchCashReceiptsHelpPage", () => {
     expect(screen.getByText("¿Qué muestra la vista Una por una?")).toBeTruthy();
     expect(
       screen.getByText(
+        /se aplican a Pendientes, Esperado por unidad y Recepciones/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
         /agrega una hoja Omitidas sin desglose con la misma lista/,
       ),
     ).toBeTruthy();

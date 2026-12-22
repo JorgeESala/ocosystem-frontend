@@ -313,10 +313,14 @@ export default function BranchCashReceiptsPage() {
     }
     const branchIds = searchParams.get("branches");
     if (branchIds) {
-      const parsed = branchIds
-        .split(",")
-        .map((value) => Number(value))
-        .filter((value) => Number.isInteger(value) && value > 0);
+      const parsed = Array.from(
+        new Set(
+          branchIds
+            .split(",")
+            .map((value) => Number(value))
+            .filter((value) => Number.isInteger(value) && value > 0),
+        ),
+      );
       if (parsed.length > 0) {
         setSelectedBranchIds(parsed);
       }
@@ -327,10 +331,12 @@ export default function BranchCashReceiptsPage() {
     if (branchesLoading) return;
     const active = new Set(branches.map((branch) => branch.id));
     setSelectedBranchIds((current) => {
-      const filtered = current.filter((id) => active.has(id));
+      const filtered = Array.from(
+        new Set(current.filter((id) => active.has(id))),
+      );
       return filtered.length === current.length ? current : filtered;
     });
-  }, [branches, branchesLoading]);
+  }, [branches, branchesLoading, selectedBranchIds]);
 
   const openRegister = (branch?: PendingBranch) => {
     setRegisterBranchId(branch?.branchId ?? selectedBranchIds[0] ?? null);

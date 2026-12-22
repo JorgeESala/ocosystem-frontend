@@ -718,6 +718,32 @@ describe("BranchCashReceiptsPage", () => {
     );
   });
 
+  it("prunes unknown or duplicated branch ids from URL filters", async () => {
+    const first = renderPage("/business/sucursales/conciliacion?branch=99");
+    await waitFor(() =>
+      expect(state.pendingArgs[state.pendingArgs.length - 1][0]).toEqual([
+        1, 2, 3,
+      ]),
+    );
+    first.unmount();
+
+    state.pendingArgs.length = 0;
+    renderPage("/business/sucursales/conciliacion?branches=1,1");
+    await waitFor(() =>
+      expect(state.pendingArgs[state.pendingArgs.length - 1][0]).toEqual([1]),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Esperado por unidad" }),
+    );
+    expect(
+      (
+        screen.getByRole("combobox", {
+          name: "Sucursal del esperado",
+        }) as HTMLSelectElement
+      ).value,
+    ).toBe("1");
+  });
+
   it("reads the receipt and branch URL params", () => {
     const first = renderPage(
       "/business/sucursales/conciliacion?receipt=9&branches=1,2",
