@@ -34,14 +34,16 @@ export const isChunkLoadError = (error: unknown): boolean => {
   return CHUNK_ERROR_MARKERS.some((marker) => message.includes(marker));
 };
 
+export const canRecoverChunkError = (): boolean =>
+  typeof navigator === "undefined" || navigator.onLine !== false;
+
 export const reloadOnceForChunkError = (
   environment: Partial<ChunkReloadEnvironment> = {},
 ): boolean => {
   if (reloadRequested) return true;
-  const storage = environment.storage ?? window.sessionStorage;
-  const reload = environment.reload ?? (() => window.location.reload());
-  const now = environment.now ?? (() => Date.now());
   try {
+    const storage = environment.storage ?? window.sessionStorage;
+    const now = environment.now ?? (() => Date.now());
     const stored = storage.getItem(RELOAD_GUARD_KEY);
     const lastReloadAt = stored == null ? Number.NaN : Number(stored);
     const currentTime = now();
@@ -56,6 +58,7 @@ export const reloadOnceForChunkError = (
     return false;
   }
   reloadRequested = true;
+  const reload = environment.reload ?? (() => window.location.reload());
   reload();
   return true;
 };
@@ -65,6 +68,7 @@ export const installChunkRecovery = (
   environment: Partial<ChunkReloadEnvironment> = {},
 ): void => {
   target.addEventListener("vite:preloadError", () => {
+    if (!canRecoverChunkError()) return;
     reloadOnceForChunkError(environment);
   });
 };

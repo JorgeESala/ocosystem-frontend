@@ -31,6 +31,7 @@ import { useReorderRouteLocalities } from "@/core/api/route/routes.queries";
 import type { Client, VehicleResponseDTO } from "@/core/api/types";
 import { formatMXN } from "@/utils/moneyNumbers";
 import {
+  canRecoverChunkError,
   isChunkLoadError,
   reloadOnceForChunkError,
 } from "@/shared/chunkRecovery";
@@ -688,7 +689,7 @@ export default function RouteOrdersPage({ unitType }: Props) {
   };
 
   const showExcelError = (error: unknown) => {
-    if (isChunkLoadError(error)) {
+    if (isChunkLoadError(error) && canRecoverChunkError()) {
       if (reloadOnceForChunkError()) return;
       setToast({
         type: "warning",

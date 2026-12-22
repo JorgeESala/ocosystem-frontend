@@ -138,6 +138,58 @@ describe("chunkRecovery", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it("no recarga si el almacenamiento falla al resolverse", () => {
+    const reload = vi.fn();
+    const environment = Object.defineProperty(
+      { reload, now: () => 1_000 },
+      "storage",
+      {
+        get: () => {
+          throw new Error("Bloqueado");
+        },
+      },
+    );
+
+    expect(recovery.reloadOnceForChunkError(environment)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("no recarga cuando el navegador está sin conexión", () => {
+    const onLineDescriptor = Object.getOwnPropertyDescriptor(
+      window.navigator,
+      "onLine",
+    );
+    try {
+      Object.defineProperty(window.navigator, "onLine", {
+        configurable: true,
+        get: () => false,
+      });
+      const handlers = new Map<string, EventListener>();
+      const target = {
+        addEventListener: (type: string, listener: EventListener) => {
+          handlers.set(type, listener);
+        },
+      } as unknown as Pick<Window, "addEventListener">;
+      const reload = vi.fn();
+
+      recovery.installChunkRecovery(target, {
+        storage: memoryStorage(),
+        reload,
+        now: () => 1_000,
+      });
+
+      expect(recovery.canRecoverChunkError()).toBe(false);
+      handlers.get("vite:preloadError")?.(new Event("vite:preloadError"));
+      expect(reload).not.toHaveBeenCalled();
+    } finally {
+      if (onLineDescriptor) {
+        Object.defineProperty(window.navigator, "onLine", onLineDescriptor);
+      } else {
+        delete (window.navigator as unknown as { onLine?: boolean }).onLine;
+      }
+    }
+  });
+
   it("instala el manejador de vite:preloadError", () => {
     const handlers = new Map<string, EventListener>();
     const target = {

@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   reorderLocalitiesMutateAsync: vi.fn(),
   downloadRouteOrdersExcel: vi.fn(),
   reloadOnceForChunkError: vi.fn(),
+  canRecoverChunkError: vi.fn(),
   sheet: {
     date: "2030-01-07",
     route: { id: 1, name: "Ruta Centro" },
@@ -151,6 +152,7 @@ vi.mock("@/shared/chunkRecovery", async (importOriginal) => {
   return {
     ...actual,
     reloadOnceForChunkError: mocks.reloadOnceForChunkError,
+    canRecoverChunkError: mocks.canRecoverChunkError,
   };
 });
 
@@ -192,6 +194,8 @@ describe("RouteOrdersPage", () => {
     mocks.downloadRouteOrdersExcel.mockReset();
     mocks.downloadRouteOrdersExcel.mockResolvedValue(undefined);
     mocks.reloadOnceForChunkError.mockReset();
+    mocks.canRecoverChunkError.mockReset();
+    mocks.canRecoverChunkError.mockReturnValue(true);
     mocks.reorderLocalitiesMutateAsync.mockResolvedValue({
       id: 1,
       name: "Ruta Centro",
@@ -782,6 +786,29 @@ describe("RouteOrdersPage", () => {
     mocks.downloadRouteOrdersExcel.mockRejectedValue(
       new Error("No hay espacio disponible"),
     );
+
+    render(
+      <MemoryRouter initialEntries={["/business/egg/orders"]}>
+        <RouteOrdersPage unitType="EGG" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cliente A")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Excel ruta/i }));
+
+    expect(
+      await screen.findByText("No se pudo generar el Excel. Intenta de nuevo."),
+    ).toBeInTheDocument();
+    expect(mocks.reloadOnceForChunkError).not.toHaveBeenCalled();
+  });
+
+  it("muestra el aviso de error general cuando falla el módulo de Excel sin conexión", async () => {
+    mocks.downloadRouteOrdersExcel.mockRejectedValue(
+      new TypeError(
+        "Failed to fetch dynamically imported module: https://ocosur.app/assets/exceljs.min-Dadn66-9.js",
+      ),
+    );
+    mocks.canRecoverChunkError.mockReturnValue(false);
 
     render(
       <MemoryRouter initialEntries={["/business/egg/orders"]}>
