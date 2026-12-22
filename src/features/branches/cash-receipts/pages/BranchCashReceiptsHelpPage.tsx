@@ -25,7 +25,7 @@ const sections = [
   },
   {
     title: "¿Qué muestra el esperado por unidad de negocio?",
-    body: "Está en la pestaña Pendientes, en la vista Esperado por unidad. Por defecto se muestran los últimos 7 días completos; puedes cambiar el rango con las fechas. El botón alterna entre todo el esperado del rango y solo los días sin recepción. Incluye días ya recibidos y no incluye el saldo anterior; el pendiente por días se muestra en el resumen de arriba. Las unidades con importe negativo aparecen en la leyenda y no se grafican. Usa el filtro general de Sucursales para ver el desglose de una o varias sucursales. El rango solo afecta esta vista, no la tabla de pendientes ni Recepciones.",
+    body: "Está en la pestaña Pendientes, en la vista Esperado por unidad. Por defecto se muestran los últimos 7 días completos; puedes cambiar el rango con las fechas. El botón alterna entre todo el esperado del rango y solo los días sin recepción. Incluye días ya recibidos y no incluye el saldo anterior; el pendiente por días se muestra en el resumen de arriba. Las unidades con importe negativo aparecen en la leyenda y no se grafican. Usa el selector Sucursal de la vista o el filtro compartido de sucursales; ambos comparten la misma selección y se aplican a Pendientes, Esperado por unidad y Recepciones. El rango solo afecta esta vista, no la tabla de pendientes ni Recepciones.",
   },
   {
     title: "¿Qué muestra el reporte de dinero recibido?",

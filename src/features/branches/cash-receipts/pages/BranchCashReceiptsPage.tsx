@@ -18,6 +18,7 @@ import {
   HiChevronDown,
   HiChevronUp,
   HiCog,
+  HiFilter,
   HiPlus,
   HiQuestionMarkCircle,
 } from "react-icons/hi";
@@ -312,10 +313,14 @@ export default function BranchCashReceiptsPage() {
     }
     const branchIds = searchParams.get("branches");
     if (branchIds) {
-      const parsed = branchIds
-        .split(",")
-        .map((value) => Number(value))
-        .filter((value) => Number.isInteger(value) && value > 0);
+      const parsed = Array.from(
+        new Set(
+          branchIds
+            .split(",")
+            .map((value) => Number(value))
+            .filter((value) => Number.isInteger(value) && value > 0),
+        ),
+      );
       if (parsed.length > 0) {
         setSelectedBranchIds(parsed);
       }
@@ -326,10 +331,12 @@ export default function BranchCashReceiptsPage() {
     if (branchesLoading) return;
     const active = new Set(branches.map((branch) => branch.id));
     setSelectedBranchIds((current) => {
-      const filtered = current.filter((id) => active.has(id));
+      const filtered = Array.from(
+        new Set(current.filter((id) => active.has(id))),
+      );
       return filtered.length === current.length ? current : filtered;
     });
-  }, [branches, branchesLoading]);
+  }, [branches, branchesLoading, selectedBranchIds]);
 
   const openRegister = (branch?: PendingBranch) => {
     setRegisterBranchId(branch?.branchId ?? selectedBranchIds[0] ?? null);
@@ -402,28 +409,52 @@ export default function BranchCashReceiptsPage() {
         </div>
       </header>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-72">
+      <section
+        className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4"
+        aria-label="Filtro de sucursales"
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-slate-300 uppercase">
+            <HiFilter className="h-4 w-4 text-cyan-300" aria-hidden />
+            Filtro de sucursales
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedBranchIds.length > 0 && (
+              <Button
+                size="xs"
+                color="gray"
+                onClick={() => setSelectedBranchIds([])}
+              >
+                Limpiar selección
+              </Button>
+            )}
+            <p className="text-xs text-slate-400">
+              Aplica a Pendientes, Esperado por unidad y Recepciones.
+            </p>
+          </div>
+        </div>
+        <div className="max-w-xl">
           <BranchMultiSelect
             branches={branches}
             selected={selectedBranchIds}
             onChange={setSelectedBranchIds}
           />
         </div>
-        <div className="flex gap-2">
-          <Button
-            color={tab === "pending" ? "blue" : "gray"}
-            onClick={() => setTab("pending")}
-          >
-            Pendientes
-          </Button>
-          <Button
-            color={tab === "receipts" ? "blue" : "gray"}
-            onClick={() => setTab("receipts")}
-          >
-            Recepciones
-          </Button>
-        </div>
+      </section>
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          color={tab === "pending" ? "blue" : "gray"}
+          onClick={() => setTab("pending")}
+        >
+          Pendientes
+        </Button>
+        <Button
+          color={tab === "receipts" ? "blue" : "gray"}
+          onClick={() => setTab("receipts")}
+        >
+          Recepciones
+        </Button>
       </div>
 
       {tab === "pending" && pendingQuery.isError && (
@@ -471,6 +502,9 @@ export default function BranchCashReceiptsPage() {
                   pendingItems={pending?.pendingExpectedByBusinessUnit ?? []}
                   asOf={pending?.asOf ?? ""}
                   branches={pendingBranches}
+                  branchOptions={branches}
+                  selectedBranchIds={selectedBranchIds}
+                  onBranchSelectionChange={setSelectedBranchIds}
                   expectedFrom={expectedFrom}
                   expectedTo={expectedTo}
                   onExpectedFromChange={handleExpectedFromChange}
