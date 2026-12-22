@@ -67,15 +67,28 @@ describe("ExpectedByUnitCard", () => {
     range: { from?: Date | null; to?: Date | null } = {},
     isFetching = false,
     pendingItems = globalPendingItems,
+    selectedBranchIds: number[] = [],
   ) => {
     const onExpectedFromChange = vi.fn();
     const onExpectedToChange = vi.fn();
+    const onBranchSelectionChange = vi.fn();
+    const branchOptions = (
+      branchList as Array<{ branchId?: number; branchName?: string }>
+    )
+      .filter((branch) => branch?.branchId != null)
+      .map((branch) => ({
+        id: branch.branchId as number,
+        name: branch.branchName ?? "",
+      }));
     const utils = render(
       <ExpectedByUnitCard
         asOf="2026-10-14"
         items={items}
         pendingItems={pendingItems}
         branches={branchList as never}
+        branchOptions={branchOptions}
+        selectedBranchIds={selectedBranchIds}
+        onBranchSelectionChange={onBranchSelectionChange}
         expectedFrom={range.from ?? null}
         expectedTo={range.to ?? null}
         onExpectedFromChange={onExpectedFromChange}
@@ -83,7 +96,12 @@ describe("ExpectedByUnitCard", () => {
         isFetching={isFetching}
       />,
     );
-    return { ...utils, onExpectedFromChange, onExpectedToChange };
+    return {
+      ...utils,
+      onExpectedFromChange,
+      onExpectedToChange,
+      onBranchSelectionChange,
+    };
   };
 
   it("shows the global positive and negative units by default", () => {
@@ -91,7 +109,14 @@ describe("ExpectedByUnitCard", () => {
 
     expect(screen.getByText("Esperado por unidad de negocio")).toBeTruthy();
     expect(screen.getByText(/incluye días ya recibidos/)).toBeTruthy();
-    expect(screen.queryByRole("combobox")).toBeNull();
+    const select = screen.getByRole("combobox", {
+      name: "Sucursal del esperado",
+    }) as HTMLSelectElement;
+    expect(select.value).toBe("");
+    expect(screen.getByRole("option", { name: "Norte" })).toBeTruthy();
+    expect(
+      screen.getByRole("option", { name: "Todas las sucursales" }),
+    ).toBeTruthy();
     expect(screen.getByText("$550.00")).toBeTruthy();
     expect(screen.getByText("$400.00")).toBeTruthy();
     expect(screen.getByText("$200.00")).toBeTruthy();
@@ -105,12 +130,59 @@ describe("ExpectedByUnitCard", () => {
     ).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("uses the shared global filter instead of an internal branch selector", () => {
-    renderCard();
+  it("syncs the quick branch selector with the shared filter", () => {
+    const { onBranchSelectionChange } = renderCard();
+    const select = screen.getByRole("combobox", {
+      name: "Sucursal del esperado",
+    }) as HTMLSelectElement;
 
-    expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.getByText("$550.00")).toBeTruthy();
-    expect(screen.getByText("Merma")).toBeTruthy();
+    fireEvent.change(select, { target: { value: "1" } });
+    expect(onBranchSelectionChange).toHaveBeenLastCalledWith([1]);
+
+    fireEvent.change(select, { target: { value: "" } });
+    expect(onBranchSelectionChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("shows single and multiple branch scopes from the shared filter", () => {
+    const single = renderCard(
+      globalItems,
+      branches,
+      {},
+      false,
+      globalPendingItems,
+      [1],
+    );
+    expect(
+      (
+        screen.getByRole("combobox", {
+          name: "Sucursal del esperado",
+        }) as HTMLSelectElement
+      ).value,
+    ).toBe("1");
+    expect(screen.getByText(/Rango completo de control.*Norte/)).toBeTruthy();
+    single.unmount();
+
+    const multi = renderCard(
+      globalItems,
+      branches,
+      {},
+      false,
+      globalPendingItems,
+      [1, 2],
+    );
+    const select = screen.getByRole("combobox", {
+      name: "Sucursal del esperado",
+    }) as HTMLSelectElement;
+    expect(select.value).toBe("__multiple");
+    expect(
+      screen.getByRole("option", { name: "2 sucursales seleccionadas" }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByText(/2 sucursales seleccionadas/).length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.change(select, { target: { value: "2" } });
+    expect(multi.onBranchSelectionChange).toHaveBeenLastCalledWith([2]);
   });
 
   it("shows an empty chart message when every visible unit is negative", () => {

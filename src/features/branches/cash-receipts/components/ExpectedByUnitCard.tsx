@@ -15,6 +15,9 @@ interface Props {
   pendingItems: BusinessUnitPending[];
   asOf: string;
   branches?: PendingBranch[];
+  branchOptions?: { id: number; name: string }[];
+  selectedBranchIds?: number[];
+  onBranchSelectionChange?: (branchIds: number[]) => void;
   expectedFrom: Date | null;
   expectedTo: Date | null;
   onExpectedFromChange: (date: Date | null) => void;
@@ -91,6 +94,9 @@ export default function ExpectedByUnitCard({
   pendingItems,
   asOf,
   branches = [],
+  branchOptions = [],
+  selectedBranchIds = [],
+  onBranchSelectionChange,
   expectedFrom,
   expectedTo,
   onExpectedFromChange,
@@ -101,6 +107,20 @@ export default function ExpectedByUnitCard({
 
   const scopedItems = pendingOnly ? pendingItems : items;
   const visible = scopedItems.filter((item) => item.expectedCash !== 0);
+  const selectedBranchCount = selectedBranchIds.length;
+  const selectorValue =
+    selectedBranchCount === 1
+      ? String(selectedBranchIds[0])
+      : selectedBranchCount > 1
+        ? "__multiple"
+        : "";
+  const scopeLabel =
+    selectedBranchCount === 1
+      ? (branchOptions.find((branch) => branch.id === selectedBranchIds[0])
+          ?.name ?? "Sucursal seleccionada")
+      : selectedBranchCount > 1
+        ? `${selectedBranchCount} sucursales seleccionadas`
+        : "Todas las sucursales";
   const hasRange = expectedFrom != null || expectedTo != null;
   const maxDate = asOf ? stringToDate(asOf) : undefined;
   const earliestTrackingStart = branches.reduce<string | null>(
@@ -150,16 +170,46 @@ export default function ExpectedByUnitCard({
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5">
-      <div className="mb-3">
-        <h3 className="text-base font-semibold text-white">
-          Esperado por unidad de negocio
-        </h3>
-        <p className="text-xs text-slate-400">
-          {subtitle}
-          {pendingOnly
-            ? " · sin saldo anterior"
-            : " · incluye días ya recibidos"}
-        </p>
+      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h3 className="text-base font-semibold text-white">
+            Esperado por unidad de negocio
+          </h3>
+          <p className="text-xs text-slate-400">
+            {subtitle}
+            {` · ${scopeLabel}`}
+            {pendingOnly
+              ? " · sin saldo anterior"
+              : " · incluye días ya recibidos"}
+          </p>
+        </div>
+        {branchOptions.length > 0 && onBranchSelectionChange && (
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-400 sm:items-end">
+            Sucursal
+            <select
+              aria-label="Sucursal del esperado"
+              value={selectorValue}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === "__multiple") return;
+                onBranchSelectionChange(value === "" ? [] : [Number(value)]);
+              }}
+              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 sm:w-56 [&>option]:bg-slate-900 [&>option]:text-slate-200"
+            >
+              <option value="">Todas las sucursales</option>
+              {selectedBranchCount > 1 && (
+                <option value="__multiple">
+                  {selectedBranchCount} sucursales seleccionadas
+                </option>
+              )}
+              {branchOptions.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-800/70 bg-slate-900/40 p-3">
