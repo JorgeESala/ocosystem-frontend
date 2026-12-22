@@ -389,10 +389,16 @@ describe("BranchCashReceiptsPage", () => {
     state.historyError = false;
   });
 
-  it("shows the branch selector label only once", () => {
+  it("shows the branch selector label only once and explains the shared filter", () => {
     renderPage();
 
     expect(screen.getAllByText("Sucursales")).toHaveLength(1);
+    expect(screen.getByText("Filtro de sucursales")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Aplica a Pendientes, Esperado por unidad y Recepciones.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByText("Ninguna seleccionada")).toBeTruthy();
   });
 
@@ -448,14 +454,44 @@ describe("BranchCashReceiptsPage", () => {
     expect(
       screen.queryByRole("button", { name: "Ver detalle pendiente de Norte" }),
     ).toBeNull();
+    const expectedSelect = screen.getByRole("combobox", {
+      name: "Sucursal del esperado",
+    }) as HTMLSelectElement;
+    expect(expectedSelect.value).toBe("");
+
+    fireEvent.change(expectedSelect, { target: { value: "1" } });
+    expect(state.pendingArgs[state.pendingArgs.length - 1][0]).toEqual([1]);
+    expect(expectedSelect.value).toBe("1");
     expect(
-      screen.queryByRole("combobox", { name: "Sucursal del esperado" }),
-    ).toBeNull();
+      screen.getByRole("button", { name: "Limpiar selección" }),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Por sucursal" }));
     expect(
       screen.getByRole("button", { name: "Ver detalle pendiente de Norte" }),
     ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Esperado por unidad" }),
+    );
+    expect(
+      (
+        screen.getByRole("combobox", {
+          name: "Sucursal del esperado",
+        }) as HTMLSelectElement
+      ).value,
+    ).toBe("1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar selección" }));
+    expect(state.pendingArgs[state.pendingArgs.length - 1][0]).toEqual([
+      1, 2, 3,
+    ]);
+    expect(
+      (
+        screen.getByRole("combobox", {
+          name: "Sucursal del esperado",
+        }) as HTMLSelectElement
+      ).value,
+    ).toBe("");
   });
 
   it("shows receipts one by one and opens a reception detail", () => {
@@ -636,6 +672,15 @@ describe("BranchCashReceiptsPage", () => {
     expect(expectedSection).toBeTruthy();
     expect(within(expectedSection!).getByText("Pollo")).toBeTruthy();
     expect(within(expectedSection!).queryByText("Centro")).toBeNull();
+    const expectedSelect = screen.getByRole("combobox", {
+      name: "Sucursal del esperado",
+    });
+    expect(
+      within(expectedSelect).getByRole("option", { name: "Norte" }),
+    ).toBeTruthy();
+    expect(
+      within(expectedSelect).queryByRole("option", { name: "Centro" }),
+    ).toBeNull();
   });
 
   it("passes the expected date range to the pending query", () => {
