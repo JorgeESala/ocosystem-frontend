@@ -201,7 +201,7 @@ const BreakdownStatusPill = ({
 }: {
   status: ReceivedMoneyBranchReceipt["breakdownStatus"];
 }) => {
-  const meta = receiptStatusMeta[status];
+  const meta = receiptStatusMeta[status] ?? receiptStatusMeta.NONE;
   return (
     <span
       className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${meta.className}`}

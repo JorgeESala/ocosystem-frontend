@@ -65,7 +65,7 @@ const breakdownSummary = (receipt: CashReceipt) => {
   const missingAmount = Math.max(receipt.receivedCash - capturedTotal, 0);
   const status: "COMPLETE" | "PARTIAL" | "NONE" = !hasCaptured
     ? "NONE"
-    : missingLines.length > 0 || missingAmount > 0.01
+    : missingAmount > 0.01
       ? "PARTIAL"
       : "COMPLETE";
   return {
