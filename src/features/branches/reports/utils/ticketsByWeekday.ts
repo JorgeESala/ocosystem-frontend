@@ -1,5 +1,3 @@
-import type { DailySalesDTO } from "../api/salesReports.api";
-
 export type WeekdayKey = "L" | "M" | "X" | "J" | "V" | "S" | "D";
 
 export const WEEKDAY_LABELS: Record<WeekdayKey, string> = {
@@ -39,10 +37,11 @@ export const toWeekdayKey = (date: Date): WeekdayKey => {
   return WEEKDAY_ORDER[order[day]];
 };
 
-export const ticketsByWeekday = (
-  dailySales: DailySalesDTO[],
-  ticketSource: (entry: DailySalesDTO) => number = (entry) =>
-    entry.totalTickets ?? 0,
+export const ticketsByWeekday = <
+  T extends { day: string; totalTickets?: number | null },
+>(
+  dailySales: T[],
+  ticketSource: (entry: T) => number = (entry) => entry.totalTickets ?? 0,
 ): WeekdayTicketsRow[] => {
   const acc: Record<WeekdayKey, { tickets: number; days: number }> = {
     L: { tickets: 0, days: 0 },

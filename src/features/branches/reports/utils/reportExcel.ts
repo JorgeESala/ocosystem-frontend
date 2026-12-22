@@ -2,7 +2,6 @@ import * as XLSX from "xlsx";
 import { getDayName } from "@/utils/date.utils";
 import type {
   CategorySalesDTO,
-  DailySalesDTO,
   ProductSalesDTO,
 } from "../api/salesReports.api";
 import type {
@@ -27,15 +26,22 @@ export const appendSheet = (workbook: XLSX.WorkBook, spec: SheetSpec) => {
   XLSX.utils.book_append_sheet(workbook, sheet, spec.name);
 };
 
-export const dailySalesSheet = (dailySales: DailySalesDTO[]): SheetSpec => ({
+export const dailySalesSheet = (
+  dailySales: {
+    day: string;
+    totalSales: number | null;
+    totalTickets: number | null;
+    realTickets: number;
+  }[],
+): SheetSpec => ({
   name: "Ventas Diarias",
   rows: [
     ["Fecha", "Día", "Venta real", "Tickets totales", "Tickets reales"],
     ...dailySales.map((day) => [
       day.day,
       getDayName(day.day),
-      day.totalSales,
-      day.totalTickets,
+      day.totalSales ?? "",
+      day.totalTickets ?? "",
       day.realTickets,
     ]),
   ],

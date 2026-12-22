@@ -1,25 +1,28 @@
 import { http } from "@/shared/api/http";
 import { toApiDateRange } from "@/utils/date.utils";
-import type {
-  CategoryCostDTO,
-  CategorySalesDTO,
-  DailySalesDTO,
-} from "./salesReports.api";
+import type { CategoryCostDTO, CategorySalesDTO } from "./salesReports.api";
 
 export interface ConsolidatedSummaryDTO {
   totalSales: number;
-  totalUnits: number;
-  totalTickets: number;
   realTickets: number;
-  totalSlaughtered: number;
-  totalChickenTickets: number;
-  ticketsWithComplements: number;
-  avgChickenOnlyTicketValue: number;
-  avgFullTicketValue: number;
-  attachRate: number;
-  avgTicket: number;
-  mermaQuantity: number;
-  mermaLossQuantity: number;
+  totalUnits: number | null;
+  totalTickets: number | null;
+  totalSlaughtered: number | null;
+  totalChickenTickets: number | null;
+  ticketsWithComplements: number | null;
+  avgChickenOnlyTicketValue: number | null;
+  avgFullTicketValue: number | null;
+  attachRate: number | null;
+  avgTicket: number | null;
+  mermaQuantity: number | null;
+  mermaLossQuantity: number | null;
+}
+
+export interface ConsolidatedDailySalesDTO {
+  day: string;
+  totalSales: number | null;
+  totalTickets: number | null;
+  realTickets: number;
 }
 
 export interface BranchSalesSummaryDTO {
@@ -43,7 +46,7 @@ export interface ConsolidatedSalesReportDTO {
   previousSummary: ConsolidatedSummaryDTO | null;
   branchSummary: BranchSalesSummaryDTO[];
   previousBranchSummary: BranchSalesSummaryDTO[];
-  dailySales: DailySalesDTO[];
+  dailySales: ConsolidatedDailySalesDTO[];
   categories: CategorySalesDTO[];
   categoryCosts: CategoryCostDTO[];
 }
