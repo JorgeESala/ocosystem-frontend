@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   Alert,
@@ -12,7 +20,12 @@ import {
   TableHeadCell,
   TableRow,
 } from "flowbite-react";
-import { HiChevronDown, HiChevronUp, HiDownload } from "react-icons/hi";
+import {
+  HiChevronDown,
+  HiChevronRight,
+  HiChevronUp,
+  HiDownload,
+} from "react-icons/hi";
 import DateRangeControls from "@/components/DateRangeControls";
 import { InfoTip } from "@/components/InfoTip";
 import { REPORT_DATE_PRESETS, type DateRange } from "@/utils/dateRangePresets";
@@ -21,6 +34,7 @@ import { formatMXN } from "@/utils/moneyNumbers";
 import { useReceivedMoneyReport } from "../api/cashReceipts.queries";
 import type {
   OmittedNoBreakdownReceipt,
+  ReceivedMoneyBranchReceipt,
   ReceivedMoneyBusinessUnit,
   ReceivedMoneyReportRow,
 } from "../types";
@@ -36,6 +50,7 @@ interface Props {
   onDatesChange: (range: DateRange) => void;
   excludeChicken: boolean;
   onExcludeChickenChange: (excludeChicken: boolean) => void;
+  onOpenReceipt: (receiptId: number) => void;
 }
 
 const amountForUnit = (
@@ -163,14 +178,114 @@ const reportHeadCellClass = "bg-slate-900/80 px-4 py-3 text-slate-300";
 const reportCellClass = "px-4";
 const omittedHeadCellClass = "bg-amber-950/50 px-4 py-3 text-amber-100";
 
+const receiptStatusMeta: Record<
+  ReceivedMoneyBranchReceipt["breakdownStatus"],
+  { label: string; className: string }
+> = {
+  COMPLETE: {
+    label: "Desglose completo",
+    className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-200",
+  },
+  PARTIAL: {
+    label: "Desglose parcial",
+    className: "border-amber-500/40 bg-amber-500/10 text-amber-200",
+  },
+  NONE: {
+    label: "Sin desglose",
+    className: "border-amber-500/40 bg-amber-500/10 text-amber-200",
+  },
+};
+
+const BreakdownStatusPill = ({
+  status,
+}: {
+  status: ReceivedMoneyBranchReceipt["breakdownStatus"];
+}) => {
+  const meta = receiptStatusMeta[status] ?? receiptStatusMeta.NONE;
+  return (
+    <span
+      className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${meta.className}`}
+    >
+      {meta.label}
+    </span>
+  );
+};
+
+const BranchReceiptsPanel = ({
+  row,
+  onOpenReceipt,
+}: {
+  row: ReceivedMoneyReportRow;
+  onOpenReceipt: (receiptId: number) => void;
+}) => {
+  const receipts = row.receipts ?? [];
+  if (receipts.length === 0) {
+    return (
+      <p className="border-t border-slate-800 bg-slate-950/50 px-4 py-3 text-xs text-slate-400">
+        No hay detalle de recepciones para mostrar.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-2 border-t border-slate-800 bg-slate-950/50 p-4">
+      <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+        Recepciones de {row.branchName}
+      </p>
+      <div className="divide-y divide-slate-800 overflow-hidden rounded-lg border border-slate-800">
+        {receipts.map((receipt) => (
+          <button
+            key={receipt.receiptId}
+            type="button"
+            onClick={() => onOpenReceipt(receipt.receiptId)}
+            className="flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2 text-left text-xs transition-colors hover:bg-slate-900/70 focus:bg-slate-900/70 focus:ring-1 focus:ring-cyan-400 focus:outline-none"
+            aria-label={`Ver detalle de la recepción del ${formatHumanDate(receipt.receivedDate)} de ${row.branchName}`}
+          >
+            <span className="font-medium text-slate-100">
+              {formatHumanDate(receipt.receivedDate)}
+            </span>
+            <span className="text-slate-400">
+              {formatHumanDate(receipt.periodStart)} –{" "}
+              {formatHumanDate(receipt.periodEnd)}
+            </span>
+            <span className="font-mono font-semibold text-white">
+              {formatMXN(receipt.receivedTotal)}
+            </span>
+            <BreakdownStatusPill status={receipt.breakdownStatus} />
+            {receipt.breakdownStatus !== "COMPLETE" &&
+              receipt.missingBreakdownAmount > 0.01 && (
+                <span className="text-amber-200">
+                  Sin asignar {formatMXN(receipt.missingBreakdownAmount)}
+                </span>
+              )}
+            <span className="ml-auto inline-flex items-center gap-1 font-medium text-cyan-300">
+              Ver detalle
+              <HiChevronRight className="h-3 w-3" aria-hidden />
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const breakdownActionLabel = (label: string, count: number) => {
+  const suffix =
+    label === "Sin desglose" ? "sin desglose" : "con desglose parcial";
+  return count === 1
+    ? `Ver recepción ${suffix}`
+    : `Ver ${count} recepciones ${suffix}`;
+};
+
 const OmittedReceiptsWarning = ({
   count,
   total,
   receipts,
+  onOpenReceipt,
 }: {
   count: number;
   total: number;
   receipts: OmittedNoBreakdownReceipt[];
+  onOpenReceipt: (receiptId: number) => void;
 }) => {
   const hasList = receipts.length > 0;
   const displayedCount = hasList ? receipts.length : count;
@@ -252,11 +367,23 @@ const OmittedReceiptsWarning = ({
                     {receipts.map((receipt, index) => (
                       <TableRow
                         key={`${receipt.receiptId ?? "sin-id"}-${receipt.branchId}-${receipt.receivedDate}-${index}`}
+                        className="cursor-pointer hover:bg-amber-500/10"
+                        onClick={() => onOpenReceipt(receipt.receiptId)}
                       >
                         <TableCell
                           className={`${reportCellClass} font-medium text-slate-100`}
                         >
-                          {receipt.branchName}
+                          <button
+                            type="button"
+                            className="text-left underline-offset-2 hover:underline focus:ring-1 focus:ring-amber-400 focus:outline-none"
+                            aria-label={`Ver recepción de ${receipt.branchName} del ${formatHumanDate(receipt.receivedDate)}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onOpenReceipt(receipt.receiptId);
+                            }}
+                          >
+                            {receipt.branchName}
+                          </button>
                         </TableCell>
                         <TableCell
                           className={`${reportCellClass} whitespace-nowrap text-slate-300`}
@@ -298,7 +425,11 @@ export default function ReceivedMoneyReportSection({
   onDatesChange,
   excludeChicken,
   onExcludeChickenChange,
+  onOpenReceipt,
 }: Props) {
+  const [expandedBranchId, setExpandedBranchId] = useState<number | null>(null);
+  const toggleBranch = (branchId: number) =>
+    setExpandedBranchId((current) => (current === branchId ? null : branchId));
   const fromIso = toLocalDateString(dates.start);
   const toIso = toLocalDateString(dates.end);
   const reportQuery = useReceivedMoneyReport(
@@ -464,6 +595,7 @@ export default function ReceivedMoneyReportSection({
               count={report.omittedNoBreakdownReceipts}
               total={report.omittedNoBreakdownTotal}
               receipts={report.omittedReceipts ?? []}
+              onOpenReceipt={onOpenReceipt}
             />
           )}
 
@@ -537,54 +669,137 @@ export default function ReceivedMoneyReportSection({
                   <TableBody className="divide-y divide-slate-800">
                     {report.rows.map((row) => {
                       const label = breakdownLabel(row);
+                      const rowReceipts = row.receipts ?? [];
+                      const affectedReceipts = rowReceipts.filter(
+                        (receipt) => receipt.breakdownStatus !== "COMPLETE",
+                      );
+                      const expanded = expandedBranchId === row.branchId;
+                      const openBreakdown = (
+                        event: MouseEvent<HTMLButtonElement>,
+                      ) => {
+                        event.stopPropagation();
+                        if (affectedReceipts.length === 1) {
+                          onOpenReceipt(affectedReceipts[0].receiptId);
+                          return;
+                        }
+                        setExpandedBranchId(row.branchId);
+                      };
                       return (
-                        <TableRow key={row.branchId}>
-                          <TableCell
-                            className={`${reportCellClass} font-medium text-slate-100`}
+                        <Fragment key={row.branchId}>
+                          <TableRow
+                            className={`cursor-pointer transition-colors hover:bg-slate-900/40 ${
+                              expanded ? "bg-slate-900/30" : ""
+                            }`}
+                            onClick={(event) => {
+                              if (
+                                (event.target as HTMLElement).closest(
+                                  "button,a",
+                                )
+                              ) {
+                                return;
+                              }
+                              toggleBranch(row.branchId);
+                            }}
                           >
-                            {row.branchName}
-                          </TableCell>
-                          {businessUnits.map((unit) => {
-                            const amount = amountForUnit(row, unit);
-                            return (
-                              <TableCell
-                                key={`${receivedMoneyUnitKey(unit)}-${row.branchId}`}
-                                className={`${reportCellClass} text-right font-mono text-slate-300`}
+                            <TableCell
+                              className={`${reportCellClass} font-medium text-slate-100`}
+                            >
+                              <button
+                                type="button"
+                                className="flex items-center gap-2 text-left font-medium text-slate-100 hover:text-white focus:ring-1 focus:ring-cyan-400 focus:outline-none"
+                                aria-expanded={expanded}
+                                aria-label={`${expanded ? "Ocultar" : "Ver"} recepciones de ${row.branchName}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  toggleBranch(row.branchId);
+                                }}
                               >
-                                {amount == null ? "—" : formatMXN(amount)}
-                              </TableCell>
-                            );
-                          })}
-                          <TableCell
-                            className={`${reportCellClass} text-right`}
-                          >
-                            <div className="flex flex-col items-end">
-                              <span className="font-mono font-semibold text-white">
-                                {formatMXN(row.receivedTotal)}
-                              </span>
-                              {label && (
-                                <span className="text-[10px] font-medium tracking-wide text-amber-300 uppercase">
-                                  {label}
+                                {expanded ? (
+                                  <HiChevronUp
+                                    className="h-4 w-4 text-slate-400"
+                                    aria-hidden
+                                  />
+                                ) : (
+                                  <HiChevronDown
+                                    className="h-4 w-4 text-slate-400"
+                                    aria-hidden
+                                  />
+                                )}
+                                {row.branchName}
+                              </button>
+                            </TableCell>
+                            {businessUnits.map((unit) => {
+                              const amount = amountForUnit(row, unit);
+                              return (
+                                <TableCell
+                                  key={`${receivedMoneyUnitKey(unit)}-${row.branchId}`}
+                                  className={`${reportCellClass} text-right font-mono text-slate-300`}
+                                >
+                                  {amount == null ? "—" : formatMXN(amount)}
+                                </TableCell>
+                              );
+                            })}
+                            <TableCell
+                              className={`${reportCellClass} text-right`}
+                            >
+                              <div className="flex flex-col items-end">
+                                <span className="font-mono font-semibold text-white">
+                                  {formatMXN(row.receivedTotal)}
                                 </span>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell
-                            className={`${reportCellClass} whitespace-nowrap text-slate-300`}
-                          >
-                            {formatHumanDate(row.periodStart)}
-                          </TableCell>
-                          <TableCell
-                            className={`${reportCellClass} whitespace-nowrap text-slate-300`}
-                          >
-                            {formatHumanDate(row.periodEnd)}
-                          </TableCell>
-                          <TableCell
-                            className={`${reportCellClass} text-slate-300`}
-                          >
-                            <ReceivedDatesCell dates={row.receivedDates} />
-                          </TableCell>
-                        </TableRow>
+                                {label &&
+                                  (affectedReceipts.length > 0 ? (
+                                    <button
+                                      type="button"
+                                      className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold tracking-wide text-amber-300 uppercase underline decoration-amber-400/60 underline-offset-2 hover:text-amber-200 focus:ring-1 focus:ring-amber-400 focus:outline-none"
+                                      aria-label={breakdownActionLabel(
+                                        label,
+                                        affectedReceipts.length,
+                                      )}
+                                      onClick={openBreakdown}
+                                    >
+                                      {label}
+                                      <HiChevronRight
+                                        className="h-3 w-3"
+                                        aria-hidden
+                                      />
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] font-medium tracking-wide text-amber-300 uppercase">
+                                      {label}
+                                    </span>
+                                  ))}
+                              </div>
+                            </TableCell>
+                            <TableCell
+                              className={`${reportCellClass} whitespace-nowrap text-slate-300`}
+                            >
+                              {formatHumanDate(row.periodStart)}
+                            </TableCell>
+                            <TableCell
+                              className={`${reportCellClass} whitespace-nowrap text-slate-300`}
+                            >
+                              {formatHumanDate(row.periodEnd)}
+                            </TableCell>
+                            <TableCell
+                              className={`${reportCellClass} text-slate-300`}
+                            >
+                              <ReceivedDatesCell dates={row.receivedDates} />
+                            </TableCell>
+                          </TableRow>
+                          {expanded && (
+                            <TableRow className="bg-slate-900/30 hover:bg-transparent">
+                              <TableCell
+                                colSpan={businessUnits.length + 5}
+                                className="p-0"
+                              >
+                                <BranchReceiptsPanel
+                                  row={row}
+                                  onOpenReceipt={onOpenReceipt}
+                                />
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </Fragment>
                       );
                     })}
                     <TableRow className="bg-slate-900/80">
@@ -622,7 +837,10 @@ export default function ReceivedMoneyReportSection({
                 recepción.
                 {excludeChicken
                   ? " En el reporte sin pollo se excluye la columna POLLO y su monto del total; las recepciones sin desglose que incluyen pollo se omiten y se listan en el aviso."
-                  : ""}
+                  : ""}{" "}
+                Haz clic en una sucursal para ver sus recepciones o en una
+                alerta de desglose para abrir la recepción que necesita
+                revisión.
               </p>
             </section>
           )}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Alert,
+  Badge,
   Button,
   Label,
   Modal,
@@ -47,6 +48,37 @@ const Row = ({ label, value }: { label: string; value: React.ReactNode }) => (
   </div>
 );
 
+const formatUnitList = (names: string[]): string => {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}`;
+};
+
+const breakdownSummary = (receipt: CashReceipt) => {
+  const hasCaptured = receipt.lines.some((line) => line.receivedCash != null);
+  const missingLines = receipt.lines.filter(
+    (line) => line.receivedCash == null,
+  );
+  const capturedTotal = receipt.lines.reduce(
+    (sum, line) => sum + (line.receivedCash ?? 0),
+    0,
+  );
+  const missingAmount = Math.max(receipt.receivedCash - capturedTotal, 0);
+  const status: "COMPLETE" | "PARTIAL" | "NONE" = !hasCaptured
+    ? "NONE"
+    : missingAmount > 0.01
+      ? "PARTIAL"
+      : "COMPLETE";
+  return {
+    status,
+    missingLines,
+    missingAmount,
+    missingUnits: missingLines
+      .map((line) => line.businessUnitName)
+      .filter(Boolean),
+    units: receipt.lines.map((line) => line.businessUnitName).filter(Boolean),
+  };
+};
+
 export default function CashReceiptDetailModal({
   open,
   receiptId,
@@ -69,6 +101,36 @@ export default function CashReceiptDetailModal({
   }, [open]);
 
   const receipt: CashReceipt | undefined = detailQuery.data;
+  const breakdown = receipt ? breakdownSummary(receipt) : null;
+
+  const breakdownNotice = (() => {
+    if (!receipt || !breakdown || breakdown.status === "COMPLETE") {
+      return null;
+    }
+    if (breakdown.status === "NONE") {
+      const units = breakdown.units.length
+        ? ` (${breakdown.units.join(", ")})`
+        : "";
+      return {
+        badge: "Sin desglose",
+        title: "No se registró el desglose por unidad",
+        body: `Esta recepción se registró solo con el monto total. No se capturó cuánto dinero llegó por unidad de negocio${units}. Por eso el detalle por unidad aparece con —, pero el total recibido sí está incluido en los reportes.`,
+      };
+    }
+    const units = formatUnitList(breakdown.missingUnits);
+    const missingPhrase = units
+      ? `falta el recibido de ${units}.`
+      : "falta repartir parte del monto entre las unidades.";
+    const pendingPhrase =
+      breakdown.missingAmount > 0.01
+        ? ` Faltan ${formatMXN(breakdown.missingAmount)} por asignar a una unidad.`
+        : "";
+    return {
+      badge: "Desglose parcial",
+      title: "El desglose por unidad está incompleto",
+      body: `Se capturó cuánto llegó de algunas unidades, pero ${missingPhrase} El total recibido es ${formatMXN(receipt.receivedCash)}.${pendingPhrase}`,
+    };
+  })();
 
   const handleVoid = () => {
     if (!receipt) return;
@@ -104,6 +166,9 @@ export default function CashReceiptDetailModal({
             <div className="flex flex-wrap items-center gap-2">
               <ReceiptStatusBadge status={receipt.status} />
               <ReceiptMethodBadge method={receipt.receivedMethod} />
+              {breakdownNotice && (
+                <Badge color="warning">{breakdownNotice.badge}</Badge>
+              )}
               <span className="text-sm text-slate-400">
                 {receipt.branchName}
               </span>
@@ -214,6 +279,18 @@ export default function CashReceiptDetailModal({
               </div>
             </div>
 
+            {breakdownNotice && (
+              <div
+                data-testid="receipt-breakdown-notice"
+                className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-950/30 p-3 text-sm text-amber-100"
+              >
+                <p className="font-semibold text-amber-50">
+                  {breakdownNotice.title}
+                </p>
+                <p className="text-amber-100/90">{breakdownNotice.body}</p>
+              </div>
+            )}
+
             {receipt.lines.length > 0 && (
               <div className="overflow-x-auto rounded-xl border border-slate-800">
                 <Table>
@@ -227,10 +304,23 @@ export default function CashReceiptDetailModal({
                   </TableHead>
                   <TableBody>
                     {receipt.lines.map((line) => (
-                      <TableRow key={`${line.businessUnitId ?? 0}`}>
+                      <TableRow
+                        key={`${line.businessUnitId ?? 0}`}
+                        className={
+                          line.receivedCash == null
+                            ? "bg-amber-950/20"
+                            : undefined
+                        }
+                      >
                         <TableCell>{line.businessUnitName}</TableCell>
                         <TableCell>{formatMXN(line.expectedCash)}</TableCell>
-                        <TableCell>
+                        <TableCell
+                          className={
+                            line.receivedCash == null
+                              ? "font-semibold text-amber-200"
+                              : undefined
+                          }
+                        >
                           {line.receivedCash == null
                             ? "—"
                             : formatMXN(line.receivedCash)}

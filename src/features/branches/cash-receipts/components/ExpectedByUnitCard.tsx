@@ -1,12 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Datepicker, Label, Spinner } from "flowbite-react";
-import {
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-} from "recharts";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import {
   formatDateRange,
   formatHumanDate,
@@ -103,28 +97,9 @@ export default function ExpectedByUnitCard({
   onExpectedToChange,
   isFetching = false,
 }: Props) {
-  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
   const [pendingOnly, setPendingOnly] = useState(false);
 
-  useEffect(() => {
-    if (selectedBranchId == null) return;
-    const stillAvailable =
-      branches.length > 1 &&
-      branches.some((branch) => branch.branchId === selectedBranchId);
-    if (!stillAvailable) {
-      setSelectedBranchId(null);
-    }
-  }, [branches, selectedBranchId]);
-
-  const selectedBranch =
-    branches.find((branch) => branch.branchId === selectedBranchId) ?? null;
-  const scopedItems = selectedBranch
-    ? pendingOnly
-      ? (selectedBranch.pendingExpectedByBusinessUnit ?? [])
-      : (selectedBranch.expectedByBusinessUnit ?? [])
-    : pendingOnly
-      ? pendingItems
-      : items;
+  const scopedItems = pendingOnly ? pendingItems : items;
   const visible = scopedItems.filter((item) => item.expectedCash !== 0);
   const hasRange = expectedFrom != null || expectedTo != null;
   const maxDate = asOf ? stringToDate(asOf) : undefined;
@@ -150,12 +125,7 @@ export default function ExpectedByUnitCard({
           ? `hasta ${formatHumanDate(toLocalDateString(expectedTo))}`
           : null;
 
-  if (
-    !selectedBranch &&
-    !hasRange &&
-    items.length === 0 &&
-    pendingItems.length === 0
-  ) {
+  if (!hasRange && items.length === 0 && pendingItems.length === 0) {
     return null;
   }
 
@@ -167,16 +137,11 @@ export default function ExpectedByUnitCard({
     0,
   );
   const ordered = [...positive, ...negative];
-  const showSelector = branches.length > 1;
-  const emptyMessage = selectedBranch
-    ? pendingOnly
-      ? "Sin pendiente para esta sucursal en el rango"
-      : "Sin esperado para esta sucursal en el rango"
-    : pendingOnly
-      ? "Sin pendiente por días en el rango seleccionado"
-      : hasRange
-        ? "Sin esperado para el rango seleccionado"
-        : "Sin importes positivos para graficar";
+  const emptyMessage = pendingOnly
+    ? "Sin pendiente por días en el rango seleccionado"
+    : hasRange
+      ? "Sin esperado para el rango seleccionado"
+      : "Sin importes positivos para graficar";
   const subtitle = pendingOnly
     ? `Solo pendiente del rango${rangeLabel ? ` · ${rangeLabel}` : ""}`
     : hasRange && rangeLabel
@@ -185,38 +150,16 @@ export default function ExpectedByUnitCard({
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5">
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h3 className="text-base font-semibold text-white">
-            Esperado por unidad de negocio
-          </h3>
-          <p className="text-xs text-slate-400">
-            {subtitle}
-            {selectedBranch ? ` · ${selectedBranch.branchName}` : ""}
-            {pendingOnly ? " · sin saldo anterior" : " · incluye días ya recibidos"}
-          </p>
-        </div>
-        <div className="flex flex-col gap-1 sm:items-end">
-          {showSelector && (
-            <select
-              aria-label="Sucursal del esperado"
-              value={selectedBranchId ?? ""}
-              onChange={(event) =>
-                setSelectedBranchId(
-                  event.target.value ? Number(event.target.value) : null,
-                )
-              }
-              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 sm:w-auto [&>option]:bg-slate-900 [&>option]:text-slate-200"
-            >
-              <option value="">Todas las sucursales</option>
-              {branches.map((branch) => (
-                <option key={branch.branchId} value={branch.branchId}>
-                  {branch.branchName}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+      <div className="mb-3">
+        <h3 className="text-base font-semibold text-white">
+          Esperado por unidad de negocio
+        </h3>
+        <p className="text-xs text-slate-400">
+          {subtitle}
+          {pendingOnly
+            ? " · sin saldo anterior"
+            : " · incluye días ya recibidos"}
+        </p>
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-800/70 bg-slate-900/40 p-3">
@@ -263,9 +206,7 @@ export default function ExpectedByUnitCard({
           {positive.length > 0 ? (
             <>
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart
-                  margin={{ top: 10, right: 10, bottom: 10, left: 10 }}
-                >
+                <PieChart margin={{ top: 10, right: 10, bottom: 10, left: 10 }}>
                   <Pie
                     data={positive as never[]}
                     dataKey="expectedCash"
@@ -291,9 +232,7 @@ export default function ExpectedByUnitCard({
                       borderRadius: "8px",
                     }}
                     itemStyle={{ color: "#fff" }}
-                    formatter={(value: number) =>
-                      formatMXN(roundCents(value))
-                    }
+                    formatter={(value: number) => formatMXN(roundCents(value))}
                   />
                 </PieChart>
               </ResponsiveContainer>

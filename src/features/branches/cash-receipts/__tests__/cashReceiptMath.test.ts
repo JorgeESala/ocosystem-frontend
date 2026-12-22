@@ -29,9 +29,9 @@ describe("cashReceiptMath", () => {
   });
 
   it("labels balance statuses and receipt methods", () => {
-    expect(receiptBalanceStatusLabel("FALTANTE")).toBe("Faltante");
-    expect(receiptBalanceStatusLabel("SOBRANTE")).toBe("Sobrante");
-    expect(receiptBalanceStatusLabel("CUADRA")).toBe("Cuadra");
+    expect(receiptBalanceStatusLabel("FALTANTE")).toBe("Falta dinero");
+    expect(receiptBalanceStatusLabel("SOBRANTE")).toBe("Sobra dinero");
+    expect(receiptBalanceStatusLabel("CUADRA")).toBe("Sin diferencia");
     expect(methodLabel("DEPOSIT")).toBe("Depósito");
     expect(methodLabel("CASH")).toBe("Efectivo");
     expect(methodLongLabel("DEPOSIT")).toBe("Depósito bancario");
