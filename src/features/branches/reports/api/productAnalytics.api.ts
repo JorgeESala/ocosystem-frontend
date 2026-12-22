@@ -80,6 +80,7 @@ export interface ProductAnalyticsQuery {
   search?: string;
   excludeChicken?: boolean;
   excludeEgg?: boolean;
+  enabled?: boolean;
 }
 
 const BASE_URL = "/api/reports/products";

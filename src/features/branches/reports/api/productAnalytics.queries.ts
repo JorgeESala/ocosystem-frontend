@@ -20,6 +20,7 @@ export const useProductAnalytics = (
     search,
     excludeChicken = false,
     excludeEgg = false,
+    enabled = true,
   } = query;
 
   return useQuery({
@@ -36,7 +37,7 @@ export const useProductAnalytics = (
       excludeEgg,
     ),
     queryFn: () => fetchProductAnalytics(branchIds, startDate, endDate, query),
-    enabled: branchIds.length > 0 && !!startDate && !!endDate,
+    enabled: enabled && branchIds.length > 0 && !!startDate && !!endDate,
     placeholderData: keepPreviousData,
   });
 };

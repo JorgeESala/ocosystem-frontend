@@ -9,6 +9,7 @@ import {
 import { MemoryRouter } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { MockResponsiveContainer } from "@/test/rechartsMock";
+import type { Permission } from "@/auth/permissions";
 import type { ConsolidatedSalesReportDTO } from "../api/consolidatedSales.api";
 import type { ProductAnalyticsDTO } from "../api/productAnalytics.api";
 import { ConsolidatedSalesDashboard } from "../components/ConsolidatedSalesDashboard";
@@ -27,14 +28,33 @@ const expectedSalesState = vi.hoisted(() => ({
   refetch: vi.fn(),
 }));
 
+const permissionState = vi.hoisted(() => ({
+  role: "ADMIN" as "ADMIN" | "MANAGER" | "USER",
+}));
+
+const analyticsQueries = vi.hoisted(
+  () => [] as (Record<string, unknown> | undefined)[],
+);
+
 vi.mock("recharts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("recharts")>()),
   ResponsiveContainer: MockResponsiveContainer,
 }));
 
-vi.mock("@/hooks/useAuthRole", () => ({
-  useAuthRole: () => ({ isAdmin: true }),
-}));
+vi.mock("@/hooks/usePermissions", async () => {
+  const permissions = await import("@/auth/permissions");
+  return {
+    usePermissions: () => {
+      const role = permissionState.role;
+      return {
+        role,
+        isAdmin: role === "ADMIN",
+        can: (permission: string) =>
+          permissions.hasPermission(role, permission as Permission),
+      };
+    },
+  };
+});
 
 vi.mock("xlsx", () => ({
   utils: {
@@ -98,6 +118,8 @@ const report: ConsolidatedSalesReportDTO = {
   categoryCosts: [{ categoryId: 1, categoryName: "Pollo", totalCost: 500 }],
 };
 
+let currentReport: ConsolidatedSalesReportDTO = report;
+
 const analytics: ProductAnalyticsDTO = {
   startDate: "2026-06-01",
   endDate: "2026-06-07",
@@ -125,7 +147,7 @@ vi.mock("@/features/branches/branch/reportBranches.queries", () => ({
 
 vi.mock("../api/consolidatedSales.queries", () => ({
   useConsolidatedSalesReport: () => ({
-    data: report,
+    data: currentReport,
     isLoading: false,
     isError: false,
   }),
@@ -200,7 +222,15 @@ vi.mock("../api/expectedSales.queries", () => ({
 }));
 
 vi.mock("../api/productAnalytics.queries", () => ({
-  useProductAnalytics: () => ({ data: analytics, isLoading: false }),
+  useProductAnalytics: (
+    _branchIds: number[],
+    _start: Date,
+    _end: Date,
+    query?: Record<string, unknown>,
+  ) => {
+    analyticsQueries.push(query);
+    return { data: analytics, isLoading: false };
+  },
   useProductDetail: () => ({ data: null, isLoading: false, isError: false }),
 }));
 
@@ -210,9 +240,14 @@ vi.mock("../api/wasteReport.queries", () => ({
 
 describe("ConsolidatedSalesDashboard category costs", () => {
   beforeEach(() => {
+    permissionState.role = "ADMIN";
+    currentReport = report;
     expectedSalesState.isError = false;
     expectedSalesState.refetch.mockClear();
+    analyticsQueries.length = 0;
     vi.mocked(XLSX.utils.aoa_to_sheet).mockClear();
+    vi.mocked(XLSX.utils.book_append_sheet).mockClear();
+    vi.mocked(XLSX.writeFile).mockClear();
   });
 
   it("renders the sales and costs category cards in the consolidated report", () => {
@@ -358,5 +393,175 @@ describe("ConsolidatedSalesDashboard category costs", () => {
     const today = new Date().toDateString();
     expect(start.toDateString()).toBe(today);
     expect(end.toDateString()).toBe(today);
+  });
+
+  it("shows the full overview to admins", () => {
+    render(
+      <MemoryRouter>
+        <ConsolidatedSalesDashboard
+          dates={{ start: new Date(2026, 5, 1), end: new Date(2026, 5, 7) }}
+          onDatesChange={() => undefined}
+          selectedBranchIds={[]}
+          onSelectedBranchIdsChange={() => undefined}
+          onSelectBranch={() => undefined}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getAllByText("Pérdida Neta (Merma)").length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getAllByText("Sucursales Reportando").length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText("Tendencia de Ingresos Reales")).toBeTruthy();
+    expect(screen.getByText("Productos Estrella (Top 5)")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        name: "Resumen de sucursales (solo pollo)",
+      }),
+    ).toBeTruthy();
+  });
+
+  it.each(["MANAGER", "USER"] as const)(
+    "hides the overview for %s while keeping ranking and everything below",
+    (role) => {
+      permissionState.role = role;
+
+      render(
+        <MemoryRouter>
+          <ConsolidatedSalesDashboard
+            dates={{ start: new Date(2026, 5, 1), end: new Date(2026, 5, 7) }}
+            onDatesChange={() => undefined}
+            selectedBranchIds={[]}
+            onSelectedBranchIdsChange={() => undefined}
+            onSelectBranch={() => undefined}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(screen.queryAllByText("Pérdida Neta (Merma)")).toHaveLength(0);
+      expect(screen.queryAllByText("Sucursales Reportando")).toHaveLength(0);
+      expect(screen.queryByText("Tendencia de Ingresos Reales")).toBeNull();
+      expect(screen.queryByText("Productos Estrella (Top 5)")).toBeNull();
+      expect(
+        screen.getByRole("heading", {
+          name: "Resumen de sucursales (solo pollo)",
+        }),
+      ).toBeTruthy();
+      expect(screen.getByText("Ventas por categoría:1")).toBeTruthy();
+      expect(screen.getByText("Costos por categoría:1")).toBeTruthy();
+      expect(screen.queryByText(/Tickets por día/)).toBeTruthy();
+      expect(analyticsQueries.some((query) => query?.enabled === false)).toBe(
+        true,
+      );
+    },
+  );
+
+  it("renders the restricted payload for managers and users", () => {
+    permissionState.role = "USER";
+    currentReport = {
+      ...report,
+      summary: {
+        totalSales: report.summary.totalSales,
+        realTickets: report.summary.realTickets,
+        totalUnits: null,
+        totalTickets: null,
+        totalSlaughtered: null,
+        totalChickenTickets: null,
+        ticketsWithComplements: null,
+        avgChickenOnlyTicketValue: null,
+        avgFullTicketValue: null,
+        attachRate: null,
+        avgTicket: null,
+        mermaQuantity: null,
+        mermaLossQuantity: null,
+      },
+      previousSummary: null,
+      dailySales: [
+        {
+          day: "2026-06-01",
+          totalSales: null,
+          totalTickets: null,
+          realTickets: 4,
+        },
+      ],
+    };
+
+    render(
+      <MemoryRouter>
+        <ConsolidatedSalesDashboard
+          dates={{ start: new Date(2026, 5, 1), end: new Date(2026, 5, 7) }}
+          onDatesChange={() => undefined}
+          selectedBranchIds={[]}
+          onSelectedBranchIdsChange={() => undefined}
+          onSelectBranch={() => undefined}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByText("Tendencia de Ingresos Reales")).toBeNull();
+    expect(
+      screen.getByRole("heading", {
+        name: "Resumen de sucursales (solo pollo)",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("Ventas por categoría:1")).toBeTruthy();
+    expect(screen.getAllByText("· 4 tickets").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the full export for admins", async () => {
+    render(
+      <MemoryRouter>
+        <ConsolidatedSalesDashboard
+          dates={{ start: new Date(2026, 5, 1), end: new Date(2026, 5, 7) }}
+          onDatesChange={() => undefined}
+          selectedBranchIds={[]}
+          onSelectedBranchIdsChange={() => undefined}
+          onSelectBranch={() => undefined}
+        />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Exportar Excel/ }));
+    await waitFor(() => expect(XLSX.writeFile).toHaveBeenCalled());
+
+    const sheetNames = vi
+      .mocked(XLSX.utils.book_append_sheet)
+      .mock.calls.map((call) => call[2]);
+
+    expect(sheetNames).toEqual([
+      "Resumen",
+      "Sucursales",
+      "Ventas Diarias",
+      "Categorías",
+      "Venta esperada",
+      "Venta esperada por sucursal",
+    ]);
+  });
+
+  it("exports only visible sheets for non-admin roles", async () => {
+    permissionState.role = "MANAGER";
+
+    render(
+      <MemoryRouter>
+        <ConsolidatedSalesDashboard
+          dates={{ start: new Date(2026, 5, 1), end: new Date(2026, 5, 7) }}
+          onDatesChange={() => undefined}
+          selectedBranchIds={[]}
+          onSelectedBranchIdsChange={() => undefined}
+          onSelectBranch={() => undefined}
+        />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Exportar Excel/ }));
+    await waitFor(() => expect(XLSX.writeFile).toHaveBeenCalled());
+
+    const sheetNames = vi
+      .mocked(XLSX.utils.book_append_sheet)
+      .mock.calls.map((call) => call[2]);
+
+    expect(sheetNames).toEqual(["Sucursales", "Categorías"]);
   });
 });
