@@ -377,10 +377,11 @@ threshold or widen the exclusions without a documented reason.
   not resolve, the gate fails instead of skipping.
 - Deploy jobs run only after tests pass (green-only) using the Netlify action:
   `deploy-dev` on the `dev` branch, `deploy-prod` on `main`, and
-  `deploy-preview` for same-repo pull requests. The PR preview deploys to the
-  dev site under the alias `deploy-preview-<PR number>`
+  `deploy-preview` for same-repo pull requests to `dev`. The PR preview
+  deploys to the dev site under the alias `deploy-preview-<PR number>`
   (`https://deploy-preview-<N>--dev-ocosur.netlify.app`), builds with
-  `VITE_API_URL_DEV`, and comments the URL on the PR. Secrets
+  `VITE_API_URL` set from the `VITE_API_URL_DEV` secret, and comments the URL
+  on the PR. Secrets
   (`NETLIFY_AUTH_TOKEN`, `NETLIFY_DEV_SITE_ID`, `NETLIFY_PROD_SITE_ID`) are
   repository secrets, not in the repo. Fork PRs are skipped (no secrets). The
   dev backend allows preview origins through
