@@ -33,7 +33,7 @@ export const methodLongLabel = (method: CashReceiptMethod) =>
 export const receiptBalanceStatusLabel = (
   status: ReceiptBalanceStatus,
 ): string => {
-  if (status === "FALTANTE") return "Faltante";
-  if (status === "SOBRANTE") return "Sobrante";
-  return "Cuadra";
+  if (status === "FALTANTE") return "Falta dinero";
+  if (status === "SOBRANTE") return "Sobra dinero";
+  return "Sin diferencia";
 };

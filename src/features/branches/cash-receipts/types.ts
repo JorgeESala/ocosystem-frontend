@@ -47,6 +47,7 @@ export interface PendingBranch {
   days: PendingDay[];
   expectedByBusinessUnit?: BusinessUnitPending[];
   pendingExpectedByBusinessUnit?: BusinessUnitPending[];
+  lastReceiptId?: number | null;
 }
 
 export interface PendingCashReceipts {
@@ -83,6 +84,18 @@ export interface ReceivedMoneyBusinessUnitTotal {
   receivedCash: number;
 }
 
+export type ReceiptBreakdownStatus = "COMPLETE" | "PARTIAL" | "NONE";
+
+export interface ReceivedMoneyBranchReceipt {
+  receiptId: number;
+  periodStart: string;
+  periodEnd: string;
+  receivedDate: string;
+  receivedTotal: number;
+  breakdownStatus: ReceiptBreakdownStatus;
+  missingBreakdownAmount: number;
+}
+
 export interface ReceivedMoneyReportRow {
   branchId: number;
   branchName: string;
@@ -92,6 +105,7 @@ export interface ReceivedMoneyReportRow {
   receivedTotal: number;
   hasBreakdown: boolean;
   amounts: ReceivedMoneyLine[];
+  receipts?: ReceivedMoneyBranchReceipt[];
 }
 
 export interface OmittedNoBreakdownReceipt {

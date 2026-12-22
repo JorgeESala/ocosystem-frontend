@@ -91,13 +91,7 @@ describe("ExpectedByUnitCard", () => {
 
     expect(screen.getByText("Esperado por unidad de negocio")).toBeTruthy();
     expect(screen.getByText(/incluye días ya recibidos/)).toBeTruthy();
-    expect(
-      (
-        screen.getByRole("combobox", {
-          name: "Sucursal del esperado",
-        }) as HTMLSelectElement
-      ).value,
-    ).toBe("");
+    expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByText("$550.00")).toBeTruthy();
     expect(screen.getByText("$400.00")).toBeTruthy();
     expect(screen.getByText("$200.00")).toBeTruthy();
@@ -111,51 +105,21 @@ describe("ExpectedByUnitCard", () => {
     ).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("scopes the donut and legend to the selected branch", () => {
+  it("uses the shared global filter instead of an internal branch selector", () => {
     renderCard();
-    const select = screen.getByRole("combobox", {
-      name: "Sucursal del esperado",
-    });
 
-    fireEvent.change(select, { target: { value: "1" } });
-
-    expect(screen.getByText(/Rango completo de control.*Norte/)).toBeTruthy();
-    expect(screen.getByText("$400.00")).toBeTruthy();
-    expect(screen.getByText("$300.00")).toBeTruthy();
-    expect(screen.getByText("$100.00")).toBeTruthy();
-    expect(screen.getAllByText("75.0%").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("25.0%").length).toBeGreaterThan(0);
-    expect(screen.queryByText("Merma")).toBeNull();
-
-    fireEvent.change(select, { target: { value: "" } });
-
+    expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByText("$550.00")).toBeTruthy();
     expect(screen.getByText("Merma")).toBeTruthy();
   });
 
-  it("shows the empty state when a branch has no expected detail", () => {
-    renderCard();
-    const select = screen.getByRole("combobox", {
-      name: "Sucursal del esperado",
-    });
-
-    fireEvent.change(select, { target: { value: "4" } });
+  it("shows an empty chart message when every visible unit is negative", () => {
+    renderCard([
+      { businessUnitId: 3, businessUnitName: "Merma", expectedCash: -50 },
+    ]);
 
     expect(
-      screen.getByText("Sin esperado para esta sucursal en el rango"),
-    ).toBeTruthy();
-  });
-
-  it("shows an empty state for a branch without positive units", () => {
-    renderCard();
-    const select = screen.getByRole("combobox", {
-      name: "Sucursal del esperado",
-    });
-
-    fireEvent.change(select, { target: { value: "3" } });
-
-    expect(
-      screen.getByText("Sin esperado para esta sucursal en el rango"),
+      screen.getByText("Sin importes positivos para graficar"),
     ).toBeTruthy();
     expect(screen.getByText("Merma")).toBeTruthy();
     expect(screen.getAllByText("Negativo").length).toBeGreaterThan(0);
@@ -179,9 +143,7 @@ describe("ExpectedByUnitCard", () => {
       to: new Date(2026, 9, 14),
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Ver solo pendiente" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Ver solo pendiente" }));
 
     expect(
       screen.getByRole("button", { name: "Ver esperado del rango" }),
@@ -202,21 +164,24 @@ describe("ExpectedByUnitCard", () => {
     expect(screen.getByText("Total")).toBeTruthy();
   });
 
-  it("scopes pending expected to the selected branch", () => {
-    renderCard(globalItems, branches, {
-      from: new Date(2026, 9, 1),
-      to: new Date(2026, 9, 14),
-    });
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Ver solo pendiente" }),
+  it("uses the pending items passed by the shared filter", () => {
+    renderCard(
+      globalItems,
+      branches,
+      {
+        from: new Date(2026, 9, 1),
+        to: new Date(2026, 9, 14),
+      },
+      false,
+      [
+        { businessUnitId: 1, businessUnitName: "Pollo", expectedCash: 200 },
+        { businessUnitId: 2, businessUnitName: "Huevo", expectedCash: 50 },
+      ],
     );
-    fireEvent.change(
-      screen.getByRole("combobox", { name: "Sucursal del esperado" }),
-      { target: { value: "1" } },
-    );
 
-    expect(screen.getByText(/Solo pendiente del rango.*Norte/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ver solo pendiente" }));
+
+    expect(screen.getByText(/Solo pendiente del rango/)).toBeTruthy();
     expect(screen.getByText("$250.00")).toBeTruthy();
     expect(screen.getByText("$200.00")).toBeTruthy();
     expect(screen.getByText("$50.00")).toBeTruthy();
@@ -225,9 +190,7 @@ describe("ExpectedByUnitCard", () => {
   it("shows the pending subtitle without a date range", () => {
     renderCard();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Ver solo pendiente" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Ver solo pendiente" }));
 
     expect(screen.getByText(/Solo pendiente del rango/)).toBeTruthy();
     expect(screen.getByText(/sin saldo anterior/)).toBeTruthy();
@@ -242,31 +205,10 @@ describe("ExpectedByUnitCard", () => {
       [],
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Ver solo pendiente" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Ver solo pendiente" }));
 
     expect(
       screen.getByText("Sin pendiente por días en el rango seleccionado"),
-    ).toBeTruthy();
-  });
-
-  it("shows the empty pending state for a branch without pending detail", () => {
-    renderCard(globalItems, branches, {
-      from: new Date(2026, 9, 1),
-      to: new Date(2026, 9, 14),
-    });
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Ver solo pendiente" }),
-    );
-    fireEvent.change(
-      screen.getByRole("combobox", { name: "Sucursal del esperado" }),
-      { target: { value: "4" } },
-    );
-
-    expect(
-      screen.getByText("Sin pendiente para esta sucursal en el rango"),
     ).toBeTruthy();
   });
 
@@ -304,42 +246,6 @@ describe("ExpectedByUnitCard", () => {
     renderCard(globalItems, branches, {}, true);
 
     expect(screen.getByTestId("expected-range-loading")).toBeTruthy();
-  });
-
-  it("returns to all branches when the selected branch is no longer available", () => {
-    const { rerender } = renderCard();
-    const select = screen.getByRole("combobox", {
-      name: "Sucursal del esperado",
-    });
-    fireEvent.change(select, { target: { value: "1" } });
-
-    rerender(
-      <ExpectedByUnitCard
-        asOf="2026-10-14"
-        items={globalItems}
-        pendingItems={globalPendingItems}
-        branches={[branches[1], branches[2]] as never}
-        expectedFrom={null}
-        expectedTo={null}
-        onExpectedFromChange={() => {}}
-        onExpectedToChange={() => {}}
-      />,
-    );
-
-    expect(
-      (
-        screen.getByRole("combobox", {
-          name: "Sucursal del esperado",
-        }) as HTMLSelectElement
-      ).value,
-    ).toBe("");
-  });
-
-  it("hides the selector when only one branch is visible", () => {
-    renderCard(globalItems, [branches[0]] as never);
-
-    expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.getByText("$550.00")).toBeTruthy();
   });
 
   it("renders nothing without data", () => {

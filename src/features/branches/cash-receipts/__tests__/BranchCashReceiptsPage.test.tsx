@@ -44,6 +44,35 @@ vi.mock("flowbite-react", async (importOriginal) => {
   };
 });
 
+vi.mock("@/components/DateRangeControls", () => ({
+  default: ({
+    value,
+    onChange,
+  }: {
+    value: { start: Date; end: Date };
+    onChange: (range: { start: Date; end: Date }) => void;
+  }) => {
+    const format = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    return (
+      <div data-testid="page-date-range">
+        {format(value.start)}..{format(value.end)}
+        <button
+          type="button"
+          onClick={() =>
+            onChange({
+              start: new Date(2026, 10, 2),
+              end: new Date(2026, 10, 8),
+            })
+          }
+        >
+          mock-page-dates
+        </button>
+      </div>
+    );
+  },
+}));
+
 const state = vi.hoisted(() => ({
   pendingData: undefined as PendingCashReceipts | undefined,
   pendingLoading: false,
@@ -81,6 +110,7 @@ const pending: PendingCashReceipts = {
       previousBalance: 50,
       totalPending: 350,
       lastReceivedDate: "2026-10-11",
+      lastReceiptId: 9,
       daysSinceLastReceipt: 3,
       days: [
         {
@@ -253,11 +283,13 @@ vi.mock("../components/RegisterCashReceiptModal", () => ({
 vi.mock("../components/CashReceiptDetailModal", () => ({
   default: (props: {
     open: boolean;
+    receiptId: number | null;
     onVoided: () => void;
     onClose: () => void;
   }) =>
     props.open ? (
       <div>
+        <span data-testid="detail-receipt-id">{props.receiptId}</span>
         <button onClick={props.onVoided}>mock-detail-voided</button>
         <button onClick={props.onClose}>mock-detail-close</button>
       </div>
@@ -285,6 +317,7 @@ vi.mock("../components/ReceivedMoneyReportSection", () => ({
     onDatesChange: (range: { start: Date; end: Date }) => void;
     excludeChicken: boolean;
     onExcludeChickenChange: (value: boolean) => void;
+    onOpenReceipt: (receiptId: number) => void;
   }) => {
     const format = (date: Date) =>
       `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -318,6 +351,9 @@ vi.mock("../components/ReceivedMoneyReportSection", () => ({
           onClick={() => props.onExcludeChickenChange(!props.excludeChicken)}
         >
           mock-section-sin-pollo
+        </button>
+        <button type="button" onClick={() => props.onOpenReceipt(91)}>
+          mock-section-open-receipt
         </button>
       </div>
     );
@@ -360,29 +396,83 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByText("Ninguna seleccionada")).toBeTruthy();
   });
 
-  it("shows pending days and their state", () => {
+  it("shows pending days and their expanded composition", () => {
     renderPage();
 
     expect(screen.getAllByText("Total pendiente").length).toBeGreaterThan(0);
     expect(screen.getAllByText("$350.00").length).toBeGreaterThan(0);
-    expect(screen.getByText("Esperado por unidad de negocio")).toBeTruthy();
-    expect(screen.getByText("Pollo")).toBeTruthy();
-    expect(screen.getByText("Huevo")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Norte" })).toBeTruthy();
+    expect(screen.queryByText("Esperado por unidad de negocio")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Ver detalle pendiente de Norte" }),
+    ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Norte" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ver detalle pendiente de Norte" }),
+    );
 
     expect(screen.getByText("12 oct 2026")).toBeTruthy();
     expect(screen.getAllByText("Pendiente").length).toBeGreaterThan(0);
     expect(screen.getByText("Sin reporte")).toBeTruthy();
+    expect(screen.getByText("Forma habitual:")).toBeTruthy();
+    expect(screen.getByText("Pendiente por días:")).toBeTruthy();
+    expect(screen.getByText("Saldo anterior:")).toBeTruthy();
+    expect(screen.getByText(/Falta dinero por recibir/)).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Ocultar detalle pendiente de Norte",
+      }),
+    );
+    expect(screen.queryByText("12 oct 2026")).toBeNull();
   });
 
-  it("shows the history and runs the reception actions", () => {
+  it("opens the latest reception directly from the pending row", () => {
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Historial" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Ver última recepción de Norte del 11 oct 2026/,
+      }),
+    );
+    expect(screen.getByTestId("detail-receipt-id").textContent).toBe("9");
+  });
+
+  it("switches between pending branches and expected by unit", () => {
+    renderPage();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Esperado por unidad" }),
+    );
+    expect(screen.getByText("Esperado por unidad de negocio")).toBeTruthy();
+    expect(screen.getByText("Pollo")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Ver detalle pendiente de Norte" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("combobox", { name: "Sucursal del esperado" }),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Por sucursal" }));
+    expect(
+      screen.getByRole("button", { name: "Ver detalle pendiente de Norte" }),
+    ).toBeTruthy();
+  });
+
+  it("shows receipts one by one and opens a reception detail", () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
+    expect(screen.getByTestId("received-money-report-section")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
     expect(screen.getByText("5 oct 2026")).toBeTruthy();
-    fireEvent.click(screen.getByText("Ver"));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Ver detalle de la recepción de Norte del 5 oct 2026/,
+      }),
+    );
+    expect(screen.getByTestId("detail-receipt-id").textContent).toBe("9");
+
     fireEvent.click(screen.getByText("mock-detail-voided"));
 
     fireEvent.click(screen.getByRole("button", { name: "Configurar" }));
@@ -394,12 +484,13 @@ describe("BranchCashReceiptsPage", () => {
     fireEvent.click(screen.getByText("mock-register-saved"));
   });
 
-  it("filters history by status and shows the empty state", () => {
+  it("filters receipts by status and shows the empty state", () => {
     state.historyData = [];
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Historial" }));
-    fireEvent.change(screen.getByRole("combobox"), {
+    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
+    fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Estado" }), {
       target: { value: "VOIDED" },
     });
 
@@ -408,10 +499,10 @@ describe("BranchCashReceiptsPage", () => {
     ).toBeTruthy();
   });
 
-  it("shows the received money report tab with shared branches and preserves filters", () => {
+  it("merges receipts views with a shared date range and preserves filters", () => {
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Dinero recibido" }));
+    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
 
     expect(screen.getByTestId("received-money-report-section")).toBeTruthy();
     expect(screen.getByTestId("received-branch-ids").textContent).toBe("1,2,3");
@@ -430,12 +521,33 @@ describe("BranchCashReceiptsPage", () => {
     );
     expect(screen.getByTestId("received-exclude").textContent).toBe("true");
 
+    fireEvent.click(
+      screen.getByRole("button", { name: "mock-section-open-receipt" }),
+    );
+    expect(screen.getByTestId("detail-receipt-id").textContent).toBe("91");
+    fireEvent.click(screen.getByText("mock-detail-close"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
+    expect(screen.getByTestId("page-date-range").textContent).toBe(
+      "2026-12-01..2026-12-07mock-page-dates",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "mock-page-dates" }));
+    expect(screen.getByTestId("page-date-range").textContent).toBe(
+      "2026-11-02..2026-11-08mock-page-dates",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Por sucursal" }));
+    expect(screen.getByTestId("received-dates").textContent).toBe(
+      "2026-11-02..2026-11-08",
+    );
+    expect(screen.getByTestId("received-exclude").textContent).toBe("true");
+
     fireEvent.click(screen.getByRole("button", { name: "Pendientes" }));
     expect(screen.queryByTestId("received-money-report-section")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Dinero recibido" }));
+    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
     expect(screen.getByTestId("received-dates").textContent).toBe(
-      "2026-12-01..2026-12-07",
+      "2026-11-02..2026-11-08",
     );
     expect(screen.getByTestId("received-exclude").textContent).toBe("true");
   });
@@ -456,18 +568,22 @@ describe("BranchCashReceiptsPage", () => {
     ).toBeTruthy();
   });
 
-  it("handles history loading and error states", () => {
+  it("handles receipt loading and error states", () => {
     state.historyLoading = true;
     const first = renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Historial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
+    fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
     expect(screen.getByRole("status")).toBeTruthy();
     first.unmount();
 
     state.historyLoading = false;
     state.historyError = true;
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Historial" }));
-    expect(screen.getByText("No se pudo cargar el historial.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
+    fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
+    expect(
+      screen.getByText("No se pudieron cargar las recepciones."),
+    ).toBeTruthy();
   });
 
   it("handles an empty pending summary and the all-covered detail", () => {
@@ -479,14 +595,16 @@ describe("BranchCashReceiptsPage", () => {
     state.pendingData = pending;
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Sur" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ver detalle pendiente de Sur" }),
+    );
     expect(
       screen.getByText(
         "Todos los días del rango ya tienen recepción registrada.",
       ),
     ).toBeTruthy();
     expect(screen.getByText("Sin recepciones")).toBeTruthy();
-    expect(screen.getByText("Sobrante")).toBeTruthy();
+    expect(screen.getByText("Sobra dinero")).toBeTruthy();
     expect(
       screen.getAllByRole("button", { name: "Registrar" })[1],
     ).toBeDisabled();
@@ -504,20 +622,27 @@ describe("BranchCashReceiptsPage", () => {
     expect(
       screen.getByText(/1 sucursal excluida de la conciliación/),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Centro" })).toBeNull();
-    const expectedSelect = screen.getByRole("combobox", {
-      name: "Sucursal del esperado",
-    });
     expect(
-      within(expectedSelect).getByRole("option", { name: "Norte" }),
-    ).toBeTruthy();
-    expect(
-      within(expectedSelect).queryByRole("option", { name: "Centro" }),
+      screen.queryByRole("button", {
+        name: "Ver detalle pendiente de Centro",
+      }),
     ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Esperado por unidad" }),
+    );
+    const expectedSection = screen
+      .getByText("Esperado por unidad de negocio")
+      .closest("section");
+    expect(expectedSection).toBeTruthy();
+    expect(within(expectedSection!).getByText("Pollo")).toBeTruthy();
+    expect(within(expectedSection!).queryByText("Centro")).toBeNull();
   });
 
   it("passes the expected date range to the pending query", () => {
     renderPage();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Esperado por unidad" }),
+    );
 
     const pickers = screen.getAllByTestId("mock-datepicker");
     expect(pickers).toHaveLength(2);

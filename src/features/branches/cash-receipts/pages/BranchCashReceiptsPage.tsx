@@ -4,7 +4,6 @@ import {
   Alert,
   Badge,
   Button,
-  Datepicker,
   Label,
   Select,
   Spinner,
@@ -23,6 +22,7 @@ import {
   HiQuestionMarkCircle,
 } from "react-icons/hi";
 import BranchMultiSelect from "@/components/BranchMultiSelect";
+import DateRangeControls from "@/components/DateRangeControls";
 import ExcludedBranchesNote from "@/components/ExcludedBranchesNote";
 import { AccountingToast } from "@/features/accounting/components/AccountingToast";
 import { useReportBranches } from "@/features/branches/branch/reportBranches.queries";
@@ -31,6 +31,7 @@ import {
   stringToDate,
   toLocalDateString,
 } from "@/utils/date.utils";
+import { REPORT_DATE_PRESETS } from "@/utils/dateRangePresets";
 import { formatMXN } from "@/utils/moneyNumbers";
 import {
   useCashReceiptSettings,
@@ -41,6 +42,7 @@ import type {
   CashReceipt,
   CashReceiptStatus,
   PendingBranch,
+  PendingCashReceipts,
   PendingDay,
 } from "../types";
 import {
@@ -60,13 +62,12 @@ import {
   ReceiptStatusBadge,
 } from "../components/CashReceiptBadges";
 
-type Tab = "pending" | "history" | "received";
+type Tab = "pending" | "receipts";
+type PendingView = "branches" | "expected";
+type ReceiptsView = "summary" | "detail";
 
-const defaultHistoryFrom = () => {
-  const date = new Date();
-  date.setDate(date.getDate() - 30);
-  return date;
-};
+const pageHeadCellClass = "bg-slate-900/90 px-4 py-3 text-slate-300";
+const pageCellClass = "px-4";
 
 const defaultExpectedRange = () => {
   const end = new Date();
@@ -77,31 +78,87 @@ const defaultExpectedRange = () => {
   return { start, end };
 };
 
-const Stat = ({
-  label,
-  value,
-  hint,
-  tone = "default",
+const pendingStatusExplanation = (
+  status: ReturnType<typeof balanceStatus>,
+): string => {
+  if (status === "FALTANTE") {
+    return "Falta dinero por recibir. Revisa los días sin recepción y las diferencias de recepciones anteriores.";
+  }
+  if (status === "SOBRANTE") {
+    return "Se recibió más dinero del esperado. La diferencia queda como saldo para la siguiente recepción.";
+  }
+  return "No hay diferencia pendiente para esta sucursal.";
+};
+
+const PendingSummary = ({
+  pending,
+  hasPending,
 }: {
-  label: string;
-  value: string;
-  hint: string;
-  tone?: "default" | "warning" | "danger";
+  pending: PendingCashReceipts | undefined;
+  hasPending: boolean;
 }) => {
-  const toneClass =
-    tone === "danger"
-      ? "border-rose-900/50 bg-rose-950/20 text-rose-200"
-      : tone === "warning"
-        ? "border-amber-900/50 bg-amber-950/20 text-amber-200"
-        : "border-slate-700 bg-slate-900/60 text-slate-200";
+  const missingDays = pending?.totalMissingReportDays ?? 0;
   return (
-    <div className={`rounded-2xl border p-4 ${toneClass}`}>
-      <p className="text-[10px] font-semibold tracking-[0.18em] uppercase">
-        {label}
+    <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+        <div>
+          <p className="text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase">
+            Total pendiente
+          </p>
+          <p
+            className={`mt-1 font-mono text-xl font-semibold ${
+              hasPending ? "text-amber-200" : "text-white"
+            }`}
+          >
+            {formatMXN(pending?.totalPending ?? 0)}
+          </p>
+          <p className="text-[11px] text-slate-400">
+            Saldo al {pending?.asOf ? formatHumanDate(pending.asOf) : "ayer"}
+          </p>
+        </div>
+        <div className="hidden h-12 w-px bg-slate-800 sm:block" />
+        <div>
+          <p className="text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase">
+            Pendiente por días
+          </p>
+          <p className="mt-1 font-mono text-base font-semibold text-slate-100">
+            {formatMXN(pending?.totalExpectedPending ?? 0)}
+          </p>
+          <p className="text-[11px] text-slate-400">
+            Días sin recepción registrada
+          </p>
+        </div>
+        <div>
+          <p className="text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase">
+            Saldo anterior
+          </p>
+          <p className="mt-1 font-mono text-base font-semibold text-slate-100">
+            {formatMXN(pending?.totalPreviousBalance ?? 0)}
+          </p>
+          <p className="text-[11px] text-slate-400">
+            Diferencias de recepciones anteriores
+          </p>
+        </div>
+        <div>
+          <p className="text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase">
+            Días sin reporte
+          </p>
+          <p
+            className={`mt-1 font-mono text-base font-semibold ${
+              missingDays > 0 ? "text-rose-200" : "text-slate-100"
+            }`}
+          >
+            {missingDays}
+          </p>
+          <p className="text-[11px] text-slate-400">
+            Días sin POS; su monto puede estar incompleto
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 text-[11px] text-slate-400">
+        Total pendiente = pendiente por días + saldo anterior.
       </p>
-      <p className="mt-1 font-mono text-2xl font-semibold">{value}</p>
-      <p className="mt-1 text-xs opacity-80">{hint}</p>
-    </div>
+    </section>
   );
 };
 
@@ -119,33 +176,43 @@ const PendingDayRows = ({ days }: { days: PendingDay[] }) => {
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeadCell>Fecha</TableHeadCell>
-            <TableHeadCell>Ventas</TableHeadCell>
-            <TableHeadCell>Gastos</TableHeadCell>
-            <TableHeadCell>Esperado</TableHeadCell>
-            <TableHeadCell>Reporte POS</TableHeadCell>
-            <TableHeadCell>Estado</TableHeadCell>
+            <TableHeadCell className={pageHeadCellClass}>Fecha</TableHeadCell>
+            <TableHeadCell className={pageHeadCellClass}>Ventas</TableHeadCell>
+            <TableHeadCell className={pageHeadCellClass}>Gastos</TableHeadCell>
+            <TableHeadCell className={pageHeadCellClass}>
+              Esperado
+            </TableHeadCell>
+            <TableHeadCell className={pageHeadCellClass}>
+              Reporte POS
+            </TableHeadCell>
+            <TableHeadCell className={pageHeadCellClass}>Estado</TableHeadCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {visible.map((day) => (
             <TableRow key={day.date}>
-              <TableCell className="font-medium text-slate-100">
+              <TableCell
+                className={`${pageCellClass} font-medium text-slate-100`}
+              >
                 {formatHumanDate(day.date)}
               </TableCell>
-              <TableCell>{formatMXN(day.sales)}</TableCell>
-              <TableCell>{formatMXN(day.expenses)}</TableCell>
-              <TableCell>
+              <TableCell className={`${pageCellClass} text-slate-300`}>
+                {formatMXN(day.sales)}
+              </TableCell>
+              <TableCell className={`${pageCellClass} text-slate-300`}>
+                {formatMXN(day.expenses)}
+              </TableCell>
+              <TableCell className={`${pageCellClass} text-slate-300`}>
                 {day.hasPosReport ? formatMXN(day.expected) : "—"}
               </TableCell>
-              <TableCell>
+              <TableCell className={pageCellClass}>
                 {day.hasPosReport ? (
                   <Badge color="success">Sí</Badge>
                 ) : (
                   <Badge color="failure">No</Badge>
                 )}
               </TableCell>
-              <TableCell>
+              <TableCell className={pageCellClass}>
                 <PendingDayBadge status={day.status} />
               </TableCell>
             </TableRow>
@@ -168,6 +235,8 @@ export default function BranchCashReceiptsPage() {
   const settings = settingsQuery.data ?? [];
 
   const [tab, setTab] = useState<Tab>("pending");
+  const [pendingView, setPendingView] = useState<PendingView>("branches");
+  const [receiptsView, setReceiptsView] = useState<ReceiptsView>("summary");
   const [selectedBranchIds, setSelectedBranchIds] = useState<number[]>([]);
   const [expandedBranchId, setExpandedBranchId] = useState<number | null>(null);
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -178,10 +247,6 @@ export default function BranchCashReceiptsPage() {
   const [detailId, setDetailId] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [historyFrom, setHistoryFrom] = useState<Date | null>(
-    defaultHistoryFrom,
-  );
-  const [historyTo, setHistoryTo] = useState<Date | null>(new Date());
   const [historyStatus, setHistoryStatus] = useState<CashReceiptStatus | "">(
     "",
   );
@@ -223,14 +288,17 @@ export default function BranchCashReceiptsPage() {
     setExpectedTo(end);
   }, [pending?.asOf, expectedRangeTouched]);
 
+  const receivedFrom = toLocalDateString(receivedDates.start);
+  const receivedTo = toLocalDateString(receivedDates.end);
+
   const historyQuery = useCashReceiptsList(
     {
       branchIds: effectiveBranchIds,
-      from: historyFrom ? toLocalDateString(historyFrom) : "",
-      to: historyTo ? toLocalDateString(historyTo) : "",
+      from: receivedFrom,
+      to: receivedTo,
       status: historyStatus,
     },
-    tab === "history",
+    tab === "receipts" && receiptsView === "detail",
   );
 
   useEffect(() => {
@@ -350,16 +418,10 @@ export default function BranchCashReceiptsPage() {
             Pendientes
           </Button>
           <Button
-            color={tab === "history" ? "blue" : "gray"}
-            onClick={() => setTab("history")}
+            color={tab === "receipts" ? "blue" : "gray"}
+            onClick={() => setTab("receipts")}
           >
-            Historial
-          </Button>
-          <Button
-            color={tab === "received" ? "blue" : "gray"}
-            onClick={() => setTab("received")}
-          >
-            Dinero recibido
+            Recepciones
           </Button>
         </div>
       </div>
@@ -378,295 +440,412 @@ export default function BranchCashReceiptsPage() {
             </div>
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <Stat
-                  label="Total pendiente"
-                  value={formatMXN(pending?.totalPending ?? 0)}
-                  hint={`Saldo al ${pending?.asOf ? formatHumanDate(pending.asOf) : "ayer"}`}
-                  tone={hasPending ? "warning" : "default"}
-                />
-                <Stat
-                  label="Pendiente por días"
-                  value={formatMXN(pending?.totalExpectedPending ?? 0)}
-                  hint="Días sin recepción registrada"
-                />
-                <Stat
-                  label="Saldo anterior"
-                  value={formatMXN(pending?.totalPreviousBalance ?? 0)}
-                  hint="Diferencias de recepciones anteriores"
-                />
-                <Stat
-                  label="Días sin reporte"
-                  value={String(pending?.totalMissingReportDays ?? 0)}
-                  hint="Días sin POS; su monto puede estar incompleto"
-                  tone={
-                    (pending?.totalMissingReportDays ?? 0) > 0
-                      ? "danger"
-                      : "default"
-                  }
-                />
+              <PendingSummary pending={pending} hasPending={hasPending} />
+
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-label="Vista de pendientes"
+              >
+                <Button
+                  size="sm"
+                  color={pendingView === "branches" ? "blue" : "gray"}
+                  aria-pressed={pendingView === "branches"}
+                  onClick={() => setPendingView("branches")}
+                >
+                  Por sucursal
+                </Button>
+                <Button
+                  size="sm"
+                  color={pendingView === "expected" ? "blue" : "gray"}
+                  aria-pressed={pendingView === "expected"}
+                  onClick={() => setPendingView("expected")}
+                >
+                  Esperado por unidad
+                </Button>
               </div>
 
-              <ExpectedByUnitCard
-                items={pending?.expectedByBusinessUnit ?? []}
-                pendingItems={pending?.pendingExpectedByBusinessUnit ?? []}
-                asOf={pending?.asOf ?? ""}
-                branches={pendingBranches}
-                expectedFrom={expectedFrom}
-                expectedTo={expectedTo}
-                onExpectedFromChange={handleExpectedFromChange}
-                onExpectedToChange={handleExpectedToChange}
-                isFetching={pendingQuery.isFetching}
-              />
+              {pendingView === "expected" && (
+                <ExpectedByUnitCard
+                  items={pending?.expectedByBusinessUnit ?? []}
+                  pendingItems={pending?.pendingExpectedByBusinessUnit ?? []}
+                  asOf={pending?.asOf ?? ""}
+                  branches={pendingBranches}
+                  expectedFrom={expectedFrom}
+                  expectedTo={expectedTo}
+                  onExpectedFromChange={handleExpectedFromChange}
+                  onExpectedToChange={handleExpectedToChange}
+                  isFetching={pendingQuery.isFetching}
+                />
+              )}
 
-              <div className="overflow-hidden rounded-2xl border border-slate-800">
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableHeadCell>Sucursal</TableHeadCell>
-                      <TableHeadCell>Forma habitual</TableHeadCell>
-                      <TableHeadCell>Días pendientes</TableHeadCell>
-                      <TableHeadCell>Pendiente por días</TableHeadCell>
-                      <TableHeadCell>Saldo anterior</TableHeadCell>
-                      <TableHeadCell>Total pendiente</TableHeadCell>
-                      <TableHeadCell>Última recepción</TableHeadCell>
-                      <TableHeadCell />
-                    </TableRow>
-                  </TableHead>
-                  <TableBody className="divide-y divide-slate-800">
-                    {pendingBranches.length === 0 && (
+              {pendingView === "branches" && (
+                <div className="overflow-x-auto rounded-2xl border border-slate-800">
+                  <Table>
+                    <TableHead>
                       <TableRow>
-                        <TableCell
-                          colSpan={8}
-                          className="text-center text-slate-400"
-                        >
-                          No hay sucursales para mostrar.
-                        </TableCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Sucursal
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Días pendientes
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Total pendiente
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Última recepción
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass} />
                       </TableRow>
-                    )}
-                    {pendingBranches.map((branch) => {
-                      const expanded = expandedBranchId === branch.branchId;
-                      const status = balanceStatus(branch.totalPending);
-                      return (
-                        <Fragment key={branch.branchId}>
-                          <TableRow>
-                            <TableCell className="font-medium text-slate-100">
-                              <button
-                                type="button"
-                                className="flex items-center gap-2 text-left"
-                                onClick={() =>
-                                  setExpandedBranchId(
-                                    expanded ? null : branch.branchId,
-                                  )
-                                }
-                              >
-                                {expanded ? (
-                                  <HiChevronUp className="h-4 w-4 text-slate-400" />
-                                ) : (
-                                  <HiChevronDown className="h-4 w-4 text-slate-400" />
-                                )}
-                                {branch.branchName}
-                              </button>
-                            </TableCell>
-                            <TableCell>
-                              <ReceiptMethodBadge
-                                method={branch.defaultReceiptMethod}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <span className="font-semibold text-slate-100">
-                                {branch.pendingDayCount}
-                              </span>
-                              {branch.missingReportDays > 0 && (
-                                <span className="ml-2 text-xs text-rose-300">
-                                  {branch.missingReportDays} sin reporte
-                                </span>
-                              )}
-                            </TableCell>
-                            <TableCell className="font-mono">
-                              {formatMXN(branch.expectedPending)}
-                            </TableCell>
-                            <TableCell className="font-mono">
-                              {formatMXN(branch.previousBalance)}
-                            </TableCell>
-                            <TableCell
-                              className={`font-mono font-semibold ${
-                                status === "CUADRA"
-                                  ? "text-emerald-300"
-                                  : status === "FALTANTE"
-                                    ? "text-rose-300"
-                                    : "text-amber-300"
+                    </TableHead>
+                    <TableBody className="divide-y divide-slate-800">
+                      {pendingBranches.length === 0 && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={5}
+                            className="text-center text-slate-400"
+                          >
+                            No hay sucursales para mostrar.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {pendingBranches.map((branch) => {
+                        const expanded = expandedBranchId === branch.branchId;
+                        const status = balanceStatus(branch.totalPending);
+                        return (
+                          <Fragment key={branch.branchId}>
+                            <TableRow
+                              className={`cursor-pointer transition-colors hover:bg-slate-900/40 ${
+                                expanded ? "bg-slate-900/30" : ""
                               }`}
-                            >
-                              {formatMXN(branch.totalPending)}
-                              <span className="ml-1 text-[10px] uppercase">
-                                {receiptBalanceStatusLabel(status)}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-slate-300">
-                              {branch.lastReceivedDate
-                                ? formatHumanDate(branch.lastReceivedDate)
-                                : "Sin recepciones"}
-                            </TableCell>
-                            <TableCell>
-                              <Button
-                                size="xs"
-                                onClick={() => openRegister(branch)}
-                                disabled={
-                                  branch.pendingDayCount === 0 &&
-                                  branch.previousBalance === 0
+                              onClick={(event) => {
+                                if (
+                                  (event.target as HTMLElement).closest(
+                                    "button,a",
+                                  )
+                                ) {
+                                  return;
                                 }
+                                setExpandedBranchId(
+                                  expanded ? null : branch.branchId,
+                                );
+                              }}
+                            >
+                              <TableCell className="font-medium text-slate-100">
+                                <button
+                                  type="button"
+                                  className="flex items-center gap-2 text-left font-medium text-slate-100 hover:text-white focus:ring-1 focus:ring-cyan-400 focus:outline-none"
+                                  aria-expanded={expanded}
+                                  aria-label={`${expanded ? "Ocultar" : "Ver"} detalle pendiente de ${branch.branchName}`}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setExpandedBranchId(
+                                      expanded ? null : branch.branchId,
+                                    );
+                                  }}
+                                >
+                                  {expanded ? (
+                                    <HiChevronUp
+                                      className="h-4 w-4 text-slate-400"
+                                      aria-hidden
+                                    />
+                                  ) : (
+                                    <HiChevronDown
+                                      className="h-4 w-4 text-slate-400"
+                                      aria-hidden
+                                    />
+                                  )}
+                                  {branch.branchName}
+                                </button>
+                              </TableCell>
+                              <TableCell>
+                                <span className="font-semibold text-slate-100">
+                                  {branch.pendingDayCount}
+                                </span>
+                                {branch.missingReportDays > 0 && (
+                                  <span className="ml-2 text-xs text-rose-300">
+                                    {branch.missingReportDays} sin reporte
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell
+                                className={`font-mono font-semibold ${
+                                  status === "CUADRA"
+                                    ? "text-emerald-300"
+                                    : status === "FALTANTE"
+                                      ? "text-rose-300"
+                                      : "text-amber-300"
+                                }`}
                               >
-                                Registrar
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                          {expanded && (
-                            <TableRow>
-                              <TableCell colSpan={8} className="p-0">
-                                <PendingDayRows days={branch.days} />
+                                {formatMXN(branch.totalPending)}
+                                <span className="ml-1 text-[10px] uppercase">
+                                  {receiptBalanceStatusLabel(status)}
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-slate-300">
+                                {branch.lastReceivedDate ? (
+                                  branch.lastReceiptId ? (
+                                    <button
+                                      type="button"
+                                      className="text-left underline-offset-2 hover:text-white hover:underline focus:ring-1 focus:ring-cyan-400 focus:outline-none"
+                                      aria-label={`Ver última recepción de ${branch.branchName} del ${formatHumanDate(branch.lastReceivedDate)}`}
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        setDetailId(branch.lastReceiptId!);
+                                      }}
+                                    >
+                                      {formatHumanDate(branch.lastReceivedDate)}
+                                    </button>
+                                  ) : (
+                                    formatHumanDate(branch.lastReceivedDate)
+                                  )
+                                ) : (
+                                  "Sin recepciones"
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button
+                                  size="xs"
+                                  onClick={() => openRegister(branch)}
+                                  disabled={
+                                    branch.pendingDayCount === 0 &&
+                                    branch.previousBalance === 0
+                                  }
+                                >
+                                  Registrar
+                                </Button>
                               </TableCell>
                             </TableRow>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
+                            {expanded && (
+                              <TableRow className="bg-slate-900/30 hover:bg-transparent">
+                                <TableCell colSpan={5} className="p-0">
+                                  <div className="space-y-3 border-t border-slate-800 bg-slate-950/50 p-4">
+                                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300">
+                                      <span className="inline-flex items-center gap-1.5">
+                                        <span className="text-slate-400">
+                                          Forma habitual:
+                                        </span>
+                                        <ReceiptMethodBadge
+                                          method={branch.defaultReceiptMethod}
+                                        />
+                                      </span>
+                                      <span>
+                                        <span className="text-slate-400">
+                                          Pendiente por días:
+                                        </span>{" "}
+                                        <strong className="font-mono text-slate-100">
+                                          {formatMXN(branch.expectedPending)}
+                                        </strong>
+                                      </span>
+                                      <span>
+                                        <span className="text-slate-400">
+                                          Saldo anterior:
+                                        </span>{" "}
+                                        <strong className="font-mono text-slate-100">
+                                          {formatMXN(branch.previousBalance)}
+                                        </strong>
+                                      </span>
+                                    </div>
+                                    <p className="text-xs text-slate-300">
+                                      {pendingStatusExplanation(status)}
+                                    </p>
+                                    <PendingDayRows days={branch.days} />
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </>
           )}
         </>
       )}
 
-      {tab === "history" && (
+      {tab === "receipts" && (
         <div className="space-y-4">
-          <div className="grid gap-3 rounded-2xl border border-slate-800 p-4 md:grid-cols-4">
-            <div>
-              <Label>Desde</Label>
-              <Datepicker
-                language="es-MX"
-                value={historyFrom ?? undefined}
-                onChange={setHistoryFrom}
-              />
-            </div>
-            <div>
-              <Label>Hasta</Label>
-              <Datepicker
-                language="es-MX"
-                value={historyTo ?? undefined}
-                minDate={historyFrom ?? undefined}
-                onChange={setHistoryTo}
-              />
-            </div>
-            <div>
-              <Label>Estado</Label>
-              <Select
-                value={historyStatus}
-                onChange={(event) =>
-                  setHistoryStatus(event.target.value as CashReceiptStatus | "")
-                }
-              >
-                <option value="">Todos</option>
-                <option value="CONFIRMED">Confirmadas</option>
-                <option value="VOIDED">Anuladas</option>
-              </Select>
-            </div>
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label="Vista de recepciones"
+          >
+            <Button
+              size="sm"
+              color={receiptsView === "summary" ? "blue" : "gray"}
+              aria-pressed={receiptsView === "summary"}
+              onClick={() => setReceiptsView("summary")}
+            >
+              Por sucursal
+            </Button>
+            <Button
+              size="sm"
+              color={receiptsView === "detail" ? "blue" : "gray"}
+              aria-pressed={receiptsView === "detail"}
+              onClick={() => setReceiptsView("detail")}
+            >
+              Una por una
+            </Button>
           </div>
 
-          {historyQuery.isError && (
-            <Alert color="failure">No se pudo cargar el historial.</Alert>
+          {receiptsView === "summary" && (
+            <ReceivedMoneyReportSection
+              branchIds={effectiveBranchIds}
+              branchesLoading={branchesLoading}
+              dates={receivedDates}
+              onDatesChange={setReceivedDates}
+              excludeChicken={excludeChicken}
+              onExcludeChickenChange={setExcludeChicken}
+              onOpenReceipt={setDetailId}
+            />
           )}
 
-          {historyQuery.isLoading ? (
-            <div className="flex justify-center py-12">
-              <Spinner size="lg" />
-            </div>
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-800">
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableHeadCell>Recibido</TableHeadCell>
-                    <TableHeadCell>Sucursal</TableHeadCell>
-                    <TableHeadCell>Periodo</TableHeadCell>
-                    <TableHeadCell>Forma</TableHeadCell>
-                    <TableHeadCell>Esperado</TableHeadCell>
-                    <TableHeadCell>Recibido</TableHeadCell>
-                    <TableHeadCell>Diferencia</TableHeadCell>
-                    <TableHeadCell>Saldo</TableHeadCell>
-                    <TableHeadCell>Estado</TableHeadCell>
-                    <TableHeadCell />
-                  </TableRow>
-                </TableHead>
-                <TableBody className="divide-y divide-slate-800">
-                  {(historyQuery.data ?? []).length === 0 && (
-                    <TableRow>
-                      <TableCell
-                        colSpan={10}
-                        className="text-center text-slate-400"
-                      >
-                        No hay recepciones en el rango seleccionado.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  {(historyQuery.data ?? []).map((receipt: CashReceipt) => (
-                    <TableRow key={receipt.id}>
-                      <TableCell className="text-slate-200">
-                        {formatHumanDate(receipt.receivedDate)}
-                      </TableCell>
-                      <TableCell className="font-medium text-slate-100">
-                        {receipt.branchName}
-                      </TableCell>
-                      <TableCell className="text-slate-300">
-                        {formatHumanDate(receipt.periodStart)} –{" "}
-                        {formatHumanDate(receipt.periodEnd)}
-                      </TableCell>
-                      <TableCell>
-                        <ReceiptMethodBadge method={receipt.receivedMethod} />
-                      </TableCell>
-                      <TableCell className="font-mono">
-                        {formatMXN(receipt.expectedCash)}
-                      </TableCell>
-                      <TableCell className="font-mono">
-                        {formatMXN(receipt.receivedCash)}
-                      </TableCell>
-                      <TableCell className="font-mono">
-                        {formatSignedMXN(receipt.difference)}
-                      </TableCell>
-                      <TableCell className="font-mono">
-                        {formatMXN(receipt.balanceAfter)}
-                      </TableCell>
-                      <TableCell>
-                        <ReceiptStatusBadge status={receipt.status} />
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          size="xs"
-                          color="light"
+          {receiptsView === "detail" && (
+            <div className="space-y-4">
+              <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+                  <div className="min-w-0 flex-1">
+                    <span className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-400">
+                      Fecha de recepción
+                    </span>
+                    <DateRangeControls
+                      value={receivedDates}
+                      onChange={setReceivedDates}
+                      pinnedPresets={REPORT_DATE_PRESETS}
+                    />
+                  </div>
+                  <div className="min-w-40">
+                    <Label
+                      htmlFor="receipt-status-filter"
+                      className="mb-1 block text-xs font-medium text-slate-400"
+                    >
+                      Estado
+                    </Label>
+                    <Select
+                      id="receipt-status-filter"
+                      value={historyStatus}
+                      onChange={(event) =>
+                        setHistoryStatus(
+                          event.target.value as CashReceiptStatus | "",
+                        )
+                      }
+                    >
+                      <option value="">Todas</option>
+                      <option value="CONFIRMED">Confirmadas</option>
+                      <option value="VOIDED">Anuladas</option>
+                    </Select>
+                  </div>
+                </div>
+              </section>
+
+              {historyQuery.isError && (
+                <Alert color="failure">
+                  No se pudieron cargar las recepciones.
+                </Alert>
+              )}
+
+              {historyQuery.isLoading ? (
+                <div className="flex justify-center py-12">
+                  <Spinner size="lg" />
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-2xl border border-slate-800">
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Recibido el
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Sucursal
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Periodo
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Forma
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Total recibido
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Diferencia
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Saldo
+                        </TableHeadCell>
+                        <TableHeadCell className={pageHeadCellClass}>
+                          Estado
+                        </TableHeadCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody className="divide-y divide-slate-800">
+                      {(historyQuery.data ?? []).length === 0 && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={8}
+                            className="text-center text-slate-400"
+                          >
+                            No hay recepciones en el rango seleccionado.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {(historyQuery.data ?? []).map((receipt: CashReceipt) => (
+                        <TableRow
+                          key={receipt.id}
+                          className="cursor-pointer transition-colors hover:bg-slate-900/40"
                           onClick={() => setDetailId(receipt.id)}
                         >
-                          Ver
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                          <TableCell className="text-slate-200">
+                            <button
+                              type="button"
+                              className="text-left underline-offset-2 hover:text-white hover:underline focus:ring-1 focus:ring-cyan-400 focus:outline-none"
+                              aria-label={`Ver detalle de la recepción de ${receipt.branchName} del ${formatHumanDate(receipt.receivedDate)}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setDetailId(receipt.id);
+                              }}
+                            >
+                              {formatHumanDate(receipt.receivedDate)}
+                            </button>
+                          </TableCell>
+                          <TableCell className="font-medium text-slate-100">
+                            {receipt.branchName}
+                          </TableCell>
+                          <TableCell className="text-slate-300">
+                            {formatHumanDate(receipt.periodStart)} –{" "}
+                            {formatHumanDate(receipt.periodEnd)}
+                          </TableCell>
+                          <TableCell>
+                            <ReceiptMethodBadge
+                              method={receipt.receivedMethod}
+                            />
+                          </TableCell>
+                          <TableCell className="font-mono">
+                            {formatMXN(receipt.receivedCash)}
+                          </TableCell>
+                          <TableCell className="font-mono">
+                            {formatSignedMXN(receipt.difference)}
+                          </TableCell>
+                          <TableCell className="font-mono">
+                            {formatMXN(receipt.balanceAfter)}
+                          </TableCell>
+                          <TableCell>
+                            <ReceiptStatusBadge status={receipt.status} />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </div>
           )}
         </div>
-      )}
-
-      {tab === "received" && (
-        <ReceivedMoneyReportSection
-          branchIds={effectiveBranchIds}
-          branchesLoading={branchesLoading}
-          dates={receivedDates}
-          onDatesChange={setReceivedDates}
-          excludeChicken={excludeChicken}
-          onExcludeChickenChange={setExcludeChicken}
-        />
       )}
 
       <RegisterCashReceiptModal

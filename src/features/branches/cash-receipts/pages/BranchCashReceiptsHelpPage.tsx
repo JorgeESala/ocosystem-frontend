@@ -25,15 +25,23 @@ const sections = [
   },
   {
     title: "¿Qué muestra el esperado por unidad de negocio?",
-    body: "Es el efectivo esperado por unidad de negocio. Por defecto se muestran los últimos 7 días completos; puedes cambiar el rango con las fechas. El botón alterna entre todo el esperado del rango y solo los días sin recepción. Incluye días ya recibidos y no incluye el saldo anterior; el pendiente por días se muestra en las tarjetas de arriba. Las unidades con importe negativo aparecen en la leyenda y no se grafican. Usa el selector de la tarjeta para ver el mismo desglose de una sola sucursal. El rango solo afecta esta tarjeta, no la tabla de pendientes ni el historial.",
+    body: "Está en la pestaña Pendientes, en la vista Esperado por unidad. Por defecto se muestran los últimos 7 días completos; puedes cambiar el rango con las fechas. El botón alterna entre todo el esperado del rango y solo los días sin recepción. Incluye días ya recibidos y no incluye el saldo anterior; el pendiente por días se muestra en el resumen de arriba. Las unidades con importe negativo aparecen en la leyenda y no se grafican. Usa el filtro general de Sucursales para ver el desglose de una o varias sucursales. El rango solo afecta esta vista, no la tabla de pendientes ni Recepciones.",
   },
   {
     title: "¿Qué muestra el reporte de dinero recibido?",
-    body: "Está en la pestaña Dinero recibido. El filtro es por fecha de recepción: muestra el dinero que llegó en ese rango, aunque el periodo de cuentas que cubre sea anterior. Hay una fila por sucursal: si hay varias recepciones, los montos se suman, Cuentas desde y Cuentas hasta abarcan del primer al último periodo y Recibido el muestra la primera fecha con +N; al pasar el cursor, enfocar o tocar +N se ven todas las fechas. Las columnas por unidad de negocio salen del desglose recibido capturado; si falta, las celdas muestran — y la fila indica Sin desglose o Desglose parcial, pero el monto siempre está incluido en Total recibido. La casilla Sin pollo quita la columna POLLO y su monto del total; las recepciones sin desglose que incluyen pollo se omiten con un aviso que explica que solo se registró el monto total y lista cada recepción con sucursal, Cuentas desde, Cuentas hasta, Recibido el y Total recibido. La exportación a Excel lleva todas las fechas, las mismas columnas, totales y notas; si hay recepciones omitidas, agrega una hoja Omitidas sin desglose con la misma lista.",
+    body: "Está en la pestaña Recepciones, en la vista Por sucursal. El filtro es por fecha de recepción: muestra el dinero que llegó en ese rango, aunque el periodo de cuentas que cubre sea anterior. Hay una fila por sucursal: si hay varias recepciones, los montos se suman, Cuentas desde y Cuentas hasta abarcan del primer al último periodo y Recibido el muestra la primera fecha con +N; al pasar el cursor, enfocar o tocar +N se ven todas las fechas. Haz clic en una sucursal para ver las recepciones que componen su fila. Las columnas por unidad de negocio salen del desglose recibido capturado; si falta, las celdas muestran — y la fila indica Sin desglose o Desglose parcial, pero el monto siempre está incluido en Total recibido. Al hacer clic en Sin desglose o Desglose parcial se abre la recepción que necesita revisión; si hay varias, se despliega la lista para elegir la correcta. La casilla Sin pollo quita la columna POLLO y su monto del total; las recepciones sin desglose que incluyen pollo se omiten con un aviso que explica que solo se registró el monto total y lista cada recepción; al hacer clic en una recepción omitida también se abre su detalle. La exportación a Excel lleva todas las fechas, las mismas columnas, totales y notas; si hay recepciones omitidas, agrega una hoja Omitidas sin desglose con la misma lista.",
+  },
+  {
+    title: "¿Qué significa “Sin desglose” o “Desglose parcial”?",
+    body: "Una recepción puede guardarse solo con el monto total, sin dividir cuánto llegó por unidad de negocio; eso es Sin desglose. Desglose parcial significa que se capturó el recibido de algunas unidades, pero falta el de otras o falta asignar parte del total. El detalle de la recepción explica en palabras qué falta, muestra las unidades pendientes y resalta las celdas con —. El monto total recibido sí está incluido en los reportes. Para corregirlo, un administrador puede anular la recepción y registrarla de nuevo con el desglose completo.",
+  },
+  {
+    title: "¿Qué muestra la vista Una por una?",
+    body: "Está en Recepciones → Una por una y muestra cada recepción por separado, incluidas las anuladas. Comparte el rango de fechas con la vista Por sucursal y permite filtrar por estado: Todas, Confirmadas o Anuladas. Haz clic en cualquier recepción para abrir su detalle completo, revisar su desglose y, si eres administrador, anularla.",
   },
   {
     title: "¿Qué sucursales aparecen?",
-    body: "Se ocultan las sucursales excluidas en Desempeño → Sucursales excluidas. No aparecen en pendientes, historial, configuración ni en el desglose por unidad de negocio.",
+    body: "Se ocultan las sucursales excluidas en Desempeño → Sucursales excluidas. No aparecen en pendientes, recepciones, configuración ni en el desglose por unidad de negocio.",
   },
 ];
 
