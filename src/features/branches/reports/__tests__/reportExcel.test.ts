@@ -49,6 +49,19 @@ describe("dailySalesSheet", () => {
     ]);
     expect(sheet.rows[1]).toEqual(["2026-06-08", "lunes", 100, 2, 2]);
   });
+
+  it("renders blanks for restricted daily sales values", () => {
+    const sheet = dailySalesSheet([
+      {
+        day: "2026-06-08",
+        totalSales: null,
+        totalTickets: null,
+        realTickets: 2,
+      },
+    ]);
+
+    expect(sheet.rows[1]).toEqual(["2026-06-08", "lunes", "", "", 2]);
+  });
 });
 
 describe("analyticsProductsSheet", () => {

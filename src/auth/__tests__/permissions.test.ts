@@ -62,4 +62,14 @@ describe("role permissions", () => {
       false,
     );
   });
+
+  it("denies roles inherited from Object prototype", () => {
+    ["constructor", "toString", "hasOwnProperty", "__proto__"].forEach(
+      (role) => {
+        expect(hasPermission(role, PERMISSIONS.BRANCH_REPORTS_RANKING)).toBe(
+          false,
+        );
+      },
+    );
+  });
 });

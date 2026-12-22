@@ -42,7 +42,8 @@ export const hasPermission = (
   role: string | null | undefined,
   permission: Permission,
 ): boolean => {
-  if (!role) return false;
-  const permissions = ROLE_PERMISSIONS[role as Role];
-  return permissions?.includes(permission) ?? false;
+  if (!role || !Object.prototype.hasOwnProperty.call(ROLE_PERMISSIONS, role)) {
+    return false;
+  }
+  return ROLE_PERMISSIONS[role as Role].includes(permission);
 };
