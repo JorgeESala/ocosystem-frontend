@@ -376,9 +376,16 @@ threshold or widen the exclusions without a documented reason.
   lines. Branch-creation pushes compare against `origin/main`; if that base does
   not resolve, the gate fails instead of skipping.
 - Deploy jobs run only after tests pass (green-only) using the Netlify action:
-  `deploy-dev` on the `dev` branch, `deploy-prod` on `main`. Secrets
+  `deploy-dev` on the `dev` branch, `deploy-prod` on `main`, and
+  `deploy-preview` for same-repo pull requests to `dev`. The PR preview
+  deploys to the dev site under the alias `deploy-preview-<PR number>`
+  (`https://deploy-preview-<N>--dev-ocosur.netlify.app`), builds with
+  `VITE_API_URL` set from the `VITE_API_URL_DEV` secret, and comments the URL
+  on the PR. Secrets
   (`NETLIFY_AUTH_TOKEN`, `NETLIFY_DEV_SITE_ID`, `NETLIFY_PROD_SITE_ID`) are
-  repository secrets, not in the repo.
+  repository secrets, not in the repo. Fork PRs are skipped (no secrets). The
+  dev backend allows preview origins through
+  `cors.allowed-origin-patterns` in its dev-cloud profile.
 - Build output is `dist/` (Vite), publish dir for Netlify.
 - `workflow_dispatch` (Run workflow button) only works when the workflow file is
   on the default branch (`main`).
