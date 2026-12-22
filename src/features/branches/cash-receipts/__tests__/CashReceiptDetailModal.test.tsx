@@ -123,6 +123,81 @@ describe("CashReceiptDetailModal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("explains missing breakdown in plain language", () => {
+    state.receipt = {
+      ...receipt,
+      receivedCash: 850,
+      lines: [
+        {
+          ...receipt.lines[0],
+          businessUnitName: "Pollo",
+          receivedCash: null,
+          difference: null,
+        },
+        {
+          ...receipt.lines[0],
+          id: 2,
+          businessUnitId: 2,
+          businessUnitName: "Huevo",
+          receivedCash: null,
+          difference: null,
+        },
+      ],
+    };
+    renderModal();
+
+    expect(screen.getByText("Sin desglose")).toBeTruthy();
+    const notice = screen.getByTestId("receipt-breakdown-notice");
+    expect(notice.textContent).toContain(
+      "No se registró el desglose por unidad",
+    );
+    expect(notice.textContent).toContain("solo con el monto total");
+    expect(notice.textContent).toContain("(Pollo, Huevo)");
+  });
+
+  it("explains partial breakdown with missing units and amount", () => {
+    state.receipt = {
+      ...receipt,
+      receivedCash: 850,
+      lines: [
+        {
+          ...receipt.lines[0],
+          businessUnitName: "Pollo",
+          receivedCash: 500,
+          difference: 100,
+        },
+        {
+          ...receipt.lines[0],
+          id: 2,
+          businessUnitId: 2,
+          businessUnitName: "Huevo",
+          receivedCash: null,
+          difference: null,
+        },
+      ],
+    };
+    renderModal();
+
+    const notice = screen.getByTestId("receipt-breakdown-notice");
+    expect(notice.textContent).toContain(
+      "El desglose por unidad está incompleto",
+    );
+    expect(notice.textContent).toContain("falta el recibido de Huevo.");
+    expect(notice.textContent).toContain("$350.00");
+    expect(notice.textContent).toContain("$850.00");
+    expect(screen.getByText("Huevo").closest("tr")?.className).toContain(
+      "bg-amber-950/20",
+    );
+  });
+
+  it("does not show a breakdown notice when the breakdown is complete", () => {
+    renderModal();
+
+    expect(screen.queryByTestId("receipt-breakdown-notice")).toBeNull();
+    expect(screen.queryByText("Sin desglose")).toBeNull();
+    expect(screen.queryByText("Desglose parcial")).toBeNull();
+  });
+
   it("shows the void error and can cancel the void", () => {
     renderModal();
 

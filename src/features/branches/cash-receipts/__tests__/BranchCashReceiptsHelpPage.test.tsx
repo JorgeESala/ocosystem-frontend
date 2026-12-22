@@ -29,6 +29,10 @@ describe("BranchCashReceiptsHelpPage", () => {
       screen.getByText("¿Qué muestra el reporte de dinero recibido?"),
     ).toBeTruthy();
     expect(
+      screen.getByText("¿Qué significa “Sin desglose” o “Desglose parcial”?"),
+    ).toBeTruthy();
+    expect(screen.getByText("¿Qué muestra la vista Una por una?")).toBeTruthy();
+    expect(
       screen.getByText(
         /agrega una hoja Omitidas sin desglose con la misma lista/,
       ),

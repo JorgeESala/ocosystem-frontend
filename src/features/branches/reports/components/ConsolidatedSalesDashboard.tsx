@@ -21,7 +21,8 @@ import {
   YAxis,
 } from "recharts";
 import { useReportBranches } from "@/features/branches/branch/reportBranches.queries";
-import { useAuthRole } from "@/hooks/useAuthRole";
+import { PERMISSIONS } from "@/auth/permissions";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useConsolidatedSalesReport } from "../api/consolidatedSales.queries";
 import { useExpectedSalesReport } from "../api/expectedSales.queries";
 import { fetchProductAnalytics } from "../api/productAnalytics.api";
@@ -92,7 +93,20 @@ export const ConsolidatedSalesDashboard = ({
   onSelectBranch,
 }: Props) => {
   const { slug } = useParams();
-  const { isAdmin } = useAuthRole();
+  const { isAdmin, can } = usePermissions();
+  const canSeeOverviewKpis = can(PERMISSIONS.BRANCH_REPORTS_OVERVIEW_KPIS);
+  const canSeeTrendChart = can(PERMISSIONS.BRANCH_REPORTS_OVERVIEW_TREND_CHART);
+  const canSeeTopProducts = can(
+    PERMISSIONS.BRANCH_REPORTS_OVERVIEW_TOP_PRODUCTS,
+  );
+  const canSeeRanking = can(PERMISSIONS.BRANCH_REPORTS_RANKING);
+  const canSeeProductAnalytics = can(
+    PERMISSIONS.BRANCH_REPORTS_PRODUCT_ANALYTICS,
+  );
+  const canSeeCategoryMix = can(PERMISSIONS.BRANCH_REPORTS_CATEGORY_MIX);
+  const canSeeWeekdayTickets = can(PERMISSIONS.BRANCH_REPORTS_WEEKDAY_TICKETS);
+  const canExport = can(PERMISSIONS.BRANCH_REPORTS_EXPORT);
+  const canExportFull = can(PERMISSIONS.BRANCH_REPORTS_EXPORT_FULL);
   const {
     branches,
     excluded,
@@ -142,6 +156,7 @@ export const ConsolidatedSalesDashboard = ({
       sort: "sales",
       excludeChicken: hideChicken,
       excludeEgg: hideEgg,
+      enabled: canSeeTopProducts,
     });
 
   const { data: matrixData, isLoading: matrixLoading } = useProductAnalytics(
@@ -316,34 +331,39 @@ export const ConsolidatedSalesDashboard = ({
         0,
       );
 
-      appendSheet(wb, {
-        name: "Resumen",
-        rows: [
-          ["Reporte consolidado de sucursales"],
-          [""],
-          ["Periodo", formatDateRange(dates.start, dates.end)],
-          ["Sucursales incluidas", effectiveBranchIds.length],
-          [""],
-          ["Venta real", summary.totalSales],
-          ["Venta de pollo (reportes de sucursal)", chickenSalesTotal],
-          ["Pollo beneficiado (pzas)", summary.totalSlaughtered],
-          ["Ticket promedio", summary.avgTicket],
-          ["Pérdida neta (merma)", summary.mermaLossQuantity],
-          ["Merma total", summary.mermaQuantity],
-          ["Ticket promedio con complemento", summary.avgFullTicketValue],
-          ["Tickets con complemento (%)", summary.attachRate],
-          [""],
-          ...expectedSalesSummaryRows(expectedSales?.summary),
-          [""],
-          ["Cambio vs. periodo anterior (%)"],
-          ["Venta real", deltas.totalSales ?? ""],
-          ["Pollo beneficiado", deltas.totalSlaughtered ?? ""],
-          ["Ticket promedio", deltas.avgTicket ?? ""],
-          ["Pérdida neta (merma)", deltas.mermaLossQuantity ?? ""],
-          ["Tickets con complemento", deltas.attachRate ?? ""],
-        ],
-        cols: [{ wch: 34 }, { wch: 22 }],
-      });
+      if (canExportFull) {
+        appendSheet(wb, {
+          name: "Resumen",
+          rows: [
+            ["Reporte consolidado de sucursales"],
+            [""],
+            ["Periodo", formatDateRange(dates.start, dates.end)],
+            ["Sucursales incluidas", effectiveBranchIds.length],
+            [""],
+            ["Venta real", summary.totalSales],
+            ["Venta de pollo (reportes de sucursal)", chickenSalesTotal],
+            ["Pollo beneficiado (pzas)", summary.totalSlaughtered ?? ""],
+            ["Ticket promedio", summary.avgTicket ?? ""],
+            ["Pérdida neta (merma)", summary.mermaLossQuantity ?? ""],
+            ["Merma total", summary.mermaQuantity ?? ""],
+            [
+              "Ticket promedio con complemento",
+              summary.avgFullTicketValue ?? "",
+            ],
+            ["Tickets con complemento (%)", summary.attachRate ?? ""],
+            [""],
+            ...expectedSalesSummaryRows(expectedSales?.summary),
+            [""],
+            ["Cambio vs. periodo anterior (%)"],
+            ["Venta real", deltas.totalSales ?? ""],
+            ["Pollo beneficiado", deltas.totalSlaughtered ?? ""],
+            ["Ticket promedio", deltas.avgTicket ?? ""],
+            ["Pérdida neta (merma)", deltas.mermaLossQuantity ?? ""],
+            ["Tickets con complemento", deltas.attachRate ?? ""],
+          ],
+          cols: [{ wch: 34 }, { wch: 22 }],
+        });
+      }
 
       appendSheet(wb, {
         name: "Sucursales",
@@ -415,18 +435,22 @@ export const ConsolidatedSalesDashboard = ({
         ],
       });
 
-      appendSheet(wb, dailySalesSheet(data.dailySales));
-      appendSheet(wb, categorySalesSheet(data.categories));
-      if (expectedSales) {
-        appendSheet(wb, expectedSalesSheet(expectedSales.daily));
-        appendSheet(wb, expectedSalesBranchesSheet(expectedSales.branches));
+      if (canExportFull) {
+        appendSheet(wb, dailySalesSheet(data.dailySales));
       }
+      appendSheet(wb, categorySalesSheet(data.categories));
+      if (canExportFull) {
+        if (expectedSales) {
+          appendSheet(wb, expectedSalesSheet(expectedSales.daily));
+          appendSheet(wb, expectedSalesBranchesSheet(expectedSales.branches));
+        }
 
-      if (topProductsData && topProductsData.products.length > 0) {
-        appendSheet(
-          wb,
-          analyticsProductsSheet("Productos Top", topProductsData.products),
-        );
+        if (topProductsData && topProductsData.products.length > 0) {
+          appendSheet(
+            wb,
+            analyticsProductsSheet("Productos Top", topProductsData.products),
+          );
+        }
       }
 
       if (matrixData && matrixData.products.length > 0) {
@@ -496,15 +520,17 @@ export const ConsolidatedSalesDashboard = ({
         onChange={(range) => onDatesChange(range.start, range.end)}
         pinnedPresets={REPORT_DATE_PRESETS}
       />
-      <Button
-        color="gray"
-        size="sm"
-        onClick={() => void handleExport()}
-        disabled={!data || isExporting}
-      >
-        <HiDownload className="mr-2 h-4 w-4" />
-        {isExporting ? "Exportando..." : "Exportar Excel"}
-      </Button>
+      {canExport && (
+        <Button
+          color="gray"
+          size="sm"
+          onClick={() => void handleExport()}
+          disabled={!data || isExporting}
+        >
+          <HiDownload className="mr-2 h-4 w-4" />
+          {isExporting ? "Exportando..." : "Exportar Excel"}
+        </Button>
+      )}
       <Link to={`/business/${slug}/reports/help`}>
         <Button color="gray" size="sm">
           <HiQuestionMarkCircle className="mr-2 h-4 w-4" />
@@ -545,263 +571,293 @@ export const ConsolidatedSalesDashboard = ({
             expectedDays={expectedDays}
           />
 
-          <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            <KPICard
-              title="Venta Real"
-              value={formatMXNCompact(summary.totalSales)}
-              color="blue"
-              icon={HiCurrencyDollar}
-              delta={deltas.totalSales}
-              info={
-                <InfoTip title="Venta Real">
-                  Ventas al público del periodo. No incluye Merma ni Matados, y
-                  las cancelaciones ya están restadas.
-                </InfoTip>
-              }
-            />
-            <KPICard
-              title="Pollo Beneficiado"
-              value={`${formatNumber(summary.totalSlaughtered)} pzas`}
-              color="pink"
-              icon={HiLightningBolt}
-              delta={deltas.totalSlaughtered}
-              onClick={() => {
-                setRankingSort({ key: "totalSlaughtered", direction: "desc" });
-                scrollToSection("ranking-section");
-              }}
-              actionHint="Ver resumen"
-              info={
-                <InfoTip title="Pollo Beneficiado">
-                  Piezas registradas en la categoría Matados. Sirve para
-                  comparar producción contra venta.
-                </InfoTip>
-              }
-            />
-            <KPICard
-              title="Ticket Promedio"
-              value={formatMXNCompact(summary.avgTicket)}
-              color="green"
-              icon={HiTrendingUp}
-              delta={deltas.avgTicket}
-              info={
-                <InfoTip title="Ticket Promedio">
-                  Venta Real dividida entre los tickets reales (tickets con al
-                  menos una venta real).
-                </InfoTip>
-              }
-            />
-            <KPICard
-              title="Pérdida Neta (Merma)"
-              value={formatNumber(summary.mermaLossQuantity)}
-              color="red"
-              icon={HiTrash}
-              delta={deltas.mermaLossQuantity}
-              deltaInvert
-              footnote={`Merma total (incluye tripa): ${formatNumber(summary.mermaQuantity)}`}
-              onClick={() => setWasteOpen(true)}
-              actionHint="Ver detalle"
-              info={
-                <InfoTip title="Pérdida Neta (Merma)">
-                  Pérdida neta = merma sin tripa (lo que realmente se pierde).
-                  La tripa es merma operativa. Merma total = pérdida neta +
-                  tripa. Haz clic para ver el desglose por producto y sucursal.
-                </InfoTip>
-              }
-            />
-            <KPICard
-              title="Sucursales Reportando"
-              value={`${reportingCount}/${rankingRows.length}`}
-              color="orange"
-              icon={HiOutlineOfficeBuilding}
-              footnote={
-                partialCount > 0
-                  ? `${partialCount} con cobertura parcial`
-                  : "Cobertura completa"
-              }
-              onClick={() => {
-                setRankingSort({ key: "daysWithReport", direction: "desc" });
-                scrollToSection("ranking-section");
-              }}
-              actionHint="Ver resumen"
-              info={
-                <InfoTip title="Sucursales Reportando">
-                  Sucursales con al menos un día de reporte. Un día sin reporte
-                  no cuenta como venta en cero; revisa el aviso de cobertura.
-                </InfoTip>
-              }
-            />
-          </div>
-
-          <div className="mb-8 grid grid-cols-1 gap-6 xl:grid-cols-12">
-            <div className="xl:col-span-8">
-              <Card className="h-full border-none bg-gray-800 shadow-xl">
-                <div className="mb-4 flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-gray-200">
-                    Tendencia de Ingresos Reales
-                  </h3>
-                  <span className="text-xs text-gray-500">
-                    Tickets con complemento: {summary.attachRate.toFixed(1)}%
-                  </span>
-                </div>
-                <div className="h-80">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={data.dailySales}>
-                      <defs>
-                        <linearGradient
-                          id="consolidatedColorSales"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="5%"
-                            stopColor="#3B82F6"
-                            stopOpacity={0.3}
-                          />
-                          <stop
-                            offset="95%"
-                            stopColor="#3B82F6"
-                            stopOpacity={0}
-                          />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        stroke="#374151"
-                        vertical={false}
-                      />
-                      <XAxis
-                        dataKey="day"
-                        stroke="#9CA3AF"
-                        fontSize={11}
-                        minTickGap={16}
-                        tickFormatter={(value: string) =>
-                          formatWeekdayDayMonth(value)
-                        }
-                      />
-                      <YAxis
-                        stroke="#9CA3AF"
-                        fontSize={12}
-                        tickFormatter={(value: number) => `$${value / 1000}k`}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "#1F2937",
-                          border: "none",
-                          borderRadius: "8px",
-                          color: "#F3F4F6",
-                        }}
-                        labelFormatter={(value) => formatFullDate(value)}
-                        formatter={(value: number) => [
-                          formatMXN(value),
-                          "Venta Real",
-                        ]}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="totalSales"
-                        stroke="#3B82F6"
-                        fill="url(#consolidatedColorSales)"
-                        strokeWidth={3}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </Card>
-            </div>
-
-            <div className="xl:col-span-4">
-              <TopProductsCard
-                products={topProducts}
-                isLoading={topProductsLoading}
+          {canSeeOverviewKpis && (
+            <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              <KPICard
+                title="Venta Real"
+                value={formatMXNCompact(summary.totalSales)}
+                color="blue"
+                icon={HiCurrencyDollar}
+                delta={deltas.totalSales}
+                info={
+                  <InfoTip title="Venta Real">
+                    Ventas al público del periodo. No incluye Merma ni Matados,
+                    y las cancelaciones ya están restadas.
+                  </InfoTip>
+                }
+              />
+              <KPICard
+                title="Pollo Beneficiado"
+                value={`${formatNumber(summary.totalSlaughtered ?? 0)} pzas`}
+                color="pink"
+                icon={HiLightningBolt}
+                delta={deltas.totalSlaughtered}
+                onClick={() => {
+                  setRankingSort({
+                    key: "totalSlaughtered",
+                    direction: "desc",
+                  });
+                  scrollToSection("ranking-section");
+                }}
+                actionHint="Ver resumen"
+                info={
+                  <InfoTip title="Pollo Beneficiado">
+                    Piezas registradas en la categoría Matados. Sirve para
+                    comparar producción contra venta.
+                  </InfoTip>
+                }
+              />
+              <KPICard
+                title="Ticket Promedio"
+                value={formatMXNCompact(summary.avgTicket ?? 0)}
+                color="green"
+                icon={HiTrendingUp}
+                delta={deltas.avgTicket}
+                info={
+                  <InfoTip title="Ticket Promedio">
+                    Venta Real dividida entre los tickets reales (tickets con al
+                    menos una venta real).
+                  </InfoTip>
+                }
+              />
+              <KPICard
+                title="Pérdida Neta (Merma)"
+                value={formatNumber(summary.mermaLossQuantity ?? 0)}
+                color="red"
+                icon={HiTrash}
+                delta={deltas.mermaLossQuantity}
+                deltaInvert
+                footnote={`Merma total (incluye tripa): ${formatNumber(summary.mermaQuantity ?? 0)}`}
+                onClick={() => setWasteOpen(true)}
+                actionHint="Ver detalle"
+                info={
+                  <InfoTip title="Pérdida Neta (Merma)">
+                    Pérdida neta = merma sin tripa (lo que realmente se pierde).
+                    La tripa es merma operativa. Merma total = pérdida neta +
+                    tripa. Haz clic para ver el desglose por producto y
+                    sucursal.
+                  </InfoTip>
+                }
+              />
+              <KPICard
+                title="Sucursales Reportando"
+                value={`${reportingCount}/${rankingRows.length}`}
+                color="orange"
+                icon={HiOutlineOfficeBuilding}
+                footnote={
+                  partialCount > 0
+                    ? `${partialCount} con cobertura parcial`
+                    : "Cobertura completa"
+                }
+                onClick={() => {
+                  setRankingSort({ key: "daysWithReport", direction: "desc" });
+                  scrollToSection("ranking-section");
+                }}
+                actionHint="Ver resumen"
+                info={
+                  <InfoTip title="Sucursales Reportando">
+                    Sucursales con al menos un día de reporte. Un día sin
+                    reporte no cuenta como venta en cero; revisa el aviso de
+                    cobertura.
+                  </InfoTip>
+                }
               />
             </div>
-          </div>
+          )}
 
-          <div className="mb-8 scroll-mt-4" id="ranking-section">
-            <BranchRankingTable
-              rows={rankingRows}
-              expectedDays={expectedDays}
-              onSelectBranch={onSelectBranch}
-              sort={rankingSort}
-              onSortChange={setRankingSort}
-              expectedError={expectedSalesError}
-              onRetryExpected={() => void refetchExpectedSales()}
-              onConfigureReference={
-                isAdmin ? () => setReferenceOpen(true) : undefined
-              }
-            />
-          </div>
+          {(canSeeTrendChart || canSeeTopProducts) && (
+            <div className="mb-8 grid grid-cols-1 gap-6 xl:grid-cols-12">
+              {canSeeTrendChart && (
+                <div className="xl:col-span-8">
+                  <Card className="h-full border-none bg-gray-800 shadow-xl">
+                    <div className="mb-4 flex items-center justify-between">
+                      <h3 className="text-lg font-semibold text-gray-200">
+                        Tendencia de Ingresos Reales
+                      </h3>
+                      <span className="text-xs text-gray-500">
+                        Tickets con complemento:{" "}
+                        {(summary.attachRate ?? 0).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="h-80">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={data.dailySales}>
+                          <defs>
+                            <linearGradient
+                              id="consolidatedColorSales"
+                              x1="0"
+                              y1="0"
+                              x2="0"
+                              y2="1"
+                            >
+                              <stop
+                                offset="5%"
+                                stopColor="#3B82F6"
+                                stopOpacity={0.3}
+                              />
+                              <stop
+                                offset="95%"
+                                stopColor="#3B82F6"
+                                stopOpacity={0}
+                              />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="#374151"
+                            vertical={false}
+                          />
+                          <XAxis
+                            dataKey="day"
+                            stroke="#9CA3AF"
+                            fontSize={11}
+                            minTickGap={16}
+                            tickFormatter={(value: string) =>
+                              formatWeekdayDayMonth(value)
+                            }
+                          />
+                          <YAxis
+                            stroke="#9CA3AF"
+                            fontSize={12}
+                            tickFormatter={(value: number) =>
+                              `$${value / 1000}k`
+                            }
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: "#1F2937",
+                              border: "none",
+                              borderRadius: "8px",
+                              color: "#F3F4F6",
+                            }}
+                            labelFormatter={(value) => formatFullDate(value)}
+                            formatter={(value: number) => [
+                              formatMXN(value),
+                              "Venta Real",
+                            ]}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="totalSales"
+                            stroke="#3B82F6"
+                            fill="url(#consolidatedColorSales)"
+                            strokeWidth={3}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </Card>
+                </div>
+              )}
 
-          <div className="mb-8">
-            <ProductAnalyticsSection
-              branches={rankingRows.map((row) => ({
-                id: row.branchId,
-                name: row.branchName,
-              }))}
-              categoryOptions={categoryOptions}
-              metric={metric}
-              onMetricChange={setMetric}
-              categoryId={categoryId}
-              onCategoryChange={setCategoryId}
-              hideChicken={hideChicken}
-              hideEgg={hideEgg}
-              onToggleChange={(nextHideChicken, nextHideEgg) => {
-                setHideChicken(nextHideChicken);
-                setHideEgg(nextHideEgg);
-              }}
-              matrixRows={matrixData?.products ?? []}
-              matrixLoading={matrixLoading}
-              catalogRows={catalogData?.products ?? []}
-              catalogTotal={catalogData?.total ?? 0}
-              catalogPage={catalogPage}
-              catalogPageSize={CATALOG_PAGE_SIZE}
-              catalogLoading={catalogLoading}
-              catalogSearchValue={searchInput}
-              onCatalogSearchChange={setSearchInput}
-              onCatalogPageChange={setCatalogPage}
-              onSelectProduct={(barcode) => setDetailBarcode(barcode)}
-            />
-          </div>
+              {canSeeTopProducts && (
+                <div className="xl:col-span-4">
+                  <TopProductsCard
+                    products={topProducts}
+                    isLoading={topProductsLoading}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {canSeeRanking && (
+            <div className="mb-8 scroll-mt-4" id="ranking-section">
+              <BranchRankingTable
+                rows={rankingRows}
+                expectedDays={expectedDays}
+                onSelectBranch={onSelectBranch}
+                sort={rankingSort}
+                onSortChange={setRankingSort}
+                expectedError={expectedSalesError}
+                onRetryExpected={() => void refetchExpectedSales()}
+                onConfigureReference={
+                  isAdmin ? () => setReferenceOpen(true) : undefined
+                }
+              />
+            </div>
+          )}
+
+          {canSeeProductAnalytics && (
+            <div className="mb-8">
+              <ProductAnalyticsSection
+                branches={rankingRows.map((row) => ({
+                  id: row.branchId,
+                  name: row.branchName,
+                }))}
+                categoryOptions={categoryOptions}
+                metric={metric}
+                onMetricChange={setMetric}
+                categoryId={categoryId}
+                onCategoryChange={setCategoryId}
+                hideChicken={hideChicken}
+                hideEgg={hideEgg}
+                onToggleChange={(nextHideChicken, nextHideEgg) => {
+                  setHideChicken(nextHideChicken);
+                  setHideEgg(nextHideEgg);
+                }}
+                matrixRows={matrixData?.products ?? []}
+                matrixLoading={matrixLoading}
+                catalogRows={catalogData?.products ?? []}
+                catalogTotal={catalogData?.total ?? 0}
+                catalogPage={catalogPage}
+                catalogPageSize={CATALOG_PAGE_SIZE}
+                catalogLoading={catalogLoading}
+                catalogSearchValue={searchInput}
+                onCatalogSearchChange={setSearchInput}
+                onCatalogPageChange={setCatalogPage}
+                onSelectProduct={(barcode) => setDetailBarcode(barcode)}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-            <CategoryMixCard
-              categories={categorySalesSlices}
-              total={summary.totalSales}
-            />
-            <CategoryMixCard
-              title="Costos por categoría"
-              subtitle="Remesas + recepciones del periodo"
-              categories={categoryCostSlices}
-              total={categoryCostTotal}
-            />
-            <TicketsByWeekdayCard
-              rows={weekdayRows}
-              peak={peak}
-              tickets={summary.realTickets}
-            />
+            {canSeeCategoryMix && (
+              <>
+                <CategoryMixCard
+                  categories={categorySalesSlices}
+                  total={summary.totalSales}
+                />
+                <CategoryMixCard
+                  title="Costos por categoría"
+                  subtitle="Remesas + recepciones del periodo"
+                  categories={categoryCostSlices}
+                  total={categoryCostTotal}
+                />
+              </>
+            )}
+            {canSeeWeekdayTickets && (
+              <TicketsByWeekdayCard
+                rows={weekdayRows}
+                peak={peak}
+                tickets={summary.realTickets}
+              />
+            )}
           </div>
 
-          <WasteDetailDrawer
-            open={wasteOpen}
-            onClose={() => setWasteOpen(false)}
-            branchIds={effectiveBranchIds}
-            dates={dates}
-            scopeLabel={scopeLabel}
-            onSelectProduct={(barcode) => {
-              setWasteOpen(false);
-              setDetailBarcode(barcode);
-            }}
-          />
+          {canSeeOverviewKpis && (
+            <WasteDetailDrawer
+              open={wasteOpen}
+              onClose={() => setWasteOpen(false)}
+              branchIds={effectiveBranchIds}
+              dates={dates}
+              scopeLabel={scopeLabel}
+              onSelectProduct={(barcode) => {
+                setWasteOpen(false);
+                setDetailBarcode(barcode);
+              }}
+            />
+          )}
 
-          <ProductDetailDrawer
-            open={detailBarcode !== null}
-            onClose={() => setDetailBarcode(null)}
-            barcode={detailBarcode}
-            branchIds={effectiveBranchIds}
-            dates={dates}
-          />
+          {canSeeProductAnalytics && (
+            <ProductDetailDrawer
+              open={detailBarcode !== null}
+              onClose={() => setDetailBarcode(null)}
+              barcode={detailBarcode}
+              branchIds={effectiveBranchIds}
+              dates={dates}
+            />
+          )}
 
           {referenceOpen && isAdmin && (
             <ReferenceProductModal

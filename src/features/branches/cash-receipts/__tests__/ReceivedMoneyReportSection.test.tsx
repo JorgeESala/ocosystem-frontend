@@ -146,9 +146,11 @@ interface SectionProps {
   onDatesChange: (range: { start: Date; end: Date }) => void;
   excludeChicken: boolean;
   onExcludeChickenChange: (excludeChicken: boolean) => void;
+  onOpenReceipt: (receiptId: number) => void;
 }
 
 const renderSection = (overrides: Partial<SectionProps> = {}) => {
+  const onOpenReceipt = vi.fn();
   const props: SectionProps = {
     branchIds: [1, 2],
     branchesLoading: false,
@@ -156,10 +158,11 @@ const renderSection = (overrides: Partial<SectionProps> = {}) => {
     onDatesChange: vi.fn(),
     excludeChicken: false,
     onExcludeChickenChange: vi.fn(),
+    onOpenReceipt,
     ...overrides,
   };
   const utils = render(<ReceivedMoneyReportSection {...props} />);
-  return { ...utils, props };
+  return { ...utils, props, onOpenReceipt };
 };
 
 describe("ReceivedMoneyReportSection", () => {
@@ -566,6 +569,194 @@ describe("ReceivedMoneyReportSection", () => {
       .getAllByText(/Las celdas con — indican recepciones sin desglose/)
       .find((element) => element.tagName === "P");
     expect(footnote?.className).toContain("text-slate-400");
+  });
+
+  it("opens an omitted reception from its warning row or branch button", () => {
+    const omitted = {
+      receiptId: 91,
+      branchId: 2,
+      branchName: "Sur",
+      periodStart: "2026-11-24",
+      periodEnd: "2026-11-30",
+      receivedDate: "2026-12-02",
+      receivedTotal: 500,
+    };
+    state.report = {
+      ...sinPolloReport,
+      rows: [],
+      totalReceived: 0,
+      totalsByBusinessUnit: [],
+      omittedNoBreakdownReceipts: 1,
+      omittedNoBreakdownTotal: 500,
+      omittedReceipts: [omitted],
+    };
+    const { onOpenReceipt } = renderSection({ excludeChicken: true });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Ver recepción de Sur del 2 dic 2026/,
+      }),
+    );
+    expect(onOpenReceipt).toHaveBeenCalledWith(91);
+
+    const table = screen.getByTestId("omitted-receipts-table");
+    fireEvent.click(within(table).getByText(formatHumanDate("2026-11-30")));
+    expect(onOpenReceipt).toHaveBeenCalledTimes(2);
+    expect(onOpenReceipt).toHaveBeenLastCalledWith(91);
+  });
+
+  it("opens the single affected reception directly from the breakdown label", () => {
+    state.report = {
+      ...baseReport,
+      rows: [
+        {
+          ...baseReport.rows[1],
+          receipts: [
+            {
+              receiptId: 77,
+              periodStart: "2026-11-24",
+              periodEnd: "2026-11-30",
+              receivedDate: "2026-12-02",
+              receivedTotal: 500,
+              breakdownStatus: "NONE",
+              missingBreakdownAmount: 500,
+            },
+          ],
+        },
+      ],
+    };
+    const { onOpenReceipt } = renderSection();
+
+    const statusButton = screen.getByRole("button", {
+      name: "Ver recepción sin desglose",
+    });
+    expect(statusButton.textContent).toBe("Sin desglose");
+    fireEvent.click(statusButton);
+
+    expect(onOpenReceipt).toHaveBeenCalledWith(77);
+    expect(screen.queryByText("Recepciones de Sur")).toBeNull();
+  });
+
+  it("expands and lists each reception when several need breakdown review", () => {
+    state.report = {
+      ...baseReport,
+      rows: [
+        {
+          branchId: 1,
+          branchName: "Norte",
+          periodStart: "2026-12-01",
+          periodEnd: "2026-12-07",
+          receivedDates: ["2026-12-08", "2026-12-10", "2026-12-12"],
+          receivedTotal: 1800,
+          hasBreakdown: true,
+          amounts: [
+            {
+              businessUnitId: 1,
+              businessUnitName: "Pollo",
+              receivedCash: 1000,
+            },
+          ],
+          receipts: [
+            {
+              receiptId: 1,
+              periodStart: "2026-12-01",
+              periodEnd: "2026-12-07",
+              receivedDate: "2026-12-08",
+              receivedTotal: 1000,
+              breakdownStatus: "COMPLETE",
+              missingBreakdownAmount: 0,
+            },
+            {
+              receiptId: 2,
+              periodStart: "2026-12-08",
+              periodEnd: "2026-12-10",
+              receivedDate: "2026-12-10",
+              receivedTotal: 500,
+              breakdownStatus: "NONE",
+              missingBreakdownAmount: 500,
+            },
+            {
+              receiptId: 3,
+              periodStart: "2026-12-11",
+              periodEnd: "2026-12-12",
+              receivedDate: "2026-12-12",
+              receivedTotal: 300,
+              breakdownStatus: "PARTIAL",
+              missingBreakdownAmount: 200,
+            },
+          ],
+        },
+      ],
+      totalReceived: 1800,
+      totalsByBusinessUnit: [
+        { businessUnitId: 1, businessUnitName: "Pollo", receivedCash: 1000 },
+      ],
+    };
+    const { onOpenReceipt } = renderSection();
+
+    const statusButton = screen.getByRole("button", {
+      name: "Ver 2 recepciones con desglose parcial",
+    });
+    fireEvent.click(statusButton);
+
+    expect(onOpenReceipt).not.toHaveBeenCalled();
+    expect(screen.getByText("Recepciones de Norte")).toBeTruthy();
+    expect(screen.getByText("Desglose completo")).toBeTruthy();
+    expect(screen.getAllByText("Desglose parcial").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Sin desglose").length).toBeGreaterThan(0);
+    expect(screen.getByText("Sin asignar $500.00")).toBeTruthy();
+    expect(screen.getByText("Sin asignar $200.00")).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Ver detalle de la recepción del 10 dic 2026 de Norte/,
+      }),
+    );
+    expect(onOpenReceipt).toHaveBeenCalledWith(2);
+  });
+
+  it("toggles a branch row to show its receptions and opens one", () => {
+    state.report = {
+      ...baseReport,
+      rows: [
+        {
+          ...baseReport.rows[0],
+          receipts: [
+            {
+              receiptId: 15,
+              periodStart: "2026-11-24",
+              periodEnd: "2026-11-30",
+              receivedDate: "2026-12-01",
+              receivedTotal: 1300,
+              breakdownStatus: "COMPLETE",
+              missingBreakdownAmount: 0,
+            },
+          ],
+        },
+      ],
+    };
+    const { onOpenReceipt } = renderSection();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ver recepciones de Norte" }),
+    );
+    expect(
+      screen
+        .getByRole("button", { name: "Ocultar recepciones de Norte" })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+    expect(screen.getByText("Recepciones de Norte")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Ver detalle de la recepción del 1 dic 2026 de Norte/,
+      }),
+    );
+    expect(onOpenReceipt).toHaveBeenCalledWith(15);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ocultar recepciones de Norte" }),
+    );
+    expect(screen.queryByText("Recepciones de Norte")).toBeNull();
   });
 
   it("auto-opens the single omitted receipt and allows hiding and showing it", () => {
