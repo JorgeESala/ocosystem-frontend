@@ -30,12 +30,11 @@ import type {
   CreateCashReceiptRequest,
 } from "../types";
 import {
-  balanceAfter,
-  balanceStatus,
   difference,
   formatSignedMXN,
   methodLongLabel,
-  receiptBalanceStatusLabel,
+  receiptDifferenceLabel,
+  receiptDifferenceStatus,
 } from "../utils/cashReceiptMath";
 import { ReceiptMethodBadge } from "./CashReceiptBadges";
 
@@ -170,11 +169,9 @@ export default function RegisterCashReceiptModal({
   }, [preview?.periodStart, preview?.periodEnd, preview?.expectedCash]);
 
   const expected = preview?.expectedCash ?? 0;
-  const previousBalance = preview?.previousBalance ?? 0;
   const received = Number(receivedCash) || 0;
   const diff = difference(received, expected);
-  const newBalance = balanceAfter(previousBalance, diff);
-  const newStatus = balanceStatus(newBalance);
+  const diffStatus = receiptDifferenceStatus(diff);
   const lineTotal = useMemo(
     () =>
       Object.values(lineAmounts).reduce(
@@ -528,50 +525,38 @@ export default function RegisterCashReceiptModal({
               </Button>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-700 p-3">
+            <div className="rounded-xl border border-slate-700 bg-slate-950/40 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
                   Diferencia de esta recepción
                 </p>
-                <p
-                  className={`mt-1 font-mono text-lg font-semibold ${
-                    Math.abs(diff) <= 1
-                      ? "text-emerald-300"
-                      : diff < 0
-                        ? "text-rose-300"
-                        : "text-amber-300"
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                    diffStatus === "EVEN"
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+                      : diffStatus === "SHORTAGE"
+                        ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                        : "border-amber-500/40 bg-amber-500/10 text-amber-200"
                   }`}
                 >
-                  {formatSignedMXN(diff)}
-                </p>
+                  {receiptDifferenceLabel(diffStatus)}
+                </span>
               </div>
-              <div className="rounded-xl border border-slate-700 p-3">
-                <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                  Saldo anterior
-                </p>
-                <p className="mt-1 font-mono text-lg text-slate-200">
-                  {formatMXN(previousBalance)}
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-700 p-3">
-                <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                  Saldo acumulado
-                </p>
-                <p
-                  className={`mt-1 font-mono text-lg font-semibold ${
-                    newStatus === "CUADRA"
-                      ? "text-emerald-300"
-                      : newStatus === "FALTANTE"
-                        ? "text-rose-300"
-                        : "text-amber-300"
-                  }`}
-                >
-                  {formatMXN(newBalance)}
-                </p>
-                <p className="text-[10px] text-slate-500">
-                  {receiptBalanceStatusLabel(newStatus)}
-                </p>
-              </div>
+              <p
+                className={`mt-1 font-mono text-lg font-semibold ${
+                  diffStatus === "EVEN"
+                    ? "text-emerald-300"
+                    : diffStatus === "SHORTAGE"
+                      ? "text-rose-300"
+                      : "text-amber-300"
+                }`}
+              >
+                {formatSignedMXN(diff)}
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Se compara solo contra el esperado de este periodo. No se
+                arrastra a la siguiente recepción.
+              </p>
             </div>
 
             {needsDifferenceConfirmation && (

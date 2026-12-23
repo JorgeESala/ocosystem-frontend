@@ -118,6 +118,14 @@ export interface OmittedNoBreakdownReceipt {
   receivedTotal: number;
 }
 
+export interface ReceivedMoneyRangeDifferences {
+  shortageTotal: number;
+  shortageCount: number;
+  surplusTotal: number;
+  surplusCount: number;
+  balancedCount: number;
+}
+
 export interface ReceivedMoneyReport {
   from: string;
   to: string;
@@ -129,6 +137,7 @@ export interface ReceivedMoneyReport {
   omittedNoBreakdownReceipts: number;
   omittedNoBreakdownTotal: number;
   omittedReceipts?: OmittedNoBreakdownReceipt[];
+  rangeDifferences?: ReceivedMoneyRangeDifferences;
 }
 
 export interface CashReceiptPreview {

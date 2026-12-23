@@ -38,6 +38,7 @@ import {
   useCashReceiptSettings,
   useCashReceiptsList,
   usePendingCashReceipts,
+  useReceivedMoneyReport,
 } from "../api/cashReceipts.queries";
 import type {
   CashReceipt,
@@ -46,15 +47,12 @@ import type {
   PendingCashReceipts,
   PendingDay,
 } from "../types";
-import {
-  formatSignedMXN,
-  receiptBalanceStatusLabel,
-  balanceStatus,
-} from "../utils/cashReceiptMath";
+import { formatSignedMXN } from "../utils/cashReceiptMath";
 import CashReceiptDetailModal from "../components/CashReceiptDetailModal";
 import CashReceiptSettingsModal from "../components/CashReceiptSettingsModal";
 import RegisterCashReceiptModal from "../components/RegisterCashReceiptModal";
 import ExpectedByUnitCard from "../components/ExpectedByUnitCard";
+import ReceivedMoneyRangeDifferences from "../components/ReceivedMoneyRangeDifferences";
 import ReceivedMoneyReportSection from "../components/ReceivedMoneyReportSection";
 import { defaultReceivedMoneyRange } from "../utils/receivedMoneyReport";
 import {
@@ -79,18 +77,6 @@ const defaultExpectedRange = () => {
   return { start, end };
 };
 
-const pendingStatusExplanation = (
-  status: ReturnType<typeof balanceStatus>,
-): string => {
-  if (status === "FALTANTE") {
-    return "Falta dinero por recibir. Revisa los días sin recepción y las diferencias de recepciones anteriores.";
-  }
-  if (status === "SOBRANTE") {
-    return "Se recibió más dinero del esperado. La diferencia queda como saldo para la siguiente recepción.";
-  }
-  return "No hay diferencia pendiente para esta sucursal.";
-};
-
 const PendingSummary = ({
   pending,
   hasPending,
@@ -99,45 +85,39 @@ const PendingSummary = ({
   hasPending: boolean;
 }) => {
   const missingDays = pending?.totalMissingReportDays ?? 0;
+  const pendingDays =
+    pending?.branches.reduce(
+      (total, branch) => total + branch.pendingDayCount,
+      0,
+    ) ?? 0;
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
       <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
         <div>
           <p className="text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase">
-            Total pendiente
+            Por recibir
           </p>
           <p
             className={`mt-1 font-mono text-xl font-semibold ${
               hasPending ? "text-amber-200" : "text-white"
             }`}
           >
-            {formatMXN(pending?.totalPending ?? 0)}
+            {formatMXN(pending?.totalExpectedPending ?? 0)}
           </p>
           <p className="text-[11px] text-slate-400">
-            Saldo al {pending?.asOf ? formatHumanDate(pending.asOf) : "ayer"}
+            Esperado de días sin recepción
           </p>
         </div>
         <div className="hidden h-12 w-px bg-slate-800 sm:block" />
         <div>
           <p className="text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase">
-            Pendiente por días
+            Días pendientes
           </p>
           <p className="mt-1 font-mono text-base font-semibold text-slate-100">
-            {formatMXN(pending?.totalExpectedPending ?? 0)}
+            {pendingDays}
           </p>
           <p className="text-[11px] text-slate-400">
             Días sin recepción registrada
-          </p>
-        </div>
-        <div>
-          <p className="text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase">
-            Saldo anterior
-          </p>
-          <p className="mt-1 font-mono text-base font-semibold text-slate-100">
-            {formatMXN(pending?.totalPreviousBalance ?? 0)}
-          </p>
-          <p className="text-[11px] text-slate-400">
-            Diferencias de recepciones anteriores
           </p>
         </div>
         <div>
@@ -156,9 +136,6 @@ const PendingSummary = ({
           </p>
         </div>
       </div>
-      <p className="mt-3 text-[11px] text-slate-400">
-        Total pendiente = pendiente por días + saldo anterior.
-      </p>
     </section>
   );
 };
@@ -291,6 +268,13 @@ export default function BranchCashReceiptsPage() {
 
   const receivedFrom = toLocalDateString(receivedDates.start);
   const receivedTo = toLocalDateString(receivedDates.end);
+  const receivedReportQuery = useReceivedMoneyReport(
+    effectiveBranchIds,
+    receivedFrom,
+    receivedTo,
+    excludeChicken,
+    tab === "receipts",
+  );
 
   const historyQuery = useCashReceiptsList(
     {
@@ -357,7 +341,7 @@ export default function BranchCashReceiptsPage() {
     [pending?.branches, activeBranchIds],
   );
   const hasPending = pendingBranches.some(
-    (branch) => branch.pendingDayCount > 0 || branch.previousBalance !== 0,
+    (branch) => branch.pendingDayCount > 0,
   );
 
   const handleExpectedFromChange = (date: Date | null) => {
@@ -525,7 +509,7 @@ export default function BranchCashReceiptsPage() {
                           Días pendientes
                         </TableHeadCell>
                         <TableHeadCell className={pageHeadCellClass}>
-                          Total pendiente
+                          Por recibir
                         </TableHeadCell>
                         <TableHeadCell className={pageHeadCellClass}>
                           Última recepción
@@ -546,7 +530,6 @@ export default function BranchCashReceiptsPage() {
                       )}
                       {pendingBranches.map((branch) => {
                         const expanded = expandedBranchId === branch.branchId;
-                        const status = balanceStatus(branch.totalPending);
                         return (
                           <Fragment key={branch.branchId}>
                             <TableRow
@@ -603,19 +586,8 @@ export default function BranchCashReceiptsPage() {
                                   </span>
                                 )}
                               </TableCell>
-                              <TableCell
-                                className={`font-mono font-semibold ${
-                                  status === "CUADRA"
-                                    ? "text-emerald-300"
-                                    : status === "FALTANTE"
-                                      ? "text-rose-300"
-                                      : "text-amber-300"
-                                }`}
-                              >
-                                {formatMXN(branch.totalPending)}
-                                <span className="ml-1 text-[10px] uppercase">
-                                  {receiptBalanceStatusLabel(status)}
-                                </span>
+                              <TableCell className="font-mono font-semibold text-slate-100">
+                                {formatMXN(branch.expectedPending)}
                               </TableCell>
                               <TableCell className="text-slate-300">
                                 {branch.lastReceivedDate ? (
@@ -642,10 +614,7 @@ export default function BranchCashReceiptsPage() {
                                 <Button
                                   size="xs"
                                   onClick={() => openRegister(branch)}
-                                  disabled={
-                                    branch.pendingDayCount === 0 &&
-                                    branch.previousBalance === 0
-                                  }
+                                  disabled={branch.pendingDayCount === 0}
                                 >
                                   Registrar
                                 </Button>
@@ -672,17 +641,10 @@ export default function BranchCashReceiptsPage() {
                                           {formatMXN(branch.expectedPending)}
                                         </strong>
                                       </span>
-                                      <span>
-                                        <span className="text-slate-400">
-                                          Saldo anterior:
-                                        </span>{" "}
-                                        <strong className="font-mono text-slate-100">
-                                          {formatMXN(branch.previousBalance)}
-                                        </strong>
-                                      </span>
                                     </div>
                                     <p className="text-xs text-slate-300">
-                                      {pendingStatusExplanation(status)}
+                                      Solo se muestran los días que aún no
+                                      tienen una recepción registrada.
                                     </p>
                                     <PendingDayRows days={branch.days} />
                                   </div>
@@ -703,6 +665,8 @@ export default function BranchCashReceiptsPage() {
 
       {tab === "receipts" && (
         <div className="space-y-4">
+          <ReceivedMoneyRangeDifferences report={receivedReportQuery.data} />
+
           <div
             className="flex flex-wrap gap-2"
             role="group"
@@ -728,6 +692,7 @@ export default function BranchCashReceiptsPage() {
 
           {receiptsView === "summary" && (
             <ReceivedMoneyReportSection
+              reportQuery={receivedReportQuery}
               branchIds={effectiveBranchIds}
               branchesLoading={branchesLoading}
               dates={receivedDates}
@@ -810,9 +775,6 @@ export default function BranchCashReceiptsPage() {
                           Diferencia
                         </TableHeadCell>
                         <TableHeadCell className={pageHeadCellClass}>
-                          Saldo
-                        </TableHeadCell>
-                        <TableHeadCell className={pageHeadCellClass}>
                           Estado
                         </TableHeadCell>
                       </TableRow>
@@ -821,7 +783,7 @@ export default function BranchCashReceiptsPage() {
                       {(historyQuery.data ?? []).length === 0 && (
                         <TableRow>
                           <TableCell
-                            colSpan={8}
+                            colSpan={7}
                             className="text-center text-slate-400"
                           >
                             No hay recepciones en el rango seleccionado.
@@ -865,9 +827,6 @@ export default function BranchCashReceiptsPage() {
                           <TableCell className="font-mono">
                             {formatSignedMXN(receipt.difference)}
                           </TableCell>
-                          <TableCell className="font-mono">
-                            {formatMXN(receipt.balanceAfter)}
-                          </TableCell>
                           <TableCell>
                             <ReceiptStatusBadge status={receipt.status} />
                           </TableCell>
@@ -894,6 +853,7 @@ export default function BranchCashReceiptsPage() {
           setToast("Recepción registrada.");
           void pendingQuery.refetch();
           void historyQuery.refetch();
+          void receivedReportQuery.refetch();
         }}
       />
 
@@ -905,6 +865,7 @@ export default function BranchCashReceiptsPage() {
           setToast("Recepción anulada.");
           void pendingQuery.refetch();
           void historyQuery.refetch();
+          void receivedReportQuery.refetch();
         }}
       />
 
