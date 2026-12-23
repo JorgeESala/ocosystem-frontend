@@ -32,6 +32,10 @@ export function useAssistant() {
     [],
   );
 
+  const stop = useCallback(() => {
+    controllerRef.current?.abort();
+  }, []);
+
   const refreshConversations = useCallback(async () => {
     try {
       const data = await listConversations();
@@ -130,7 +134,20 @@ export function useAssistant() {
                 activeIdRef.current = payload.conversationId;
                 setActiveConversationId(payload.conversationId);
               }
-              void refreshConversations();
+              setMessages((prev) =>
+                prev.map((message) =>
+                  message.pending
+                    ? {
+                        ...message,
+                        pending: false,
+                        content:
+                          message.content ||
+                          "No se recibió respuesta del asistente.",
+                        error: !message.content,
+                      }
+                    : message,
+                ),
+              );
             }
           },
         });
@@ -167,6 +184,9 @@ export function useAssistant() {
         }
         setStatus(null);
         setSending(false);
+        // Refresh even after aborts or incomplete streams: the backend may
+        // have persisted the answer before the stream was interrupted.
+        void refreshConversations();
       }
     },
     [refreshConversations, sending],
@@ -183,5 +203,6 @@ export function useAssistant() {
     startNew,
     selectConversation,
     send,
+    stop,
   };
 }

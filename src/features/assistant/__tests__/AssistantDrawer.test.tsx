@@ -169,6 +169,102 @@ describe("AssistantDrawer", () => {
     expect(
       await screen.findByText("No se recibió respuesta del asistente."),
     ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockedListConversations).toHaveBeenCalledTimes(2),
+    );
+  });
+
+  it("does not submit with Shift+Enter and keeps the newline", async () => {
+    const user = userEvent.setup();
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    const input = screen.getByLabelText("Escribe tu pregunta");
+    await user.type(input, "Hola{Shift>}{Enter}{/Shift}mundo");
+
+    expect(mockedStreamChat).not.toHaveBeenCalled();
+    expect(input).toHaveValue("Hola\nmundo");
+  });
+
+  it("aborts the stream when clicking Detener", async () => {
+    const user = userEvent.setup();
+    mockedStreamChat.mockImplementation(
+      ({ signal }) =>
+        new Promise<void>((resolve) => {
+          signal?.addEventListener("abort", () => resolve());
+        }),
+    );
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Hola");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    const stopButton = await screen.findByRole("button", {
+      name: "Detener",
+    });
+    await user.click(stopButton);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Detener" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByText("No se recibió respuesta del asistente."),
+    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockedListConversations).toHaveBeenCalledTimes(2),
+    );
+  });
+
+  it("aborting mid-stream does not leak an error into the selected conversation", async () => {
+    const user = userEvent.setup();
+    mockedListConversations.mockResolvedValue([
+      { id: 5, title: "Ventas", updatedAt: "2026-12-23T10:00:00-05:00" },
+    ]);
+    mockedListMessages.mockResolvedValue([
+      { id: 2, role: "ASSISTANT", content: "Respuesta previa", createdAt: "y" },
+    ]);
+    mockedStreamChat.mockImplementation(
+      ({ signal }) =>
+        new Promise<void>((resolve) => {
+          signal?.addEventListener("abort", () => resolve());
+        }),
+    );
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Conversación")).toBeInTheDocument(),
+    );
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Hola");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    await user.selectOptions(screen.getByLabelText("Conversación"), "5");
+
+    expect(await screen.findByText("Respuesta previa")).toBeInTheDocument();
+    expect(
+      screen.queryByText("No se recibió respuesta del asistente."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders assistant content as plain text (no HTML injection)", async () => {
+    const user = userEvent.setup();
+    const dangerous = '<img src=x onerror="alert(1)">';
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({
+        event: "message",
+        data: JSON.stringify({ content: dangerous }),
+      });
+    });
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Hola");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(await screen.findByText(dangerous)).toBeInTheDocument();
+    expect(document.querySelector("img")).toBeNull();
   });
 
   it("shows an error when the selected conversation cannot be loaded", async () => {

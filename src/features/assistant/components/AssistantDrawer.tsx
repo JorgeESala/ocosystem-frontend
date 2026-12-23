@@ -18,6 +18,7 @@ export default function AssistantDrawer() {
     startNew,
     selectConversation,
     send,
+    stop,
   } = useAssistant();
 
   useEffect(() => {
@@ -37,6 +38,7 @@ export default function AssistantDrawer() {
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       void handleSend();
@@ -95,6 +97,7 @@ export default function AssistantDrawer() {
             </select>
           </div>
           <div
+            aria-live="polite"
             className="flex-1 space-y-3 overflow-y-auto rounded-lg bg-slate-900/60 p-3"
             style={{ minHeight: "12rem", maxHeight: "calc(100vh - 19rem)" }}
           >
@@ -138,7 +141,9 @@ export default function AssistantDrawer() {
               </div>
             ))}
             {sending && status && (
-              <p className="text-xs text-gray-400 italic">{status}</p>
+              <p aria-live="polite" className="text-xs text-gray-400 italic">
+                {status}
+              </p>
             )}
             <div ref={bottomRef} />
           </div>
@@ -170,6 +175,15 @@ export default function AssistantDrawer() {
               <HiPaperAirplane className="h-4 w-4" />
               Enviar
             </button>
+            {sending && (
+              <button
+                type="button"
+                onClick={stop}
+                className="flex h-10 items-center rounded-lg border border-slate-500 px-3 text-sm font-medium text-gray-200 hover:bg-slate-700"
+              >
+                Detener
+              </button>
+            )}
           </form>
           <p className="text-[11px] text-gray-500">
             Solo consultas de lectura · Solo administradores

@@ -53,6 +53,10 @@ export async function streamChat({
     openWhenHidden: true,
     onopen: async (response) => {
       if (response.ok) return;
+      if (response.status === 401) {
+        window.dispatchEvent(new Event("unauthorized"));
+        throw new Error("Tu sesión expiró. Inicia sesión de nuevo.");
+      }
       if (response.status === 403) {
         throw new Error("Solo administradores pueden usar el asistente.");
       }

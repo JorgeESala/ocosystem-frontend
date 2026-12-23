@@ -116,6 +116,30 @@ describe("assistant.api", () => {
     ).rejects.toThrow("Solo administradores pueden usar el asistente.");
   });
 
+  it("rejects with a clear message when the server returns 400", async () => {
+    mockedFetchEventSource.mockImplementation(async (_url, options) => {
+      await options?.onopen?.({ ok: false, status: 400 } as Response);
+    });
+
+    await expect(
+      streamChat({ message: "Hola", onEvent: vi.fn() }),
+    ).rejects.toThrow("El mensaje no es válido.");
+  });
+
+  it("triggers the logout flow and rejects with a clear message on 401", async () => {
+    const listener = vi.fn();
+    window.addEventListener("unauthorized", listener);
+    mockedFetchEventSource.mockImplementation(async (_url, options) => {
+      await options?.onopen?.({ ok: false, status: 401 } as Response);
+    });
+
+    await expect(
+      streamChat({ message: "Hola", onEvent: vi.fn() }),
+    ).rejects.toThrow("Tu sesión expiró");
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener("unauthorized", listener);
+  });
+
   it("propagates stream errors without retrying", async () => {
     mockedFetchEventSource.mockImplementation(async (_url, options) => {
       const thrown = new Error("Error de red");
