@@ -6,7 +6,7 @@ import { useAssistant } from "../api/useAssistant";
 export default function AssistantDrawer() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const {
     conversations,
     activeConversationId,
@@ -26,7 +26,10 @@ export default function AssistantDrawer() {
   }, [open, refreshConversations]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView?.({ behavior: "smooth" });
+    const container = messagesRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
   }, [messages, status]);
 
   const handleSend = async (event?: React.FormEvent) => {
@@ -70,9 +73,12 @@ export default function AssistantDrawer() {
         open={open}
         onClose={() => setOpen(false)}
         position="right"
-        className="w-full max-w-md"
+        className="w-full max-w-md bg-gray-900 text-gray-100"
       >
-        <DrawerHeader title="Asistente OCOSYSTEM" />
+        <DrawerHeader
+          title="Asistente OCOSYSTEM"
+          className="[&_h5]:text-gray-100"
+        />
         <DrawerItems className="flex h-full flex-col gap-3">
           <div className="flex items-center gap-2">
             <button
@@ -97,8 +103,9 @@ export default function AssistantDrawer() {
             </select>
           </div>
           <div
+            ref={messagesRef}
             aria-live="polite"
-            className="flex-1 space-y-3 overflow-y-auto rounded-lg bg-slate-900/60 p-3"
+            className="flex-1 space-y-3 overflow-y-auto rounded-lg bg-gray-800/60 p-3"
             style={{ minHeight: "12rem", maxHeight: "calc(100vh - 19rem)" }}
           >
             {messages.length === 0 && (
@@ -143,7 +150,6 @@ export default function AssistantDrawer() {
             {sending && status && (
               <p className="text-xs text-gray-400 italic">{status}</p>
             )}
-            <div ref={bottomRef} />
           </div>
           {error && (
             <p
@@ -183,7 +189,7 @@ export default function AssistantDrawer() {
               </button>
             )}
           </form>
-          <p className="text-[11px] text-gray-500">
+          <p className="text-[11px] text-gray-400">
             Solo consultas de lectura · Solo administradores
           </p>
         </DrawerItems>
