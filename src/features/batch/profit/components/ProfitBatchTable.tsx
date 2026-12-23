@@ -299,44 +299,93 @@ const ProfitCalculation: React.FC<{
   </>
 );
 
+const formatWeekRange = (start: string | null, end: string | null) =>
+  start && end
+    ? `${formatHumanDate(start, "short")} – ${formatHumanDate(end, "short")}`
+    : "sin semana";
+
+const OperatingRateFallbackNote: React.FC<{
+  row: GrossProfitBatchDetail;
+}> = ({ row }) => {
+  const previousWeek = formatWeekRange(
+    row.previousWeekStart,
+    row.previousWeekEnd,
+  );
+  if (row.operatingRateSource === "EARLIER_WEEK") {
+    return (
+      <div
+        data-testid={`operating-cost-fallback-note-${row.batchId}`}
+        className="rounded border border-amber-700 bg-amber-950/60 p-2 text-amber-200"
+      >
+        <p>
+          La semana anterior a la entrada ({previousWeek}) no tuvo ventas
+          reales. Para no dejar el costo en cero, se usó la semana con ventas
+          más cercana hacia atrás:{" "}
+          <strong>{formatWeekRange(row.rateWeekStart, row.rateWeekEnd)}</strong>
+          . Se aplica la misma fórmula con la nómina y el combustible de esa
+          semana.
+        </p>
+      </div>
+    );
+  }
+  if (row.operatingRateSource === "NONE") {
+    return (
+      <div
+        data-testid={`operating-cost-fallback-note-${row.batchId}`}
+        className="rounded border border-amber-700 bg-amber-950/60 p-2 text-amber-200"
+      >
+        <p>
+          La semana anterior a la entrada ({previousWeek}) y las 7 semanas
+          previas no tuvieron ventas reales; el costo de operación de esta
+          remesa es {formatMXN(row.operatingCost)}.
+        </p>
+      </div>
+    );
+  }
+  return null;
+};
+
 const OperatingCostCalculation: React.FC<{
-  report: GrossProfitReport;
-  sales: number;
-  operatingCost: number;
-}> = ({ report, sales, operatingCost }) => {
-  const periodLabel = `${formatHumanDate(report.previousPeriodStart, "short")} – ${formatHumanDate(report.previousPeriodEnd, "short")}`;
+  row: GrossProfitBatchDetail;
+}> = ({ row }) => {
+  const previousWeek = formatWeekRange(
+    row.previousWeekStart,
+    row.previousWeekEnd,
+  );
+  const usedWeek = formatWeekRange(row.rateWeekStart, row.rateWeekEnd);
+  const usesEarlierWeek = row.operatingRateSource === "EARLIER_WEEK";
+  const hasNoSales = row.operatingRateSource === "NONE";
   return (
     <>
-      <p className="mt-1 font-semibold text-gray-400">
-        Periodo anterior: {periodLabel}
-      </p>
-      <p>Nómina periodo anterior: {formatMXN(report.previousPeriodPayroll)}</p>
-      <p>
-        Combustible periodo anterior: {formatMXN(report.previousPeriodFuel)}
-      </p>
-      <p>
-        Ventas reales periodo anterior:{" "}
-        {formatMXN(report.previousPeriodRealSales)}
-      </p>
-      {report.previousPeriodRealSales > 0 ? (
+      {!usesEarlierWeek && !hasNoSales ? (
+        <p>
+          Se usa la nómina más el combustible de la semana calendario anterior
+          (lun–dom) a la semana de entrada de la remesa, aplicado a sus ventas
+          reales.
+        </p>
+      ) : null}
+      <OperatingRateFallbackNote row={row} />
+      {!hasNoSales ? (
         <>
+          <p className="mt-1 font-semibold text-gray-400">
+            {usesEarlierWeek
+              ? `Semana usada: ${usedWeek}`
+              : `Semana anterior: ${previousWeek}`}
+          </p>
+          <p>Nómina: {formatMXN(row.rateWeekPayroll)}</p>
+          <p>Combustible: {formatMXN(row.rateWeekFuel)}</p>
+          <p>Ventas reales de la semana: {formatMXN(row.rateWeekRealSales)}</p>
           <FormulaLine>
-            ({formatMXN(report.previousPeriodPayroll)} +{" "}
-            {formatMXN(report.previousPeriodFuel)}) ÷{" "}
-            {formatMXN(report.previousPeriodRealSales)} ={" "}
-            {formatPercent(report.operatingRate)}
+            ({formatMXN(row.rateWeekPayroll)} + {formatMXN(row.rateWeekFuel)}) ÷{" "}
+            {formatMXN(row.rateWeekRealSales)} ={" "}
+            {formatPercent(row.operatingRate)}
           </FormulaLine>
           <FormulaLine>
-            {formatPercent(report.operatingRate)} × {formatMXN(sales)} ={" "}
-            {formatMXN(operatingCost)}
+            {formatPercent(row.operatingRate)} × {formatMXN(row.realSales)} ={" "}
+            {formatMXN(row.operatingCost)}
           </FormulaLine>
         </>
-      ) : (
-        <FormulaLine>
-          El periodo anterior no tuvo ventas reales; el costo de operación es{" "}
-          {formatMXN(operatingCost)}.
-        </FormulaLine>
-      )}
+      ) : null}
     </>
   );
 };
@@ -462,15 +511,19 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                 tooltipDesc={
                   <>
                     <p>
-                      Porcentaje que representan la nómina más el combustible
-                      del periodo anterior entre las ventas reales de ese
-                      periodo, aplicado a las ventas reales de esta remesa.
+                      Porcentaje que representan la nómina más el combustible de
+                      la semana calendario anterior (lun–dom) a la entrada de la
+                      remesa, aplicado a las ventas reales de la remesa.
                     </p>
-                    <OperatingCostCalculation
-                      report={report}
-                      sales={first.realSales}
-                      operatingCost={first.operatingCost}
-                    />
+                    <p className="mt-1">
+                      Si esa semana no tuvo ventas reales, se usa la semana
+                      anterior con ventas más cercana hacia atrás (hasta 8
+                      semanas) y se explica en el detalle.
+                    </p>
+                    <p className="mt-1 font-semibold text-gray-400">
+                      Ejemplo real (remesa #{first.batchId}):
+                    </p>
+                    <OperatingCostCalculation row={first} />
                   </>
                 }
               />
@@ -615,16 +668,23 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                     <CellTooltip
                       testId={`operating-cost-info-${row.batchId}`}
                       title="Cálculo del costo de operación"
-                      content={
-                        <OperatingCostCalculation
-                          report={report}
-                          sales={row.realSales}
-                          operatingCost={row.operatingCost}
-                        />
-                      }
+                      content={<OperatingCostCalculation row={row} />}
                     >
-                      <span className="text-amber-300">
+                      <span className="inline-flex items-center justify-end gap-0.5 text-amber-300">
                         {formatMXN(row.operatingCost)}
+                        {row.operatingRateSource !== "PREVIOUS_WEEK" ? (
+                          <span
+                            data-testid={`operating-cost-fallback-marker-${row.batchId}`}
+                            aria-label={
+                              row.operatingRateSource === "EARLIER_WEEK"
+                                ? "Se usó una semana anterior por falta de ventas"
+                                : "Sin ventas reales en las semanas de referencia"
+                            }
+                            className="inline-flex h-4 min-w-4 items-center justify-center rounded border border-amber-500/70 bg-amber-900/60 px-1 text-[10px] leading-none font-bold text-amber-200"
+                          >
+                            *
+                          </span>
+                        ) : null}
                       </span>
                     </CellTooltip>
                   </TableCell>

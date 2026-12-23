@@ -1,7 +1,6 @@
 import React from "react";
 import { HiInformationCircle } from "react-icons/hi";
 import { formatMXN } from "@/utils/moneyNumbers";
-import { formatHumanDate } from "@/utils/date.utils";
 import type { GrossProfitReport } from "../types";
 import { formatPercent } from "../utils/profitFormat";
 import { getMermaShare } from "../utils/profitFormulas";
@@ -58,7 +57,12 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
     report.totalProfitOrLoss >= 0 ? "border-emerald-800" : "border-rose-800";
   const profitBg =
     report.totalProfitOrLoss >= 0 ? "bg-emerald-900/50" : "bg-rose-900/50";
-  const periodLabel = `${formatHumanDate(report.previousPeriodStart, "short")} – ${formatHumanDate(report.previousPeriodEnd, "short")}`;
+  const fallbackBatches = report.batchDetails.filter(
+    (row) => row.operatingRateSource === "EARLIER_WEEK",
+  );
+  const noRateBatches = report.batchDetails.filter(
+    (row) => row.operatingRateSource === "NONE",
+  );
   const totalRegisteredSales = report.batchDetails.reduce(
     (sum, row) => sum + row.realSales + row.allySalesAmount,
     0,
@@ -207,39 +211,51 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
         tooltipDesc={
           <>
             <p>
-              Porcentaje de nómina más combustible del periodo anterior sobre
-              sus ventas reales, aplicado a las ventas reales de las remesas del
-              rango.
+              Cada remesa usa el porcentaje de nómina más combustible de la
+              semana calendario anterior (lun–dom) a su fecha de entrada,
+              aplicado a sus ventas reales. Este total es la suma del costo de
+              operación de todas las remesas del rango.
+            </p>
+            <p className="mt-1">
+              Si la semana anterior de una remesa no tuvo ventas reales, se usa
+              la semana con ventas más cercana hacia atrás (hasta 8 semanas) y
+              se marca con un * en la tabla.
             </p>
             <p className="mt-1 font-semibold text-gray-400">
-              Periodo anterior: {periodLabel}
+              Fórmula por remesa:
             </p>
-            <p>Nómina: {formatMXN(report.previousPeriodPayroll)}</p>
-            <p>Combustible: {formatMXN(report.previousPeriodFuel)}</p>
-            <p>
-              Ventas reales periodo anterior:{" "}
-              {formatMXN(report.previousPeriodRealSales)}
-            </p>
-            {report.previousPeriodRealSales > 0 ? (
-              <>
-                <FormulaLine>
-                  ({formatMXN(report.previousPeriodPayroll)} +{" "}
-                  {formatMXN(report.previousPeriodFuel)}) ÷{" "}
-                  {formatMXN(report.previousPeriodRealSales)} ={" "}
-                  {formatPercent(report.operatingRate)}
-                </FormulaLine>
-                <FormulaLine>
-                  {formatPercent(report.operatingRate)} ×{" "}
-                  {formatMXN(report.totalSales)} ={" "}
-                  {formatMXN(report.totalOperatingCost)}
-                </FormulaLine>
-              </>
-            ) : (
-              <FormulaLine>
-                El periodo anterior no tuvo ventas reales; el costo de operación
-                es {formatMXN(report.totalOperatingCost)}.
-              </FormulaLine>
-            )}
+            <FormulaLine>
+              Nómina + Combustible de la semana ÷ Ventas reales de la semana = %
+              de la remesa
+            </FormulaLine>
+            <FormulaLine>
+              % de la remesa × Ventas reales de la remesa = Costo de operación
+              de la remesa
+            </FormulaLine>
+            <FormulaLine>
+              Suma de costo de operación de {report.batchDetails.length}{" "}
+              {report.batchDetails.length === 1 ? "remesa" : "remesas"} ={" "}
+              {formatMXN(report.totalOperatingCost)}
+            </FormulaLine>
+            {fallbackBatches.length > 0 ? (
+              <p className="text-amber-300">
+                {fallbackBatches.length === 1
+                  ? "1 remesa usó"
+                  : `${fallbackBatches.length} remesas usaron`}{" "}
+                una semana anterior por falta de ventas reales:{" "}
+                {fallbackBatches.map((row) => `#${row.batchId}`).join(", ")}.
+              </p>
+            ) : null}
+            {noRateBatches.length > 0 ? (
+              <p className="text-amber-300">
+                {noRateBatches.length === 1
+                  ? "1 remesa no tuvo"
+                  : `${noRateBatches.length} remesas no tuvieron`}{" "}
+                ventas reales en la semana anterior ni en las 7 previas:{" "}
+                {noRateBatches.map((row) => `#${row.batchId}`).join(", ")}. Su
+                costo de operación es {formatMXN(0)}.
+              </p>
+            ) : null}
           </>
         }
       />

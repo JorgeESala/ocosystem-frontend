@@ -151,13 +151,17 @@ describe("ProfitBatchTable", () => {
     expect(allyInfo.getByTitle("Piezas")).toHaveTextContent("20");
   });
 
-  it("muestra la fórmula completa del costo de operación con los valores reales usados", () => {
+  it("muestra la fórmula completa del costo de operación con la semana anterior a la entrada y los valores reales usados", () => {
     render(<ProfitBatchTable report={eggGrossProfitReport} unitType="EGG" />);
 
     const header = openTooltip("header-costo-operacion");
     expect(
       header.getByText("Costo de operación de la remesa"),
     ).toBeInTheDocument();
+    expect(
+      header.getByText(/semana calendario anterior \(lun–dom\) a la entrada/),
+    ).toBeInTheDocument();
+    expect(header.getByText(/hasta 8 semanas/)).toBeInTheDocument();
     fireEvent.mouseLeave(screen.getByTestId("header-costo-operacion-trigger"));
 
     const operatingInfo = openTooltip("operating-cost-info-68");
@@ -165,13 +169,19 @@ describe("ProfitBatchTable", () => {
       operatingInfo.getByText("Cálculo del costo de operación"),
     ).toBeInTheDocument();
     expect(
-      operatingInfo.getByText(/Nómina periodo anterior:/),
+      operatingInfo.getByText(
+        /Se usa la nómina más el combustible de la semana calendario anterior/,
+      ),
     ).toBeInTheDocument();
     expect(
-      operatingInfo.getByText(/Combustible periodo anterior:/),
+      operatingInfo.getByText(
+        `Semana anterior: ${formatHumanDate("2026-11-30", "short")} – ${formatHumanDate("2026-12-06", "short")}`,
+      ),
     ).toBeInTheDocument();
+    expect(operatingInfo.getByText(/^Nómina:/)).toBeInTheDocument();
+    expect(operatingInfo.getByText(/^Combustible:/)).toBeInTheDocument();
     expect(
-      operatingInfo.getByText(/Ventas reales periodo anterior:/),
+      operatingInfo.getByText(/^Ventas reales de la semana:/),
     ).toBeInTheDocument();
     expect(
       operatingInfo.getByText(
@@ -181,6 +191,111 @@ describe("ProfitBatchTable", () => {
     expect(
       operatingInfo.getByText(`20.00% × ${formatMXN(900)} = ${formatMXN(180)}`),
     ).toBeInTheDocument();
+    expect(
+      operatingInfo.queryByTestId("operating-cost-fallback-note-68"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("operating-cost-fallback-marker-68"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("explica y marca cuando la semana anterior no tuvo ventas y se usó una semana anterior más cercana", () => {
+    const fallbackRow = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 96,
+      previousWeekStart: "2026-11-30",
+      previousWeekEnd: "2026-12-06",
+      rateWeekStart: "2026-11-23",
+      rateWeekEnd: "2026-11-29",
+      rateWeekPayroll: 6000,
+      rateWeekFuel: 3000,
+      rateWeekRealSales: 30000,
+      operatingRate: 0.3,
+      operatingCost: 270,
+      totalCost: 630,
+      profitOrLoss: 270,
+      operatingRateSource: "EARLIER_WEEK" as const,
+    };
+    render(
+      <ProfitBatchTable
+        report={{
+          ...eggGrossProfitReport,
+          totalOperatingCost: 270,
+          totalProfitOrLoss: 270,
+          batchDetails: [fallbackRow],
+        }}
+        unitType="EGG"
+      />,
+    );
+
+    const marker = screen.getByTestId("operating-cost-fallback-marker-96");
+    expect(marker).toHaveTextContent("*");
+    expect(marker).toHaveAttribute(
+      "aria-label",
+      "Se usó una semana anterior por falta de ventas",
+    );
+
+    const operatingInfo = openTooltip("operating-cost-info-96");
+    const previousWeek = `${formatHumanDate("2026-11-30", "short")} – ${formatHumanDate("2026-12-06", "short")}`;
+    const usedWeek = `${formatHumanDate("2026-11-23", "short")} – ${formatHumanDate("2026-11-29", "short")}`;
+    const note = operatingInfo.getByTestId("operating-cost-fallback-note-96");
+    expect(note.textContent).toContain(
+      `La semana anterior a la entrada (${previousWeek}) no tuvo ventas reales. Para no dejar el costo en cero, se usó la semana con ventas más cercana hacia atrás: ${usedWeek}. Se aplica la misma fórmula con la nómina y el combustible de esa semana.`,
+    );
+    expect(
+      operatingInfo.getByText(`Semana usada: ${usedWeek}`),
+    ).toBeInTheDocument();
+    expect(
+      operatingInfo.getByText(
+        `(${formatMXN(6000)} + ${formatMXN(3000)}) ÷ ${formatMXN(30000)} = 30.00%`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      operatingInfo.getByText(`30.00% × ${formatMXN(900)} = ${formatMXN(270)}`),
+    ).toBeInTheDocument();
+  });
+
+  it("explica y marca cuando no hubo ventas reales en la semana anterior ni en las 7 previas", () => {
+    const noRateRow = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 97,
+      rateWeekStart: null,
+      rateWeekEnd: null,
+      rateWeekPayroll: 0,
+      rateWeekFuel: 0,
+      rateWeekRealSales: 0,
+      operatingRate: 0,
+      operatingCost: 0,
+      totalCost: 360,
+      profitOrLoss: 360,
+      operatingRateSource: "NONE" as const,
+    };
+    render(
+      <ProfitBatchTable
+        report={{
+          ...eggGrossProfitReport,
+          totalOperatingCost: 0,
+          totalProfitOrLoss: 360,
+          batchDetails: [noRateRow],
+        }}
+        unitType="EGG"
+      />,
+    );
+
+    const marker = screen.getByTestId("operating-cost-fallback-marker-97");
+    expect(marker).toHaveTextContent("*");
+    expect(marker).toHaveAttribute(
+      "aria-label",
+      "Sin ventas reales en las semanas de referencia",
+    );
+
+    const operatingInfo = openTooltip("operating-cost-info-97");
+    const previousWeek = `${formatHumanDate("2026-11-30", "short")} – ${formatHumanDate("2026-12-06", "short")}`;
+    const note = operatingInfo.getByTestId("operating-cost-fallback-note-97");
+    expect(note.textContent).toContain(
+      `La semana anterior a la entrada (${previousWeek}) y las 7 semanas previas no tuvieron ventas reales; el costo de operación de esta remesa es ${formatMXN(0)}.`,
+    );
+    expect(screen.queryByText(/÷ \$0\.00/)).not.toBeInTheDocument();
   });
 
   it("muestra las fórmulas reales de merma, inventario, costo total y utilidad", () => {
@@ -374,37 +489,6 @@ describe("ProfitBatchTable", () => {
     expect(
       merma.getByText(`${formatMXN(1100)} × 12.50% = ${formatMXN(137.5)}`),
     ).toBeInTheDocument();
-  });
-
-  it("explica cuando el periodo anterior no tuvo ventas reales sin dividir entre cero", () => {
-    render(
-      <ProfitBatchTable
-        report={{
-          ...eggGrossProfitReport,
-          previousPeriodRealSales: 0,
-          operatingRate: 0,
-          totalOperatingCost: 0,
-          totalProfitOrLoss: 360,
-          batchDetails: [
-            {
-              ...eggGrossProfitReport.batchDetails[0],
-              operatingCost: 0,
-              totalCost: 360,
-              profitOrLoss: 360,
-            },
-          ],
-        }}
-        unitType="EGG"
-      />,
-    );
-
-    const operatingInfo = openTooltip("operating-cost-info-68");
-    expect(
-      operatingInfo.getByText(
-        "El periodo anterior no tuvo ventas reales; el costo de operación es $0.00.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/÷ \$0\.00/)).not.toBeInTheDocument();
   });
 
   it("muestra utilidad cero cuando solo hay venta del aliado y aún no hay ventas reales", () => {

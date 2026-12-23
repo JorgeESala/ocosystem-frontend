@@ -1,12 +1,8 @@
+export type OperatingRateSource = "PREVIOUS_WEEK" | "EARLIER_WEEK" | "NONE";
+
 export interface GrossProfitReport {
   start: string;
   end: string;
-  previousPeriodStart: string;
-  previousPeriodEnd: string;
-  previousPeriodPayroll: number;
-  previousPeriodFuel: number;
-  previousPeriodRealSales: number;
-  operatingRate: number;
   totalSales: number;
   totalPrimaryCost: number;
   totalMermaCost: number;
@@ -38,6 +34,15 @@ export interface GrossProfitBatchDetail {
   operatingCost: number;
   totalCost: number;
   profitOrLoss: number;
+  previousWeekStart: string | null;
+  previousWeekEnd: string | null;
+  rateWeekStart: string | null;
+  rateWeekEnd: string | null;
+  rateWeekPayroll: number;
+  rateWeekFuel: number;
+  rateWeekRealSales: number;
+  operatingRate: number;
+  operatingRateSource: OperatingRateSource;
 }
 
 export interface ProfitReport {

@@ -92,21 +92,76 @@ describe("ProfitSummaryCards", () => {
     ).toBeInTheDocument();
   });
 
-  it("explica el cálculo del costo de operación con los valores del periodo anterior", () => {
+  it("explica que el costo de operación usa la semana calendario anterior a la entrada de cada remesa", () => {
     render(<ProfitSummaryCards report={eggGrossProfitReport} />);
 
     const tooltip = openTooltip("profit-card-operating");
     expect(
       tooltip.getByText("Costo de operación del periodo"),
     ).toBeInTheDocument();
-    expect(tooltip.getByText(/Periodo anterior:/)).toBeInTheDocument();
     expect(
       tooltip.getByText(
-        `(${formatMXN(10000)} + ${formatMXN(2000)}) ÷ ${formatMXN(60000)} = 20.00%`,
+        /semana calendario anterior \(lun–dom\) a su fecha de entrada/,
+      ),
+    ).toBeInTheDocument();
+    expect(tooltip.getByText(/hasta 8 semanas/)).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        `Suma de costo de operación de 1 remesa = ${formatMXN(180)}`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("avisa en la tarjeta cuáles remesas usaron una semana anterior o no tuvieron ventas de referencia", () => {
+    const fallback = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 68,
+      rateWeekStart: "2026-11-23",
+      rateWeekEnd: "2026-11-29",
+      rateWeekPayroll: 6000,
+      rateWeekFuel: 3000,
+      rateWeekRealSales: 30000,
+      operatingRate: 0.3,
+      operatingCost: 270,
+      operatingRateSource: "EARLIER_WEEK" as const,
+    };
+    const noSales = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 70,
+      rateWeekStart: null,
+      rateWeekEnd: null,
+      rateWeekPayroll: 0,
+      rateWeekFuel: 0,
+      rateWeekRealSales: 0,
+      operatingRate: 0,
+      operatingCost: 0,
+      operatingRateSource: "NONE" as const,
+    };
+    render(
+      <ProfitSummaryCards
+        report={{
+          ...eggGrossProfitReport,
+          totalOperatingCost: 270,
+          batchDetails: [fallback, noSales],
+        }}
+      />,
+    );
+
+    const tooltip = openTooltip("profit-card-operating");
+    expect(
+      tooltip.getByText(
+        "1 remesa usó una semana anterior por falta de ventas reales: #68.",
       ),
     ).toBeInTheDocument();
     expect(
-      tooltip.getByText(`20.00% × ${formatMXN(900)} = ${formatMXN(180)}`),
+      tooltip.getByText(
+        `1 remesa no tuvo ventas reales en la semana anterior ni en las 7 previas: #70. Su costo de operación es ${formatMXN(0)}.`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        `Suma de costo de operación de 2 remesas = ${formatMXN(270)}`,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -186,28 +241,6 @@ describe("ProfitSummaryCards", () => {
         `${formatMXN(1000)} − ${formatMXN(110)} − ${formatMXN(340)} = ${formatMXN(550)}`,
       ),
     ).toBeInTheDocument();
-  });
-
-  it("explica cuando el periodo anterior no tuvo ventas reales sin dividir entre cero", () => {
-    render(
-      <ProfitSummaryCards
-        report={{
-          ...eggGrossProfitReport,
-          previousPeriodRealSales: 0,
-          operatingRate: 0,
-          totalOperatingCost: 0,
-          totalProfitOrLoss: 540,
-        }}
-      />,
-    );
-
-    const tooltip = openTooltip("profit-card-operating");
-    expect(
-      tooltip.getByText(
-        "El periodo anterior no tuvo ventas reales; el costo de operación es $0.00.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/÷ \$0\.00/)).not.toBeInTheDocument();
   });
 
   it("conserva la etiqueta original de merma cuando la remesa no tiene aliado", () => {
