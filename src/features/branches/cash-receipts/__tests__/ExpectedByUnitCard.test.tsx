@@ -265,7 +265,8 @@ describe("ExpectedByUnitCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver solo pendiente" }));
 
     expect(screen.getByText(/Solo pendiente del rango/)).toBeTruthy();
-    expect(screen.getByText(/sin saldo anterior/)).toBeTruthy();
+    expect(screen.getByText(/solo días sin recepción/)).toBeTruthy();
+    expect(screen.getByText(/sin diferencias acumuladas/)).toBeTruthy();
   });
 
   it("shows the empty pending state for the range", () => {

@@ -99,7 +99,7 @@ describe("RegisterCashReceiptModal", () => {
     mutate.mockImplementation(() => {});
   });
 
-  it("shows expected, received and accumulated balance independently", () => {
+  it("shows expected, received and only the difference of this reception", () => {
     renderModal();
 
     expect(screen.getByText("Esperado del periodo")).toBeTruthy();
@@ -110,7 +110,19 @@ describe("RegisterCashReceiptModal", () => {
     });
 
     expect(screen.getByText("−$50.00")).toBeTruthy();
-    expect(screen.getByText("$100.00")).toBeTruthy();
+    expect(screen.getByText("Faltó")).toBeTruthy();
+    expect(screen.queryByText("Saldo anterior")).toBeNull();
+    expect(screen.queryByText("Saldo acumulado")).toBeNull();
+    expect(screen.queryByText("$100.00")).toBeNull();
+    expect(
+      screen.getByText(/No se arrastra a la siguiente recepción/),
+    ).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText("0.00"), {
+      target: { value: "950" },
+    });
+    expect(screen.getByText("+$50.00")).toBeTruthy();
+    expect(screen.getByText("Sobró")).toBeTruthy();
   });
 
   it("submits the reception with pickup and reception on the same day", async () => {
@@ -140,9 +152,7 @@ describe("RegisterCashReceiptModal", () => {
     expect(screen.queryByText("Fecha de recogida")).toBeNull();
 
     fireEvent.click(screen.getByText("Igual al esperado"));
-    fireEvent.click(
-      screen.getByText("Ver desglose por unidad de negocio"),
-    );
+    fireEvent.click(screen.getByText("Ver desglose por unidad de negocio"));
     expect(screen.getByText("Pollo")).toBeTruthy();
 
     const inputs = screen.getAllByPlaceholderText("0.00");
@@ -158,9 +168,7 @@ describe("RegisterCashReceiptModal", () => {
     await waitFor(() => expect(mutate).toHaveBeenCalled());
     const payload = mutate.mock.calls[0][0];
     expect(payload.pickupDate).toBeNull();
-    expect(payload.lines).toEqual([
-      { businessUnitId: 1, receivedCash: 900 },
-    ]);
+    expect(payload.lines).toEqual([{ businessUnitId: 1, receivedCash: 900 }]);
   });
 
   it("requires a reason when the pickup is marked as another date", async () => {
@@ -169,7 +177,9 @@ describe("RegisterCashReceiptModal", () => {
     fireEvent.click(screen.getByText("Igual al esperado"));
     fireEvent.click(screen.getByLabelText(/La recogida fue en otra fecha/));
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar recepción" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirmar recepción" }),
+    );
 
     expect(
       screen.getByRole("button", { name: "Confirmar recepción" }),
@@ -277,13 +287,9 @@ describe("RegisterCashReceiptModal", () => {
     ).toBeTruthy();
     expect(screen.getByText(/2 días sin reporte POS/)).toBeTruthy();
 
-    fireEvent.click(
-      screen.getByText("Ver desglose por unidad de negocio"),
-    );
+    fireEvent.click(screen.getByText("Ver desglose por unidad de negocio"));
     expect(
-      screen.getByText(
-        "No hay ventas ni gastos por unidad en este periodo.",
-      ),
+      screen.getByText("No hay ventas ni gastos por unidad en este periodo."),
     ).toBeTruthy();
   });
 

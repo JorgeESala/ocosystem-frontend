@@ -1,26 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
-  balanceAfter,
-  balanceStatus,
   difference,
   formatSignedMXN,
   methodLabel,
   methodLongLabel,
-  receiptBalanceStatusLabel,
+  receiptDifferenceLabel,
+  receiptDifferenceStatus,
 } from "../utils/cashReceiptMath";
 
 describe("cashReceiptMath", () => {
-  it("calculates the period difference and accumulated balance separately", () => {
-    const diff = difference(850, 900);
-    expect(diff).toBe(-50);
-    expect(balanceAfter(50, diff)).toBe(100);
+  it("calculates the difference of a single reception", () => {
+    expect(difference(850, 900)).toBe(-50);
+    expect(difference(950, 900)).toBe(50);
   });
 
-  it("classifies exact, shortage and surplus balances", () => {
-    expect(balanceStatus(0)).toBe("CUADRA");
-    expect(balanceStatus(0.5)).toBe("CUADRA");
-    expect(balanceStatus(100)).toBe("FALTANTE");
-    expect(balanceStatus(-100)).toBe("SOBRANTE");
+  it("classifies shortage, surplus and no difference with a one-peso tolerance", () => {
+    expect(receiptDifferenceStatus(0)).toBe("EVEN");
+    expect(receiptDifferenceStatus(-1)).toBe("EVEN");
+    expect(receiptDifferenceStatus(1)).toBe("EVEN");
+    expect(receiptDifferenceStatus(-50)).toBe("SHORTAGE");
+    expect(receiptDifferenceStatus(50)).toBe("SURPLUS");
   });
 
   it("formats signed money", () => {
@@ -28,10 +27,10 @@ describe("cashReceiptMath", () => {
     expect(formatSignedMXN(0)).toBe("$0.00");
   });
 
-  it("labels balance statuses and receipt methods", () => {
-    expect(receiptBalanceStatusLabel("FALTANTE")).toBe("Falta dinero");
-    expect(receiptBalanceStatusLabel("SOBRANTE")).toBe("Sobra dinero");
-    expect(receiptBalanceStatusLabel("CUADRA")).toBe("Sin diferencia");
+  it("labels difference statuses and receipt methods", () => {
+    expect(receiptDifferenceLabel("SHORTAGE")).toBe("Faltó");
+    expect(receiptDifferenceLabel("SURPLUS")).toBe("Sobró");
+    expect(receiptDifferenceLabel("EVEN")).toBe("Sin diferencia");
     expect(methodLabel("DEPOSIT")).toBe("Depósito");
     expect(methodLabel("CASH")).toBe("Efectivo");
     expect(methodLongLabel("DEPOSIT")).toBe("Depósito bancario");

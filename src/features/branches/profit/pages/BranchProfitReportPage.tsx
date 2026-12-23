@@ -119,9 +119,8 @@ export default function BranchProfitReportPage() {
     ? `Rango ${formatDateRange(activeFilters.startDate, activeFilters.endDate)}`
     : "Selecciona sucursales y periodo para generar el reporte";
   const branchesWithPending =
-    pending?.branches.filter(
-      (branch) => branch.pendingDayCount > 0 || branch.previousBalance !== 0,
-    ).length ?? 0;
+    pending?.branches.filter((branch) => branch.pendingDayCount > 0).length ??
+    0;
   const conciliacionLink =
     displayedBranchIds.length === 1
       ? `/business/${slug}/conciliacion?branch=${displayedBranchIds[0]}`
@@ -246,14 +245,13 @@ export default function BranchProfitReportPage() {
           <section className="flex flex-col gap-3 rounded-3xl border border-cyan-900/50 bg-cyan-950/20 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-semibold tracking-[0.18em] text-cyan-300 uppercase">
-                Conciliación pendiente
+                Por recibir
               </p>
               <p className="mt-1 font-mono text-2xl font-semibold text-cyan-100">
-                {formatMXN(pending?.totalPending ?? 0)}
+                {formatMXN(pending?.totalExpectedPending ?? 0)}
               </p>
               <p className="text-sm text-cyan-200/80">
-                {branchesWithPending} sucursales con días o diferencias
-                pendientes
+                {branchesWithPending} sucursales con días sin recepción
                 {(pending?.totalMissingReportDays ?? 0) > 0
                   ? ` · ${pending?.totalMissingReportDays} días sin reporte`
                   : ""}

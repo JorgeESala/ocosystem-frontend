@@ -38,6 +38,7 @@ export const useReceivedMoneyReport = (
   from: string,
   to: string,
   excludeChicken: boolean,
+  enabled = true,
 ) =>
   useQuery({
     queryKey: cashReceiptKeys.receivedReport(
@@ -47,13 +48,8 @@ export const useReceivedMoneyReport = (
       excludeChicken,
     ),
     queryFn: () =>
-      cashReceiptsApi.receivedMoneyReport(
-        branchIds,
-        from,
-        to,
-        excludeChicken,
-      ),
-    enabled: branchIds.length > 0 && from !== "" && to !== "",
+      cashReceiptsApi.receivedMoneyReport(branchIds, from, to, excludeChicken),
+    enabled: enabled && branchIds.length > 0 && from !== "" && to !== "",
   });
 
 export const useCashReceiptPreview = (
@@ -67,8 +63,7 @@ export const useCashReceiptPreview = (
       periodStart ?? "",
       periodEnd ?? "",
     ),
-    queryFn: () =>
-      cashReceiptsApi.preview(branchId!, periodStart!, periodEnd!),
+    queryFn: () => cashReceiptsApi.preview(branchId!, periodStart!, periodEnd!),
     enabled:
       branchId != null &&
       periodStart != null &&

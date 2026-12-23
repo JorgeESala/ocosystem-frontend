@@ -12,20 +12,6 @@ const state = vi.hoisted(() => ({
   isError: false,
   isFetching: false,
   refetch: vi.fn(),
-  queryArgs: [] as unknown[][],
-}));
-
-vi.mock("../api/cashReceipts.queries", () => ({
-  useReceivedMoneyReport: (...args: unknown[]) => {
-    state.queryArgs.push(args);
-    return {
-      data: state.report,
-      isLoading: state.isLoading,
-      isError: state.isError,
-      isFetching: state.isFetching,
-      refetch: state.refetch,
-    };
-  },
 }));
 
 vi.mock("@/components/DateRangeControls", () => ({
@@ -140,6 +126,13 @@ const sinPolloReport: ReceivedMoneyReport = {
 };
 
 interface SectionProps {
+  reportQuery: {
+    data: ReceivedMoneyReport | undefined;
+    isLoading: boolean;
+    isError: boolean;
+    isFetching: boolean;
+    refetch: () => unknown;
+  };
   branchIds: number[];
   branchesLoading: boolean;
   dates: { start: Date; end: Date };
@@ -152,6 +145,13 @@ interface SectionProps {
 const renderSection = (overrides: Partial<SectionProps> = {}) => {
   const onOpenReceipt = vi.fn();
   const props: SectionProps = {
+    reportQuery: {
+      data: state.report,
+      isLoading: state.isLoading,
+      isError: state.isError,
+      isFetching: state.isFetching,
+      refetch: state.refetch,
+    },
     branchIds: [1, 2],
     branchesLoading: false,
     dates: { start: new Date(2026, 11, 1), end: new Date(2026, 11, 7) },
@@ -171,7 +171,6 @@ describe("ReceivedMoneyReportSection", () => {
     state.isLoading = false;
     state.isError = false;
     state.isFetching = false;
-    state.queryArgs.length = 0;
     state.refetch.mockReset();
     vi.mocked(exportReceivedMoneyReport).mockClear();
   });
@@ -179,12 +178,6 @@ describe("ReceivedMoneyReportSection", () => {
   it("renders the report with tooltips, compact dates, totals and export", () => {
     renderSection();
 
-    expect(state.queryArgs[0]).toEqual([
-      [1, 2],
-      "2026-12-01",
-      "2026-12-07",
-      false,
-    ]);
     expect(
       screen.getByRole("heading", { name: "Dinero recibido" }),
     ).toBeTruthy();

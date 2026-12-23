@@ -8,7 +8,11 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import BranchCashReceiptsPage from "../pages/BranchCashReceiptsPage";
-import type { CashReceipt, PendingCashReceipts } from "../types";
+import type {
+  CashReceipt,
+  PendingCashReceipts,
+  ReceivedMoneyReport,
+} from "../types";
 
 vi.mock("recharts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("recharts")>();
@@ -81,6 +85,9 @@ const state = vi.hoisted(() => ({
   historyData: [] as CashReceipt[],
   historyLoading: false,
   historyError: false,
+  reportData: undefined as ReceivedMoneyReport | undefined,
+  reportArgs: [] as unknown[][],
+  reportRefetch: vi.fn(),
   refetch: vi.fn(),
   settingsRefetch: vi.fn(),
 }));
@@ -220,7 +227,7 @@ const historyReceipt: CashReceipt = {
   previousBalance: 0,
   receivedCash: 900,
   difference: 0,
-  balanceAfter: 0,
+  balanceAfter: 777,
   driverId: null,
   driverName: null,
   receivedBy: null,
@@ -265,7 +272,36 @@ vi.mock("../api/cashReceipts.queries", () => ({
     isError: state.historyError,
     refetch: state.refetch,
   }),
+  useReceivedMoneyReport: (...args: unknown[]) => {
+    state.reportArgs.push(args);
+    return {
+      data: state.reportData,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: state.reportRefetch,
+    };
+  },
 }));
+
+const receivedReport: ReceivedMoneyReport = {
+  from: "2026-10-08",
+  to: "2026-10-14",
+  excludeChicken: false,
+  businessUnits: [],
+  rows: [],
+  totalReceived: 0,
+  totalsByBusinessUnit: [],
+  omittedNoBreakdownReceipts: 0,
+  omittedNoBreakdownTotal: 0,
+  rangeDifferences: {
+    shortageTotal: 720,
+    shortageCount: 2,
+    surplusTotal: 150,
+    surplusCount: 1,
+    balancedCount: 5,
+  },
+};
 
 vi.mock("../components/RegisterCashReceiptModal", () => ({
   default: (props: {
@@ -387,6 +423,9 @@ describe("BranchCashReceiptsPage", () => {
     state.historyData = [historyReceipt];
     state.historyLoading = false;
     state.historyError = false;
+    state.reportData = receivedReport;
+    state.reportArgs.length = 0;
+    state.reportRefetch.mockReset();
   });
 
   it("shows the branch selector label only once and explains the shared filter", () => {
@@ -402,11 +441,22 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByText("Ninguna seleccionada")).toBeTruthy();
   });
 
-  it("shows pending days and their expanded composition", () => {
+  it("shows pending days and their expanded composition without carried balances", () => {
     renderPage();
 
-    expect(screen.getAllByText("Total pendiente").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("$350.00").length).toBeGreaterThan(0);
+    const summary = screen
+      .getByText("Esperado de días sin recepción")
+      .closest("section");
+    expect(summary).toBeTruthy();
+    expect(within(summary!).getByText("$300.00")).toBeTruthy();
+    expect(within(summary!).getByText("3")).toBeTruthy();
+    expect(screen.getAllByText("Por recibir").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("$300.00").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("$100.00").length).toBeGreaterThan(0);
+    expect(screen.queryByText("$350.00")).toBeNull();
+    expect(screen.queryByText("Total pendiente")).toBeNull();
+    expect(screen.queryByText("Saldo anterior")).toBeNull();
+    expect(screen.queryByText(/Falta dinero|Sobra dinero/)).toBeNull();
     expect(screen.queryByText("Esperado por unidad de negocio")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Ver detalle pendiente de Norte" }),
@@ -421,8 +471,12 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByText("Sin reporte")).toBeTruthy();
     expect(screen.getByText("Forma habitual:")).toBeTruthy();
     expect(screen.getByText("Pendiente por días:")).toBeTruthy();
-    expect(screen.getByText("Saldo anterior:")).toBeTruthy();
-    expect(screen.getByText(/Falta dinero por recibir/)).toBeTruthy();
+    expect(screen.queryByText("Saldo anterior:")).toBeNull();
+    expect(
+      screen.getByText(
+        "Solo se muestran los días que aún no tienen una recepción registrada.",
+      ),
+    ).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole("button", {
@@ -499,9 +553,16 @@ describe("BranchCashReceiptsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
     expect(screen.getByTestId("received-money-report-section")).toBeTruthy();
+    expect(screen.getByTestId("range-differences-summary")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
     expect(screen.getByText("5 oct 2026")).toBeTruthy();
+    expect(screen.getByTestId("range-differences-summary")).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Saldo" })).toBeNull();
+    expect(screen.queryByText("$777.00")).toBeNull();
+    expect(
+      screen.getByRole("columnheader", { name: "Diferencia" }),
+    ).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", {
         name: /Ver detalle de la recepción de Norte del 5 oct 2026/,
@@ -510,6 +571,7 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByTestId("detail-receipt-id").textContent).toBe("9");
 
     fireEvent.click(screen.getByText("mock-detail-voided"));
+    expect(state.reportRefetch).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Configurar" }));
     fireEvent.click(screen.getByText("mock-settings-saved"));
@@ -518,6 +580,7 @@ describe("BranchCashReceiptsPage", () => {
       screen.getByRole("button", { name: "Registrar recepción" }),
     );
     fireEvent.click(screen.getByText("mock-register-saved"));
+    expect(state.reportRefetch).toHaveBeenCalledTimes(2);
   });
 
   it("filters receipts by status and shows the empty state", () => {
@@ -535,12 +598,27 @@ describe("BranchCashReceiptsPage", () => {
     ).toBeTruthy();
   });
 
-  it("merges receipts views with a shared date range and preserves filters", () => {
+  it("shows the range summary and keeps it unchanged with Sin pollo and the status filter", () => {
     renderPage();
 
+    expect(state.reportArgs[state.reportArgs.length - 1][4]).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
 
     expect(screen.getByTestId("received-money-report-section")).toBeTruthy();
+    expect(screen.getByTestId("range-differences-summary")).toBeTruthy();
+    const summaryText = screen.getByTestId(
+      "range-differences-summary",
+    ).textContent;
+    expect(state.reportArgs[state.reportArgs.length - 1][4]).toBe(true);
+    expect(screen.getByText("Faltó")).toBeTruthy();
+    expect(screen.getByText("$720.00")).toBeTruthy();
+    expect(screen.getByText("Sobró")).toBeTruthy();
+    expect(screen.getByText("$150.00")).toBeTruthy();
+    expect(screen.getByText("Sin diferencia")).toBeTruthy();
+    expect(screen.getByText("2 recepciones")).toBeTruthy();
+    expect(screen.getByText("1 recepción")).toBeTruthy();
+    expect(screen.getByText("5 recepciones")).toBeTruthy();
+    expect(screen.getByText(/aunque Sin pollo esté activado/)).toBeTruthy();
     expect(screen.getByTestId("received-branch-ids").textContent).toBe("1,2,3");
     expect(screen.getByTestId("received-branches-loading").textContent).toBe(
       "false",
@@ -552,10 +630,16 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByTestId("received-dates").textContent).toBe(
       "2026-12-01..2026-12-07",
     );
+    expect(state.reportArgs[state.reportArgs.length - 1][1]).toBe("2026-12-01");
+    expect(state.reportArgs[state.reportArgs.length - 1][2]).toBe("2026-12-07");
     fireEvent.click(
       screen.getByRole("button", { name: "mock-section-sin-pollo" }),
     );
     expect(screen.getByTestId("received-exclude").textContent).toBe("true");
+    expect(state.reportArgs[state.reportArgs.length - 1][3]).toBe(true);
+    expect(screen.getByTestId("range-differences-summary").textContent).toBe(
+      summaryText,
+    );
 
     fireEvent.click(
       screen.getByRole("button", { name: "mock-section-open-receipt" }),
@@ -564,6 +648,15 @@ describe("BranchCashReceiptsPage", () => {
     fireEvent.click(screen.getByText("mock-detail-close"));
 
     fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
+    expect(screen.getByTestId("range-differences-summary").textContent).toBe(
+      summaryText,
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Estado" }), {
+      target: { value: "VOIDED" },
+    });
+    expect(screen.getByTestId("range-differences-summary").textContent).toBe(
+      summaryText,
+    );
     expect(screen.getByTestId("page-date-range").textContent).toBe(
       "2026-12-01..2026-12-07mock-page-dates",
     );
@@ -571,6 +664,8 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByTestId("page-date-range").textContent).toBe(
       "2026-11-02..2026-11-08mock-page-dates",
     );
+    expect(state.reportArgs[state.reportArgs.length - 1][1]).toBe("2026-11-02");
+    expect(state.reportArgs[state.reportArgs.length - 1][2]).toBe("2026-11-08");
 
     fireEvent.click(screen.getByRole("button", { name: "Por sucursal" }));
     expect(screen.getByTestId("received-dates").textContent).toBe(
@@ -580,6 +675,7 @@ describe("BranchCashReceiptsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Pendientes" }));
     expect(screen.queryByTestId("received-money-report-section")).toBeNull();
+    expect(screen.queryByTestId("range-differences-summary")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
     expect(screen.getByTestId("received-dates").textContent).toBe(
@@ -640,10 +736,67 @@ describe("BranchCashReceiptsPage", () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText("Sin recepciones")).toBeTruthy();
-    expect(screen.getByText("Sobra dinero")).toBeTruthy();
+    expect(screen.queryByText("Sobra dinero")).toBeNull();
     expect(
       screen.getAllByRole("button", { name: "Registrar" })[1],
     ).toBeDisabled();
+    expect(
+      screen.getAllByRole("button", { name: "Registrar" })[2],
+    ).not.toBeDisabled();
+  });
+
+  it("disables Registrar when there are no pending days even with an old balance", () => {
+    branchState.branches = [...branchState.branches, { id: 4, name: "Oeste" }];
+    const covered = pending.branches[1];
+    state.pendingData = {
+      ...pending,
+      branches: [
+        ...pending.branches,
+        {
+          ...covered,
+          branchId: 4,
+          branchName: "Oeste",
+          pendingStart: null,
+          pendingEnd: null,
+          pendingDayCount: 0,
+          expectedPending: 0,
+          missingReportDays: 0,
+          previousBalance: -900,
+          totalPending: -900,
+          lastReceivedDate: null,
+          lastReceiptId: null,
+          daysSinceLastReceipt: null,
+          days: [],
+          expectedByBusinessUnit: [],
+          pendingExpectedByBusinessUnit: [],
+        },
+      ],
+    };
+
+    renderPage();
+
+    const buttons = screen.getAllByRole("button", { name: "Registrar" });
+    expect(buttons).toHaveLength(4);
+    expect(buttons[0]).not.toBeDisabled();
+    expect(buttons[1]).toBeDisabled();
+    expect(buttons[2]).not.toBeDisabled();
+    expect(buttons[3]).toBeDisabled();
+    expect(screen.queryByText("$900.00")).toBeNull();
+  });
+
+  it("refreshes the range report after registering from Pendientes", () => {
+    renderPage();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Registrar recepción" }),
+    );
+    fireEvent.click(screen.getByText("mock-register-saved"));
+
+    expect(state.reportRefetch).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
+    expect(screen.getByTestId("range-differences-summary")).toBeTruthy();
+    expect(state.reportArgs[state.reportArgs.length - 1][4]).toBe(true);
   });
 
   it("hides excluded branches and shows the exclusion note", () => {

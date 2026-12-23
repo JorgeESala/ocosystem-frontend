@@ -27,7 +27,7 @@ const receipt: CashReceipt = {
   previousBalance: 50,
   receivedCash: 850,
   difference: -50,
-  balanceAfter: 100,
+  balanceAfter: 777,
   driverId: 2,
   driverName: "Chofer",
   receivedBy: 3,
@@ -104,6 +104,13 @@ describe("CashReceiptDetailModal", () => {
     expect(screen.getByText("Sin novedad")).toBeTruthy();
     expect(screen.getByText("Motivo de fecha distinta")).toBeTruthy();
     expect(screen.getByText("El chofer llegó tarde")).toBeTruthy();
+    expect(screen.getByText(/−\$50\.00 · Faltó/)).toBeTruthy();
+    expect(screen.queryByText("Saldo anterior")).toBeNull();
+    expect(screen.queryByText("Saldo acumulado")).toBeNull();
+    expect(screen.queryByText("$777.00")).toBeNull();
+    expect(
+      screen.getByText(/No se acumula para la siguiente recepción/),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByText("Anular recepción"));
     fireEvent.change(screen.getByRole("textbox"), {
