@@ -29,13 +29,13 @@ import {
 import DateRangeControls from "@/components/DateRangeControls";
 import { InfoTip } from "@/components/InfoTip";
 import { REPORT_DATE_PRESETS, type DateRange } from "@/utils/dateRangePresets";
-import { formatHumanDate, toLocalDateString } from "@/utils/date.utils";
+import { formatHumanDate } from "@/utils/date.utils";
 import { formatMXN } from "@/utils/moneyNumbers";
-import { useReceivedMoneyReport } from "../api/cashReceipts.queries";
 import type {
   OmittedNoBreakdownReceipt,
   ReceivedMoneyBranchReceipt,
   ReceivedMoneyBusinessUnit,
+  ReceivedMoneyReport,
   ReceivedMoneyReportRow,
 } from "../types";
 import {
@@ -44,6 +44,13 @@ import {
 } from "../utils/receivedMoneyReport";
 
 interface Props {
+  reportQuery: {
+    data: ReceivedMoneyReport | undefined;
+    isLoading: boolean;
+    isError: boolean;
+    isFetching: boolean;
+    refetch: () => unknown;
+  };
   branchIds: number[];
   branchesLoading: boolean;
   dates: DateRange;
@@ -419,6 +426,7 @@ const OmittedReceiptsWarning = ({
 };
 
 export default function ReceivedMoneyReportSection({
+  reportQuery,
   branchIds,
   branchesLoading,
   dates,
@@ -430,14 +438,6 @@ export default function ReceivedMoneyReportSection({
   const [expandedBranchId, setExpandedBranchId] = useState<number | null>(null);
   const toggleBranch = (branchId: number) =>
     setExpandedBranchId((current) => (current === branchId ? null : branchId));
-  const fromIso = toLocalDateString(dates.start);
-  const toIso = toLocalDateString(dates.end);
-  const reportQuery = useReceivedMoneyReport(
-    branchIds,
-    fromIso,
-    toIso,
-    excludeChicken,
-  );
   const report = reportQuery.data;
   const businessUnits = report?.businessUnits ?? [];
   const totalsByUnit = useMemo(

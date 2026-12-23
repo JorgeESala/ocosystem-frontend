@@ -6,17 +6,23 @@ export const RECEIPT_TOLERANCE = 1;
 export const difference = (received: number, expected: number) =>
   Math.round((received - expected) * 100) / 100;
 
-export const balanceAfter = (previousBalance: number, diff: number) =>
-  Math.round((previousBalance - diff) * 100) / 100;
+export type ReceiptDifferenceStatus = "SHORTAGE" | "SURPLUS" | "EVEN";
 
-export type ReceiptBalanceStatus = "CUADRA" | "FALTANTE" | "SOBRANTE";
-
-export const balanceStatus = (
-  balance: number,
+export const receiptDifferenceStatus = (
+  difference: number,
   tolerance = RECEIPT_TOLERANCE,
-): ReceiptBalanceStatus => {
-  if (Math.abs(balance) <= tolerance) return "CUADRA";
-  return balance > 0 ? "FALTANTE" : "SOBRANTE";
+): ReceiptDifferenceStatus => {
+  if (difference < -tolerance) return "SHORTAGE";
+  if (difference > tolerance) return "SURPLUS";
+  return "EVEN";
+};
+
+export const receiptDifferenceLabel = (
+  status: ReceiptDifferenceStatus,
+): string => {
+  if (status === "SHORTAGE") return "Faltó";
+  if (status === "SURPLUS") return "Sobró";
+  return "Sin diferencia";
 };
 
 export const formatSignedMXN = (value: number) => {
@@ -29,11 +35,3 @@ export const methodLabel = (method: CashReceiptMethod) =>
 
 export const methodLongLabel = (method: CashReceiptMethod) =>
   method === "DEPOSIT" ? "Depósito bancario" : "Efectivo con chofer";
-
-export const receiptBalanceStatusLabel = (
-  status: ReceiptBalanceStatus,
-): string => {
-  if (status === "FALTANTE") return "Falta dinero";
-  if (status === "SOBRANTE") return "Sobra dinero";
-  return "Sin diferencia";
-};

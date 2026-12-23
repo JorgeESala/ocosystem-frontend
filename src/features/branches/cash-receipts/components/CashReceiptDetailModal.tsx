@@ -27,10 +27,10 @@ import {
 } from "../api/cashReceipts.queries";
 import type { CashReceipt } from "../types";
 import {
-  balanceStatus,
   formatSignedMXN,
   methodLongLabel,
-  receiptBalanceStatusLabel,
+  receiptDifferenceLabel,
+  receiptDifferenceStatus,
 } from "../utils/cashReceiptMath";
 import { ReceiptMethodBadge, ReceiptStatusBadge } from "./CashReceiptBadges";
 
@@ -102,6 +102,9 @@ export default function CashReceiptDetailModal({
 
   const receipt: CashReceipt | undefined = detailQuery.data;
   const breakdown = receipt ? breakdownSummary(receipt) : null;
+  const differenceStatus = receipt
+    ? receiptDifferenceStatus(receipt.difference)
+    : "EVEN";
 
   const breakdownNotice = (() => {
     if (!receipt || !breakdown || breakdown.status === "COMPLETE") {
@@ -219,36 +222,22 @@ export default function CashReceiptDetailModal({
                   value={
                     <span
                       className={
-                        Math.abs(receipt.difference) <= 1
+                        differenceStatus === "EVEN"
                           ? "text-emerald-300"
-                          : "text-amber-300"
+                          : differenceStatus === "SHORTAGE"
+                            ? "text-rose-300"
+                            : "text-amber-300"
                       }
                     >
-                      {formatSignedMXN(receipt.difference)}
+                      {formatSignedMXN(receipt.difference)} ·{" "}
+                      {receiptDifferenceLabel(differenceStatus)}
                     </span>
                   }
                 />
-                <Row
-                  label="Saldo anterior"
-                  value={formatMXN(receipt.previousBalance)}
-                />
-                <Row
-                  label="Saldo acumulado"
-                  value={
-                    <span
-                      className={
-                        balanceStatus(receipt.balanceAfter) === "CUADRA"
-                          ? "text-emerald-300"
-                          : "text-rose-300"
-                      }
-                    >
-                      {formatMXN(receipt.balanceAfter)} ·{" "}
-                      {receiptBalanceStatusLabel(
-                        balanceStatus(receipt.balanceAfter),
-                      )}
-                    </span>
-                  }
-                />
+                <p className="pt-2 text-xs text-slate-400">
+                  Solo compara lo recibido contra el esperado de este periodo.
+                  No se acumula para la siguiente recepción.
+                </p>
               </div>
             </div>
 

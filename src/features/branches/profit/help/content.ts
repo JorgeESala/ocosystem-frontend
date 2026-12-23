@@ -63,11 +63,12 @@ export const PROFIT_METRICS: ProfitHelpMetric[] = [
   },
   {
     id: "conciliacion",
-    title: "Conciliación pendiente",
+    title: "Por recibir",
     description:
-      "Dinero esperado de días sin recepción más diferencias acumuladas de recepciones anteriores.",
+      "Dinero esperado de días sin recepción. No incluye diferencias de recepciones anteriores.",
     details: [
       "Se calcula con ventas POS menos gastos, sin Merma ni Matados.",
+      "Cada recepción se compara contra el esperado de su propio periodo; las diferencias no se acumulan para la siguiente recepción.",
       "El detalle por fecha y el registro de efectivo o depósito están en Conciliación de efectivo.",
     ],
   },
@@ -100,6 +101,6 @@ export const PROFIT_FAQ: ProfitHelpFaqItem[] = [
   },
   {
     q: "¿Dónde veo el efectivo que todavía no llega a la oficina?",
-    a: "En Conciliación de efectivo. Ahí se muestran los días sin recepción, el monto esperado de cada día y el saldo acumulado por diferencias anteriores.",
+    a: "En Conciliación de efectivo. Ahí se muestran los días sin recepción y el monto esperado de cada día. Las diferencias de cada recepción se revisan por separado y no se acumulan.",
   },
 ];

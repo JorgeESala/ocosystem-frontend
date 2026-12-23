@@ -35,7 +35,8 @@ const newQueryClient = () =>
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 
-const wrapper = (qc: QueryClient) =>
+const wrapper =
+  (qc: QueryClient) =>
   ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/business/sucursales/conciliacion"]}>
@@ -57,12 +58,7 @@ describe("cash receipt queries", () => {
 
     renderHook(
       () =>
-        usePendingCashReceipts(
-          [1],
-          "2026-10-04",
-          "2026-10-01",
-          "2026-10-03",
-        ),
+        usePendingCashReceipts([1], "2026-10-04", "2026-10-01", "2026-10-03"),
       options,
     );
     await waitFor(() =>
@@ -103,13 +99,7 @@ describe("cash receipt queries", () => {
     const options = { wrapper: wrapper(qc) };
 
     renderHook(
-      () =>
-        useReceivedMoneyReport(
-          [1, 2],
-          "2026-12-01",
-          "2026-12-07",
-          true,
-        ),
+      () => useReceivedMoneyReport([1, 2], "2026-12-01", "2026-12-07", true),
       options,
     );
     await waitFor(() =>
@@ -120,6 +110,26 @@ describe("cash receipt queries", () => {
         true,
       ),
     );
+  });
+
+  it("does not request the received report while it is disabled", async () => {
+    const qc = newQueryClient();
+    const options = { wrapper: wrapper(qc) };
+
+    renderHook(
+      () =>
+        useReceivedMoneyReport(
+          [1, 2],
+          "2026-12-01",
+          "2026-12-07",
+          false,
+          false,
+        ),
+      options,
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(cashReceiptsApi.receivedMoneyReport).not.toHaveBeenCalled();
   });
 
   it("runs create, void and settings mutations", async () => {

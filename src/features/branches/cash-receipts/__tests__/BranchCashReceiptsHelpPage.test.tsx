@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import BranchCashReceiptsHelpPage from "../pages/BranchCashReceiptsHelpPage";
 
 describe("BranchCashReceiptsHelpPage", () => {
-  it("explains receptions, pending days and accumulated balance", () => {
+  it("explains receptions, pending days and per-reception differences", () => {
     render(
       <MemoryRouter initialEntries={["/business/sucursales/conciliacion/help"]}>
         <Routes>
@@ -21,12 +21,21 @@ describe("BranchCashReceiptsHelpPage", () => {
     ).toBeTruthy();
     expect(screen.getByText("¿Qué es una recepción?")).toBeTruthy();
     expect(
+      screen.getByText("¿Se acumulan las diferencias entre recepciones?"),
+    ).toBeTruthy();
+    expect(
       screen.getByText(
-        "¿Qué diferencia hay entre el saldo por días y el saldo anterior?",
+        /Un faltante o sobrante no se arrastra a la siguiente recepción/,
       ),
     ).toBeTruthy();
     expect(
       screen.getByText("¿Qué muestra el reporte de dinero recibido?"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("¿Qué muestra el resumen de diferencias del rango?"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/No resta los sobrantes de los faltantes/),
     ).toBeTruthy();
     expect(
       screen.getByText("¿Qué significa “Sin desglose” o “Desglose parcial”?"),

@@ -179,7 +179,7 @@ export default function ExpectedByUnitCard({
             {subtitle}
             {` · ${scopeLabel}`}
             {pendingOnly
-              ? " · sin saldo anterior"
+              ? " · solo días sin recepción"
               : " · incluye días ya recibidos"}
           </p>
         </div>
@@ -247,7 +247,7 @@ export default function ExpectedByUnitCard({
           </span>
         )}
         <span className="ml-auto pb-1 text-[11px] text-slate-500">
-          El saldo anterior no se incluye aquí
+          Solo esperado por días; sin diferencias acumuladas
         </span>
       </div>
 
