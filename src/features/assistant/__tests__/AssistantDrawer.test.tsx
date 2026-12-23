@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("../api/assistant.api", () => ({
@@ -210,6 +210,8 @@ describe("AssistantDrawer", () => {
         screen.queryByRole("button", { name: "Detener" }),
       ).not.toBeInTheDocument(),
     );
+    expect(await screen.findByText("Respuesta detenida.")).toBeInTheDocument();
+    expect(screen.queryByText("Pensando…")).not.toBeInTheDocument();
     expect(
       screen.queryByText("No se recibió respuesta del asistente."),
     ).not.toBeInTheDocument();
@@ -243,9 +245,23 @@ describe("AssistantDrawer", () => {
     await user.selectOptions(screen.getByLabelText("Conversación"), "5");
 
     expect(await screen.findByText("Respuesta previa")).toBeInTheDocument();
+    expect(screen.queryByText("Pensando…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Respuesta detenida.")).not.toBeInTheDocument();
     expect(
       screen.queryByText("No se recibió respuesta del asistente."),
     ).not.toBeInTheDocument();
+  });
+
+  it("does not submit while an IME composition is active", async () => {
+    const user = userEvent.setup();
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    const input = screen.getByLabelText("Escribe tu pregunta");
+    await user.type(input, "Hola");
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+
+    expect(mockedStreamChat).not.toHaveBeenCalled();
   });
 
   it("renders assistant content as plain text (no HTML injection)", async () => {

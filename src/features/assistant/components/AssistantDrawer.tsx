@@ -141,9 +141,7 @@ export default function AssistantDrawer() {
               </div>
             ))}
             {sending && status && (
-              <p aria-live="polite" className="text-xs text-gray-400 italic">
-                {status}
-              </p>
+              <p className="text-xs text-gray-400 italic">{status}</p>
             )}
             <div ref={bottomRef} />
           </div>

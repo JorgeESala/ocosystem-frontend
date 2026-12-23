@@ -182,10 +182,19 @@ export function useAssistant() {
         if (controllerRef.current === controller) {
           controllerRef.current = null;
         }
+        setMessages((prev) =>
+          prev.map((message) =>
+            message.id === assistantLocalId && message.pending
+              ? {
+                  ...message,
+                  pending: false,
+                  content: message.content || "Respuesta detenida.",
+                }
+              : message,
+          ),
+        );
         setStatus(null);
         setSending(false);
-        // Refresh even after aborts or incomplete streams: the backend may
-        // have persisted the answer before the stream was interrupted.
         void refreshConversations();
       }
     },

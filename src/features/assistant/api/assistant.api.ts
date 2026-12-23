@@ -1,5 +1,6 @@
 import { fetchEventSource } from "@microsoft/fetch-event-source";
 import { API_URL, http } from "@/shared/api/http";
+import { triggerUnauthorized } from "@/shared/auth/unauthorized";
 import type {
   AssistantConversation,
   AssistantMessage,
@@ -54,7 +55,7 @@ export async function streamChat({
     onopen: async (response) => {
       if (response.ok) return;
       if (response.status === 401) {
-        window.dispatchEvent(new Event("unauthorized"));
+        triggerUnauthorized();
         throw new Error("Tu sesión expiró. Inicia sesión de nuevo.");
       }
       if (response.status === 403) {
