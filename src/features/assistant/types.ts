@@ -4,11 +4,21 @@ export interface AssistantConversation {
   updatedAt: string;
 }
 
+export interface AssistantArtifact {
+  id: number;
+  messageId: number | null;
+  filename: string;
+  format: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
 export interface AssistantMessage {
   id: number;
   role: "USER" | "ASSISTANT";
   content: string;
   createdAt: string;
+  artifacts?: AssistantArtifact[];
 }
 
 export interface AssistantUiMessage {
@@ -17,6 +27,7 @@ export interface AssistantUiMessage {
   content: string;
   pending?: boolean;
   error?: boolean;
+  artifacts?: AssistantArtifact[];
 }
 
 export interface AssistantStreamEvent {
