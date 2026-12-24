@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { ReceivedMoneyReport } from "../types";
 import ReceivedMoneyReportSection from "../components/ReceivedMoneyReportSection";
 import { exportReceivedMoneyReport } from "../utils/receivedMoneyReport";
@@ -231,6 +238,49 @@ describe("ReceivedMoneyReportSection", () => {
     expect(exportButton.disabled).toBe(false);
     fireEvent.click(exportButton);
     expect(exportReceivedMoneyReport).toHaveBeenCalledWith(baseReport);
+  });
+
+  it("disables export while the workbook is being generated", async () => {
+    let finishExport: (() => void) | undefined;
+    vi.mocked(exportReceivedMoneyReport).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishExport = resolve;
+        }),
+    );
+    renderSection();
+
+    const button = screen.getByRole("button", { name: "Exportar Excel" });
+    fireEvent.click(button);
+    const busyButton = screen.getByRole("button", { name: "Exportando..." });
+    expect(busyButton).toBeDisabled();
+    fireEvent.click(busyButton);
+    expect(exportReceivedMoneyReport).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finishExport?.();
+    });
+    expect(screen.getByRole("button", { name: "Exportar Excel" })).toBeTruthy();
+  });
+
+  it("shows an error and restores the export button when workbook generation fails", async () => {
+    vi.mocked(exportReceivedMoneyReport).mockRejectedValueOnce(
+      new Error("chunk load failed"),
+    );
+    renderSection();
+
+    fireEvent.click(screen.getByRole("button", { name: "Exportar Excel" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "No se pudo generar el archivo Excel. Intenta de nuevo.",
+        ),
+      ).toBeTruthy(),
+    );
+    expect(
+      screen.getByRole("button", { name: "Exportar Excel" }),
+    ).toBeEnabled();
   });
 
   it("opens and closes the dates tooltip from hover, focus, click and outside interactions", () => {
