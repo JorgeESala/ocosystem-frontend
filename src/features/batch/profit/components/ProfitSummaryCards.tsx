@@ -57,11 +57,11 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
     report.totalProfitOrLoss >= 0 ? "border-emerald-800" : "border-rose-800";
   const profitBg =
     report.totalProfitOrLoss >= 0 ? "bg-emerald-900/50" : "bg-rose-900/50";
-  const fallbackBatches = report.batchDetails.filter(
-    (row) => row.operatingRateSource === "EARLIER_WEEK",
+  const estimatedBatches = report.batchDetails.filter((row) =>
+    row.operatingCostWeeks.some((week) => week.estimated),
   );
-  const noRateBatches = report.batchDetails.filter(
-    (row) => row.operatingRateSource === "NONE",
+  const missingExpensesBatches = report.batchDetails.filter((row) =>
+    row.operatingCostWeeks.some((week) => !week.estimated && !week.hasExpenses),
   );
   const totalRegisteredSales = report.batchDetails.reduce(
     (sum, row) => sum + row.realSales + row.allySalesAmount,
@@ -211,49 +211,52 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
         tooltipDesc={
           <>
             <p>
-              Cada remesa usa el porcentaje de nómina más combustible de la
-              semana calendario anterior (lun–dom) a su fecha de entrada,
-              aplicado a sus ventas reales. Este total es la suma del costo de
-              operación de todas las remesas del rango.
+              Cada remesa recibe su parte de los gastos de operación de cada
+              semana en que vendió: los gastos de la semana se reparten entre el
+              volumen real vendido en esa semana (piezas de huevo o kg en pollo
+              vivo). Este total es la suma del costo de operación de todas las
+              remesas del rango.
             </p>
             <p className="mt-1">
-              Si la semana anterior de una remesa no tuvo ventas reales, se usa
-              la semana con ventas más cercana hacia atrás (hasta 8 semanas) y
-              se marca con un * en la tabla.
+              La semana en curso aún no tiene gastos registrados: se estima con
+              el costo por pieza/kg de la última semana cerrada con ventas y se
+              marca con “Est.” en la tabla.
             </p>
             <p className="mt-1 font-semibold text-gray-400">
               Fórmula por remesa:
             </p>
             <FormulaLine>
-              Nómina + Combustible de la semana ÷ Ventas reales de la semana = %
-              de la remesa
+              Gastos de la semana ÷ Volumen real vendido en la semana = Costo
+              por pieza o kg
             </FormulaLine>
             <FormulaLine>
-              % de la remesa × Ventas reales de la remesa = Costo de operación
-              de la remesa
+              Costo por pieza o kg × Volumen de la remesa vendido en la semana =
+              Costo de operación de la remesa
             </FormulaLine>
             <FormulaLine>
               Suma de costo de operación de {report.batchDetails.length}{" "}
               {report.batchDetails.length === 1 ? "remesa" : "remesas"} ={" "}
               {formatMXN(report.totalOperatingCost)}
             </FormulaLine>
-            {fallbackBatches.length > 0 ? (
+            {estimatedBatches.length > 0 ? (
               <p className="text-amber-300">
-                {fallbackBatches.length === 1
-                  ? "1 remesa usó"
-                  : `${fallbackBatches.length} remesas usaron`}{" "}
-                una semana anterior por falta de ventas reales:{" "}
-                {fallbackBatches.map((row) => `#${row.batchId}`).join(", ")}.
+                {estimatedBatches.length === 1
+                  ? "1 remesa incluye"
+                  : `${estimatedBatches.length} remesas incluyen`}{" "}
+                costo estimado de la semana en curso:{" "}
+                {estimatedBatches.map((row) => `#${row.batchId}`).join(", ")}.
               </p>
             ) : null}
-            {noRateBatches.length > 0 ? (
-              <p className="text-amber-300">
-                {noRateBatches.length === 1
-                  ? "1 remesa no tuvo"
-                  : `${noRateBatches.length} remesas no tuvieron`}{" "}
-                ventas reales en la semana anterior ni en las 7 previas:{" "}
-                {noRateBatches.map((row) => `#${row.batchId}`).join(", ")}. Su
-                costo de operación es {formatMXN(0)}.
+            {missingExpensesBatches.length > 0 ? (
+              <p>
+                {missingExpensesBatches.length === 1
+                  ? "1 remesa vendió"
+                  : `${missingExpensesBatches.length} remesas vendieron`}{" "}
+                en una semana cerrada sin gastos registrados:{" "}
+                {missingExpensesBatches
+                  .map((row) => `#${row.batchId}`)
+                  .join(", ")}
+                . Su costo asignado en esa semana fue {formatMXN(0)}.
               </p>
             ) : null}
           </>

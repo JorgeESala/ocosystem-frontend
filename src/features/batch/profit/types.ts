@@ -1,4 +1,21 @@
-export type OperatingRateSource = "PREVIOUS_WEEK" | "EARLIER_WEEK" | "NONE";
+export type OperatingCostDriver = "VOLUME" | "SALES";
+
+export interface GrossProfitOperatingWeek {
+  weekStart: string;
+  weekEnd: string;
+  estimated: boolean;
+  hasExpenses: boolean;
+  poolWeekStart: string | null;
+  poolWeekEnd: string | null;
+  poolExpenses: number;
+  poolVolume: number;
+  poolSales: number;
+  costPerUnit: number;
+  driver: OperatingCostDriver;
+  batchVolume: number;
+  batchSales: number;
+  allocatedCost: number;
+}
 
 export interface GrossProfitReport {
   start: string;
@@ -34,15 +51,7 @@ export interface GrossProfitBatchDetail {
   operatingCost: number;
   totalCost: number;
   profitOrLoss: number;
-  previousWeekStart: string | null;
-  previousWeekEnd: string | null;
-  rateWeekStart: string | null;
-  rateWeekEnd: string | null;
-  rateWeekPayroll: number;
-  rateWeekFuel: number;
-  rateWeekRealSales: number;
-  operatingRate: number;
-  operatingRateSource: OperatingRateSource;
+  operatingCostWeeks: GrossProfitOperatingWeek[];
 }
 
 export interface ProfitReport {

@@ -8,7 +8,11 @@ import {
   TableRow,
 } from "flowbite-react";
 import { HiInformationCircle } from "react-icons/hi";
-import type { GrossProfitBatchDetail, GrossProfitReport } from "../types";
+import type {
+  GrossProfitBatchDetail,
+  GrossProfitOperatingWeek,
+  GrossProfitReport,
+} from "../types";
 import type { BusinessUnitType } from "@/features/batch/types.batch";
 import { formatMXN } from "@/utils/moneyNumbers";
 import { formatHumanDate } from "@/utils/date.utils";
@@ -304,88 +308,154 @@ const formatWeekRange = (start: string | null, end: string | null) =>
     ? `${formatHumanDate(start, "short")} – ${formatHumanDate(end, "short")}`
     : "sin semana";
 
-const OperatingRateFallbackNote: React.FC<{
-  row: GrossProfitBatchDetail;
-}> = ({ row }) => {
-  const previousWeek = formatWeekRange(
-    row.previousWeekStart,
-    row.previousWeekEnd,
+const VolumeAmount: React.FC<{
+  value: number;
+  unitType: BusinessUnitType;
+}> = ({ value, unitType }) =>
+  unitType === "EGG" ? (
+    <EggQuantityDisplay totalPieces={value} className="text-[10px]" />
+  ) : (
+    <span>{formatKg(value)}</span>
   );
-  if (row.operatingRateSource === "EARLIER_WEEK") {
+
+const volumeRateUnit = (unitType: BusinessUnitType) =>
+  unitType === "EGG" ? "pieza" : "kg";
+
+const OperatingCostWeek: React.FC<{
+  week: GrossProfitOperatingWeek;
+  batchId: number;
+  unitType: BusinessUnitType;
+}> = ({ week, batchId, unitType }) => {
+  const weekLabel = formatWeekRange(week.weekStart, week.weekEnd);
+  const poolWeekLabel = formatWeekRange(week.poolWeekStart, week.poolWeekEnd);
+  const rateUnit = volumeRateUnit(unitType);
+
+  if (week.estimated) {
     return (
       <div
-        data-testid={`operating-cost-fallback-note-${row.batchId}`}
-        className="rounded border border-amber-700 bg-amber-950/60 p-2 text-amber-200"
+        data-testid={`operating-week-estimated-${batchId}`}
+        className="rounded border border-amber-700 bg-amber-950/50 p-2"
       >
-        <p>
-          La semana anterior a la entrada ({previousWeek}) no tuvo ventas
-          reales. Para no dejar el costo en cero, se usó la semana con ventas
-          más cercana hacia atrás:{" "}
-          <strong>{formatWeekRange(row.rateWeekStart, row.rateWeekEnd)}</strong>
-          . Se aplica la misma fórmula con la nómina y el combustible de esa
-          semana.
+        <p className="font-semibold text-amber-200">
+          Semana en curso · {weekLabel}{" "}
+          <span className="ml-1 rounded bg-amber-900/70 px-1 text-[10px] font-bold text-amber-100 uppercase">
+            Estimado
+          </span>
         </p>
+        {week.poolWeekStart && week.poolWeekEnd ? (
+          <>
+            <p className="mt-1">
+              La semana aún no tiene gastos registrados. Se usa como estimado la
+              última semana cerrada ({poolWeekLabel}):
+            </p>
+            {week.hasExpenses ? (
+              <>
+                <FormulaLine>
+                  {formatMXN(week.poolExpenses)} ÷{" "}
+                  <VolumeAmount value={week.poolVolume} unitType={unitType} />={" "}
+                  {formatMXN(week.costPerUnit)} / {rateUnit}
+                </FormulaLine>
+                <FormulaLine>
+                  {formatMXN(week.costPerUnit)} ×{" "}
+                  <VolumeAmount value={week.batchVolume} unitType={unitType} />={" "}
+                  {formatMXN(week.allocatedCost)}
+                </FormulaLine>
+              </>
+            ) : (
+              <p>
+                La semana de referencia no tiene gastos registrados; el estimado
+                es {formatMXN(week.allocatedCost)}.
+              </p>
+            )}
+            <p className="mt-1 text-amber-300">
+              Se actualizará cuando se registren los gastos de la semana en
+              curso.
+            </p>
+          </>
+        ) : (
+          <p>
+            No hay una semana cerrada con ventas reales para estimar el costo de
+            esta semana; por ahora es {formatMXN(week.allocatedCost)}.
+          </p>
+        )}
       </div>
     );
   }
-  if (row.operatingRateSource === "NONE") {
-    return (
-      <div
-        data-testid={`operating-cost-fallback-note-${row.batchId}`}
-        className="rounded border border-amber-700 bg-amber-950/60 p-2 text-amber-200"
-      >
-        <p>
-          La semana anterior a la entrada ({previousWeek}) y las 7 semanas
-          previas no tuvieron ventas reales; el costo de operación de esta
-          remesa es {formatMXN(row.operatingCost)}.
+
+  return (
+    <div
+      data-testid={`operating-week-closed-${batchId}-${week.weekStart}`}
+      className="rounded border border-gray-800 bg-gray-900/40 p-2"
+    >
+      <p className="font-semibold text-gray-300">Semana {weekLabel}</p>
+      {!week.hasExpenses ? (
+        <p className="mt-1">
+          Sin gastos de operación registrados en la semana. Costo asignado:{" "}
+          {formatMXN(week.allocatedCost)}.
         </p>
-      </div>
-    );
-  }
-  return null;
+      ) : week.driver === "SALES" ? (
+        <>
+          <p className="mt-1">
+            La semana no tiene volumen registrado; el gasto se reparte por
+            ventas reales:
+          </p>
+          <FormulaLine>
+            {formatMXN(week.poolExpenses)} ÷ {formatMXN(week.poolSales)} ={" "}
+            {formatMXN(week.costPerUnit)}
+          </FormulaLine>
+          <FormulaLine>
+            {formatMXN(week.costPerUnit)} × {formatMXN(week.batchSales)} ={" "}
+            {formatMXN(week.allocatedCost)}
+          </FormulaLine>
+        </>
+      ) : (
+        <>
+          <FormulaLine>
+            {formatMXN(week.poolExpenses)} ÷{" "}
+            <VolumeAmount value={week.poolVolume} unitType={unitType} />={" "}
+            {formatMXN(week.costPerUnit)} / {rateUnit}
+          </FormulaLine>
+          <FormulaLine>
+            {formatMXN(week.costPerUnit)} ×{" "}
+            <VolumeAmount value={week.batchVolume} unitType={unitType} />={" "}
+            {formatMXN(week.allocatedCost)}
+          </FormulaLine>
+        </>
+      )}
+    </div>
+  );
 };
 
 const OperatingCostCalculation: React.FC<{
   row: GrossProfitBatchDetail;
-}> = ({ row }) => {
-  const previousWeek = formatWeekRange(
-    row.previousWeekStart,
-    row.previousWeekEnd,
-  );
-  const usedWeek = formatWeekRange(row.rateWeekStart, row.rateWeekEnd);
-  const usesEarlierWeek = row.operatingRateSource === "EARLIER_WEEK";
-  const hasNoSales = row.operatingRateSource === "NONE";
+  unitType: BusinessUnitType;
+}> = ({ row, unitType }) => {
+  if (row.operatingCostWeeks.length === 0) {
+    return (
+      <p>
+        Esta remesa no tiene ventas reales, por lo que su costo de operación es{" "}
+        {formatMXN(row.operatingCost)}.
+      </p>
+    );
+  }
   return (
     <>
-      {!usesEarlierWeek && !hasNoSales ? (
-        <p>
-          Se usa la nómina más el combustible de la semana calendario anterior
-          (lun–dom) a la semana de entrada de la remesa, aplicado a sus ventas
-          reales.
-        </p>
-      ) : null}
-      <OperatingRateFallbackNote row={row} />
-      {!hasNoSales ? (
-        <>
-          <p className="mt-1 font-semibold text-gray-400">
-            {usesEarlierWeek
-              ? `Semana usada: ${usedWeek}`
-              : `Semana anterior: ${previousWeek}`}
-          </p>
-          <p>Nómina: {formatMXN(row.rateWeekPayroll)}</p>
-          <p>Combustible: {formatMXN(row.rateWeekFuel)}</p>
-          <p>Ventas reales de la semana: {formatMXN(row.rateWeekRealSales)}</p>
-          <FormulaLine>
-            ({formatMXN(row.rateWeekPayroll)} + {formatMXN(row.rateWeekFuel)}) ÷{" "}
-            {formatMXN(row.rateWeekRealSales)} ={" "}
-            {formatPercent(row.operatingRate)}
-          </FormulaLine>
-          <FormulaLine>
-            {formatPercent(row.operatingRate)} × {formatMXN(row.realSales)} ={" "}
-            {formatMXN(row.operatingCost)}
-          </FormulaLine>
-        </>
-      ) : null}
+      <p>
+        Los gastos de operación de cada semana se reparten entre el volumen real
+        vendido esa semana (piezas de huevo o kg en pollo vivo) y a la remesa le
+        toca según lo que vendió en esa semana.
+      </p>
+      {row.operatingCostWeeks.map((week) => (
+        <OperatingCostWeek
+          key={week.weekStart}
+          week={week}
+          batchId={row.batchId}
+          unitType={unitType}
+        />
+      ))}
+      <FormulaLine>
+        Costo de operación total: {formatMXN(row.operatingCost)}
+      </FormulaLine>
     </>
   );
 };
@@ -511,19 +581,20 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                 tooltipDesc={
                   <>
                     <p>
-                      Porcentaje que representan la nómina más el combustible de
-                      la semana calendario anterior (lun–dom) a la entrada de la
-                      remesa, aplicado a las ventas reales de la remesa.
+                      Cada remesa recibe su parte de los gastos de operación de
+                      cada semana en que vendió: gastos de la semana ÷ volumen
+                      real vendido en esa semana (piezas de huevo o kg en pollo
+                      vivo) × volumen vendido de la remesa en esa semana.
                     </p>
                     <p className="mt-1">
-                      Si esa semana no tuvo ventas reales, se usa la semana
-                      anterior con ventas más cercana hacia atrás (hasta 8
-                      semanas) y se explica en el detalle.
+                      La semana en curso todavía no tiene gastos registrados: se
+                      estima con el costo por pieza/kg de la última semana
+                      cerrada con ventas y se marca con “Est.” en la tabla.
                     </p>
                     <p className="mt-1 font-semibold text-gray-400">
                       Ejemplo real (remesa #{first.batchId}):
                     </p>
-                    <OperatingCostCalculation row={first} />
+                    <OperatingCostCalculation row={first} unitType={unitType} />
                   </>
                 }
               />
@@ -668,21 +739,24 @@ export const ProfitBatchTable: React.FC<Props> = ({ report, unitType }) => {
                     <CellTooltip
                       testId={`operating-cost-info-${row.batchId}`}
                       title="Cálculo del costo de operación"
-                      content={<OperatingCostCalculation row={row} />}
+                      content={
+                        <OperatingCostCalculation
+                          row={row}
+                          unitType={unitType}
+                        />
+                      }
                     >
                       <span className="inline-flex items-center justify-end gap-0.5 text-amber-300">
                         {formatMXN(row.operatingCost)}
-                        {row.operatingRateSource !== "PREVIOUS_WEEK" ? (
+                        {row.operatingCostWeeks.some(
+                          (week) => week.estimated,
+                        ) ? (
                           <span
-                            data-testid={`operating-cost-fallback-marker-${row.batchId}`}
-                            aria-label={
-                              row.operatingRateSource === "EARLIER_WEEK"
-                                ? "Se usó una semana anterior por falta de ventas"
-                                : "Sin ventas reales en las semanas de referencia"
-                            }
-                            className="inline-flex h-4 min-w-4 items-center justify-center rounded border border-amber-500/70 bg-amber-900/60 px-1 text-[10px] leading-none font-bold text-amber-200"
+                            data-testid={`operating-cost-estimated-marker-${row.batchId}`}
+                            aria-label="Incluye costo de operación estimado de la semana en curso"
+                            className="inline-flex h-4 min-w-4 items-center justify-center rounded border border-amber-500/70 bg-amber-900/60 px-1 text-[9px] leading-none font-bold text-amber-200 uppercase"
                           >
-                            *
+                            Est.
                           </span>
                         ) : null}
                       </span>

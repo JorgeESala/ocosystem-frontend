@@ -92,7 +92,7 @@ describe("ProfitSummaryCards", () => {
     ).toBeInTheDocument();
   });
 
-  it("explica que el costo de operación usa la semana calendario anterior a la entrada de cada remesa", () => {
+  it("explica que el costo de operación reparte los gastos de cada semana entre el volumen real vendido", () => {
     render(<ProfitSummaryCards report={eggGrossProfitReport} />);
 
     const tooltip = openTooltip("profit-card-operating");
@@ -101,10 +101,22 @@ describe("ProfitSummaryCards", () => {
     ).toBeInTheDocument();
     expect(
       tooltip.getByText(
-        /semana calendario anterior \(lun–dom\) a su fecha de entrada/,
+        /Cada remesa recibe su parte de los gastos de operación de cada semana en que vendió/,
       ),
     ).toBeInTheDocument();
-    expect(tooltip.getByText(/hasta 8 semanas/)).toBeInTheDocument();
+    expect(
+      tooltip.getByText(/La semana en curso aún no tiene gastos registrados/),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        "Gastos de la semana ÷ Volumen real vendido en la semana = Costo por pieza o kg",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        "Costo por pieza o kg × Volumen de la remesa vendido en la semana = Costo de operación de la remesa",
+      ),
+    ).toBeInTheDocument();
     expect(
       tooltip.getByText(
         `Suma de costo de operación de 1 remesa = ${formatMXN(180)}`,
@@ -112,37 +124,41 @@ describe("ProfitSummaryCards", () => {
     ).toBeInTheDocument();
   });
 
-  it("avisa en la tarjeta cuáles remesas usaron una semana anterior o no tuvieron ventas de referencia", () => {
-    const fallback = {
+  it("avisa en la tarjeta cuáles remesas incluyen costo estimado o vendieron en semanas sin gastos", () => {
+    const baseWeek = eggGrossProfitReport.batchDetails[0].operatingCostWeeks[0];
+    const estimated = {
       ...eggGrossProfitReport.batchDetails[0],
       batchId: 68,
-      rateWeekStart: "2026-11-23",
-      rateWeekEnd: "2026-11-29",
-      rateWeekPayroll: 6000,
-      rateWeekFuel: 3000,
-      rateWeekRealSales: 30000,
-      operatingRate: 0.3,
       operatingCost: 270,
-      operatingRateSource: "EARLIER_WEEK" as const,
+      operatingCostWeeks: [
+        {
+          ...baseWeek,
+          estimated: true,
+          batchVolume: 300,
+          allocatedCost: 270,
+        },
+      ],
     };
-    const noSales = {
+    const noExpenses = {
       ...eggGrossProfitReport.batchDetails[0],
       batchId: 70,
-      rateWeekStart: null,
-      rateWeekEnd: null,
-      rateWeekPayroll: 0,
-      rateWeekFuel: 0,
-      rateWeekRealSales: 0,
-      operatingRate: 0,
       operatingCost: 0,
-      operatingRateSource: "NONE" as const,
+      operatingCostWeeks: [
+        {
+          ...baseWeek,
+          hasExpenses: false,
+          poolExpenses: 0,
+          costPerUnit: 0,
+          allocatedCost: 0,
+        },
+      ],
     };
     render(
       <ProfitSummaryCards
         report={{
           ...eggGrossProfitReport,
           totalOperatingCost: 270,
-          batchDetails: [fallback, noSales],
+          batchDetails: [estimated, noExpenses],
         }}
       />,
     );
@@ -150,12 +166,12 @@ describe("ProfitSummaryCards", () => {
     const tooltip = openTooltip("profit-card-operating");
     expect(
       tooltip.getByText(
-        "1 remesa usó una semana anterior por falta de ventas reales: #68.",
+        "1 remesa incluye costo estimado de la semana en curso: #68.",
       ),
     ).toBeInTheDocument();
     expect(
       tooltip.getByText(
-        `1 remesa no tuvo ventas reales en la semana anterior ni en las 7 previas: #70. Su costo de operación es ${formatMXN(0)}.`,
+        `1 remesa vendió en una semana cerrada sin gastos registrados: #70. Su costo asignado en esa semana fue ${formatMXN(0)}.`,
       ),
     ).toBeInTheDocument();
     expect(

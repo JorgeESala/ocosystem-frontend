@@ -48,7 +48,9 @@ describe("ProfitReportPage", () => {
       screen.getByRole("heading", { name: "Ganancias Brutas · Huevo" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Ganancias por remesa antes de gastos operativos."),
+      screen.getByText(
+        "Ventas, costo primario, merma y gastos de operación asignados por semana.",
+      ),
     ).toBeInTheDocument();
     expect(mocks.useProfitReport).toHaveBeenCalledWith(
       "EGG",
