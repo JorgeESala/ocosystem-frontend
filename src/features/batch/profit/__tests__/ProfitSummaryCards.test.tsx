@@ -92,21 +92,92 @@ describe("ProfitSummaryCards", () => {
     ).toBeInTheDocument();
   });
 
-  it("explica el cálculo del costo de operación con los valores del periodo anterior", () => {
+  it("explica que el costo de operación reparte los gastos de cada semana entre el volumen real vendido", () => {
     render(<ProfitSummaryCards report={eggGrossProfitReport} />);
 
     const tooltip = openTooltip("profit-card-operating");
     expect(
       tooltip.getByText("Costo de operación del periodo"),
     ).toBeInTheDocument();
-    expect(tooltip.getByText(/Periodo anterior:/)).toBeInTheDocument();
     expect(
       tooltip.getByText(
-        `(${formatMXN(10000)} + ${formatMXN(2000)}) ÷ ${formatMXN(60000)} = 20.00%`,
+        /Cada remesa recibe su parte de los gastos de operación de cada semana en que vendió/,
       ),
     ).toBeInTheDocument();
     expect(
-      tooltip.getByText(`20.00% × ${formatMXN(900)} = ${formatMXN(180)}`),
+      tooltip.getByText(/La semana en curso aún no tiene gastos registrados/),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        "Gastos de la semana ÷ Volumen real vendido en la semana = Costo por pieza o kg",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        "Costo por pieza o kg × Volumen de la remesa vendido en la semana = Costo de operación de la remesa",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        `Suma de costo de operación de 1 remesa = ${formatMXN(180)}`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("avisa en la tarjeta cuáles remesas incluyen costo estimado o vendieron en semanas sin gastos", () => {
+    const baseWeek = eggGrossProfitReport.batchDetails[0].operatingCostWeeks[0];
+    const estimated = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 68,
+      operatingCost: 270,
+      operatingCostWeeks: [
+        {
+          ...baseWeek,
+          estimated: true,
+          batchVolume: 300,
+          allocatedCost: 270,
+        },
+      ],
+    };
+    const noExpenses = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 70,
+      operatingCost: 0,
+      operatingCostWeeks: [
+        {
+          ...baseWeek,
+          hasExpenses: false,
+          poolExpenses: 0,
+          costPerUnit: 0,
+          allocatedCost: 0,
+        },
+      ],
+    };
+    render(
+      <ProfitSummaryCards
+        report={{
+          ...eggGrossProfitReport,
+          totalOperatingCost: 270,
+          batchDetails: [estimated, noExpenses],
+        }}
+      />,
+    );
+
+    const tooltip = openTooltip("profit-card-operating");
+    expect(
+      tooltip.getByText(
+        "1 remesa incluye costo estimado de la semana en curso: #68.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        `1 remesa vendió en una semana cerrada sin gastos registrados: #70. Su costo asignado en esa semana fue ${formatMXN(0)}.`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      tooltip.getByText(
+        `Suma de costo de operación de 2 remesas = ${formatMXN(270)}`,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -186,28 +257,6 @@ describe("ProfitSummaryCards", () => {
         `${formatMXN(1000)} − ${formatMXN(110)} − ${formatMXN(340)} = ${formatMXN(550)}`,
       ),
     ).toBeInTheDocument();
-  });
-
-  it("explica cuando el periodo anterior no tuvo ventas reales sin dividir entre cero", () => {
-    render(
-      <ProfitSummaryCards
-        report={{
-          ...eggGrossProfitReport,
-          previousPeriodRealSales: 0,
-          operatingRate: 0,
-          totalOperatingCost: 0,
-          totalProfitOrLoss: 540,
-        }}
-      />,
-    );
-
-    const tooltip = openTooltip("profit-card-operating");
-    expect(
-      tooltip.getByText(
-        "El periodo anterior no tuvo ventas reales; el costo de operación es $0.00.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/÷ \$0\.00/)).not.toBeInTheDocument();
   });
 
   it("conserva la etiqueta original de merma cuando la remesa no tiene aliado", () => {

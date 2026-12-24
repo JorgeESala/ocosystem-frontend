@@ -1,12 +1,25 @@
+export type OperatingCostDriver = "VOLUME" | "SALES";
+
+export interface GrossProfitOperatingWeek {
+  weekStart: string;
+  weekEnd: string;
+  estimated: boolean;
+  hasExpenses: boolean;
+  poolWeekStart: string | null;
+  poolWeekEnd: string | null;
+  poolExpenses: number;
+  poolVolume: number;
+  poolSales: number;
+  costPerUnit: number;
+  driver: OperatingCostDriver;
+  batchVolume: number;
+  batchSales: number;
+  allocatedCost: number;
+}
+
 export interface GrossProfitReport {
   start: string;
   end: string;
-  previousPeriodStart: string;
-  previousPeriodEnd: string;
-  previousPeriodPayroll: number;
-  previousPeriodFuel: number;
-  previousPeriodRealSales: number;
-  operatingRate: number;
   totalSales: number;
   totalPrimaryCost: number;
   totalMermaCost: number;
@@ -38,6 +51,7 @@ export interface GrossProfitBatchDetail {
   operatingCost: number;
   totalCost: number;
   profitOrLoss: number;
+  operatingCostWeeks: GrossProfitOperatingWeek[];
 }
 
 export interface ProfitReport {

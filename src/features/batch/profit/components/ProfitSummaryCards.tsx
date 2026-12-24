@@ -1,7 +1,6 @@
 import React from "react";
 import { HiInformationCircle } from "react-icons/hi";
 import { formatMXN } from "@/utils/moneyNumbers";
-import { formatHumanDate } from "@/utils/date.utils";
 import type { GrossProfitReport } from "../types";
 import { formatPercent } from "../utils/profitFormat";
 import { getMermaShare } from "../utils/profitFormulas";
@@ -58,7 +57,12 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
     report.totalProfitOrLoss >= 0 ? "border-emerald-800" : "border-rose-800";
   const profitBg =
     report.totalProfitOrLoss >= 0 ? "bg-emerald-900/50" : "bg-rose-900/50";
-  const periodLabel = `${formatHumanDate(report.previousPeriodStart, "short")} – ${formatHumanDate(report.previousPeriodEnd, "short")}`;
+  const estimatedBatches = report.batchDetails.filter((row) =>
+    row.operatingCostWeeks.some((week) => week.estimated),
+  );
+  const missingExpensesBatches = report.batchDetails.filter((row) =>
+    row.operatingCostWeeks.some((week) => !week.estimated && !week.hasExpenses),
+  );
   const totalRegisteredSales = report.batchDetails.reduce(
     (sum, row) => sum + row.realSales + row.allySalesAmount,
     0,
@@ -207,39 +211,54 @@ export const ProfitSummaryCards: React.FC<Props> = ({ report }) => {
         tooltipDesc={
           <>
             <p>
-              Porcentaje de nómina más combustible del periodo anterior sobre
-              sus ventas reales, aplicado a las ventas reales de las remesas del
-              rango.
+              Cada remesa recibe su parte de los gastos de operación de cada
+              semana en que vendió: los gastos de la semana se reparten entre el
+              volumen real vendido en esa semana (piezas de huevo o kg en pollo
+              vivo). Este total es la suma del costo de operación de todas las
+              remesas del rango.
+            </p>
+            <p className="mt-1">
+              La semana en curso aún no tiene gastos registrados: se estima con
+              el costo por pieza/kg de la última semana cerrada con ventas y se
+              marca con “Est.” en la tabla.
             </p>
             <p className="mt-1 font-semibold text-gray-400">
-              Periodo anterior: {periodLabel}
+              Fórmula por remesa:
             </p>
-            <p>Nómina: {formatMXN(report.previousPeriodPayroll)}</p>
-            <p>Combustible: {formatMXN(report.previousPeriodFuel)}</p>
-            <p>
-              Ventas reales periodo anterior:{" "}
-              {formatMXN(report.previousPeriodRealSales)}
-            </p>
-            {report.previousPeriodRealSales > 0 ? (
-              <>
-                <FormulaLine>
-                  ({formatMXN(report.previousPeriodPayroll)} +{" "}
-                  {formatMXN(report.previousPeriodFuel)}) ÷{" "}
-                  {formatMXN(report.previousPeriodRealSales)} ={" "}
-                  {formatPercent(report.operatingRate)}
-                </FormulaLine>
-                <FormulaLine>
-                  {formatPercent(report.operatingRate)} ×{" "}
-                  {formatMXN(report.totalSales)} ={" "}
-                  {formatMXN(report.totalOperatingCost)}
-                </FormulaLine>
-              </>
-            ) : (
-              <FormulaLine>
-                El periodo anterior no tuvo ventas reales; el costo de operación
-                es {formatMXN(report.totalOperatingCost)}.
-              </FormulaLine>
-            )}
+            <FormulaLine>
+              Gastos de la semana ÷ Volumen real vendido en la semana = Costo
+              por pieza o kg
+            </FormulaLine>
+            <FormulaLine>
+              Costo por pieza o kg × Volumen de la remesa vendido en la semana =
+              Costo de operación de la remesa
+            </FormulaLine>
+            <FormulaLine>
+              Suma de costo de operación de {report.batchDetails.length}{" "}
+              {report.batchDetails.length === 1 ? "remesa" : "remesas"} ={" "}
+              {formatMXN(report.totalOperatingCost)}
+            </FormulaLine>
+            {estimatedBatches.length > 0 ? (
+              <p className="text-amber-300">
+                {estimatedBatches.length === 1
+                  ? "1 remesa incluye"
+                  : `${estimatedBatches.length} remesas incluyen`}{" "}
+                costo estimado de la semana en curso:{" "}
+                {estimatedBatches.map((row) => `#${row.batchId}`).join(", ")}.
+              </p>
+            ) : null}
+            {missingExpensesBatches.length > 0 ? (
+              <p>
+                {missingExpensesBatches.length === 1
+                  ? "1 remesa vendió"
+                  : `${missingExpensesBatches.length} remesas vendieron`}{" "}
+                en una semana cerrada sin gastos registrados:{" "}
+                {missingExpensesBatches
+                  .map((row) => `#${row.batchId}`)
+                  .join(", ")}
+                . Su costo asignado en esa semana fue {formatMXN(0)}.
+              </p>
+            ) : null}
           </>
         }
       />
