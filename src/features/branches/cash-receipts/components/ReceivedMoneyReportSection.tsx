@@ -436,6 +436,8 @@ export default function ReceivedMoneyReportSection({
   onOpenReceipt,
 }: Props) {
   const [expandedBranchId, setExpandedBranchId] = useState<number | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const toggleBranch = (branchId: number) =>
     setExpandedBranchId((current) => (current === branchId ? null : branchId));
   const report = reportQuery.data;
@@ -451,12 +453,20 @@ export default function ReceivedMoneyReportSection({
     [report],
   );
 
-  const handleExport = () => {
-    if (!report || reportQuery.isFetching) return;
+  const handleExport = async () => {
+    if (!report || reportQuery.isFetching || isExporting) return;
     if (report.rows.length === 0 && report.omittedNoBreakdownReceipts === 0) {
       return;
     }
-    exportReceivedMoneyReport(report);
+    setIsExporting(true);
+    setExportError(null);
+    try {
+      await exportReceivedMoneyReport(report);
+    } catch {
+      setExportError("No se pudo generar el archivo Excel. Intenta de nuevo.");
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const hasRows = (report?.rows.length ?? 0) > 0;
@@ -553,18 +563,23 @@ export default function ReceivedMoneyReportSection({
               <Button
                 color="gray"
                 size="sm"
-                onClick={handleExport}
+                onClick={() => void handleExport()}
                 disabled={
-                  !canExport || reportQuery.isFetching || reportQuery.isLoading
+                  !canExport ||
+                  reportQuery.isFetching ||
+                  reportQuery.isLoading ||
+                  isExporting
                 }
               >
                 <HiDownload className="mr-2 h-4 w-4" />
-                Exportar Excel
+                {isExporting ? "Exportando..." : "Exportar Excel"}
               </Button>
             </div>
           </div>
         </div>
       </section>
+
+      {exportError && <Alert color="failure">{exportError}</Alert>}
 
       {reportQuery.isError && (
         <Alert color="failure">

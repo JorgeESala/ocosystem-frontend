@@ -1,24 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
-import * as XLSX from "xlsx";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Worksheet } from "exceljs";
 import type { ReceivedMoneyReport } from "@/features/branches/cash-receipts/types";
 import {
+  buildReceivedMoneyReportWorkbook,
   defaultReceivedMoneyRange,
   exportReceivedMoneyReport,
   formatReportDate,
   receivedMoneyFileName,
-  receivedMoneyOmittedSheet,
-  receivedMoneySheet,
   receivedMoneyUnitKey,
 } from "../utils/receivedMoneyReport";
 
-vi.mock("xlsx", () => ({
-  utils: {
-    book_new: vi.fn(() => ({})),
-    aoa_to_sheet: vi.fn(() => ({})),
-    book_append_sheet: vi.fn(),
-  },
-  writeFile: vi.fn(),
-}));
+const CURRENCY_FORMAT = '"$" #,##0.00;-"$" #,##0.00;"$" -';
 
 const baseReport: ReceivedMoneyReport = {
   from: "2026-12-01",
@@ -65,6 +57,82 @@ const baseReport: ReceivedMoneyReport = {
   omittedNoBreakdownTotal: 0,
 };
 
+const sinPolloReport: ReceivedMoneyReport = {
+  ...baseReport,
+  excludeChicken: true,
+  businessUnits: [
+    { businessUnitId: 2, businessUnitName: "Huevo" },
+    { businessUnitId: 3, businessUnitName: "Verduras" },
+  ],
+  rows: [
+    {
+      ...baseReport.rows[0],
+      receivedTotal: 300,
+      amounts: [
+        { businessUnitId: 2, businessUnitName: "Huevo", receivedCash: 200 },
+        {
+          businessUnitId: 3,
+          businessUnitName: "Verduras",
+          receivedCash: 100,
+        },
+      ],
+    },
+  ],
+  totalReceived: 300,
+  totalsByBusinessUnit: [
+    { businessUnitId: 2, businessUnitName: "Huevo", receivedCash: 200 },
+    { businessUnitId: 3, businessUnitName: "Verduras", receivedCash: 100 },
+  ],
+  omittedNoBreakdownReceipts: 1,
+  omittedNoBreakdownTotal: 500,
+};
+
+const omittedReport: ReceivedMoneyReport = {
+  ...sinPolloReport,
+  omittedNoBreakdownReceipts: 2,
+  omittedNoBreakdownTotal: 700,
+  omittedReceipts: [
+    {
+      receiptId: 10,
+      branchId: 2,
+      branchName: "Sur",
+      periodStart: "2026-11-24",
+      periodEnd: "2026-11-30",
+      receivedDate: "2026-12-02",
+      receivedTotal: 500,
+    },
+    {
+      receiptId: 11,
+      branchId: 1,
+      branchName: "Norte",
+      periodStart: "2026-11-17",
+      periodEnd: "2026-11-23",
+      receivedDate: "2026-12-04",
+      receivedTotal: 200,
+    },
+  ],
+};
+
+const rowValues = (sheet: Worksheet, rowNumber: number, count: number) =>
+  Array.from(
+    { length: count },
+    (_, index) => sheet.getRow(rowNumber).getCell(index + 1).value ?? null,
+  );
+
+const sheetText = (sheet: Worksheet) => {
+  const values: string[] = [];
+  sheet.eachRow((row) => {
+    row.eachCell((cell) => {
+      if (cell.value != null) values.push(String(cell.value));
+    });
+  });
+  return values.join(" | ");
+};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe("receivedMoneyReport utilities", () => {
   it("defaults to the last seven complete days", () => {
     const range = defaultReceivedMoneyRange(new Date(2026, 11, 18, 15, 30));
@@ -87,21 +155,22 @@ describe("receivedMoneyReport utilities", () => {
     expect(formatReportDate("sin-fecha")).toBe("sin-fecha");
   });
 
-  it("builds the sheet with dynamic units, blank cells, totals and notes", () => {
-    const sheet = receivedMoneySheet(baseReport);
+  it("builds the styled sheet with dynamic units, blanks, totals and notes", async () => {
+    const workbook = await buildReceivedMoneyReportWorkbook(baseReport);
+    const sheet = workbook.getWorksheet("Dinero recibido");
 
-    expect(sheet.name).toBe("Dinero recibido");
-    expect(sheet.rows[0]).toEqual([
-      "Sucursal",
-      "Pollo",
-      "Huevo",
-      "Verduras",
-      "Total recibido",
-      "Cuentas desde",
-      "Cuentas hasta",
-      "Recibido el",
+    expect(sheet).toBeTruthy();
+    expect(rowValues(sheet!, 1, 8)).toEqual([
+      "SUCURSAL",
+      "POLLO",
+      "HUEVO",
+      "VERDURAS",
+      "TOTAL RECIBIDO",
+      "CUENTAS DESDE",
+      "CUENTAS HASTA",
+      "RECIBIDO EL",
     ]);
-    expect(sheet.rows[1]).toEqual([
+    expect(rowValues(sheet!, 2, 8)).toEqual([
       "Norte",
       1000,
       200,
@@ -111,184 +180,185 @@ describe("receivedMoneyReport utilities", () => {
       "30/11/2026",
       "01/12/2026, 03/12/2026",
     ]);
-    expect(sheet.rows[2]).toEqual([
+    expect(rowValues(sheet!, 3, 8)).toEqual([
       "Sur",
-      "",
-      "",
-      "",
+      null,
+      null,
+      null,
       500,
       "24/11/2026",
       "30/11/2026",
       "02/12/2026",
     ]);
-    expect(sheet.rows[3]).toEqual(["Total", 1000, 200, 100, 1800, "", "", ""]);
-    expect(sheet.rows[5]).toEqual([
+    expect(rowValues(sheet!, 4, 8)).toEqual([
+      "Total",
+      1000,
+      200,
+      100,
+      1800,
+      null,
+      null,
+      null,
+    ]);
+    expect(sheet!.getCell("A6").value).toBe(
       "Filtrado por fecha de recepción: 01/12/2026 al 07/12/2026.",
-    ]);
-    expect(sheet.rows[6]).toEqual([
+    );
+    expect(sheet!.getCell("A7").value).toBe(
       "Una fila por sucursal: si hay varias recepciones en el rango, los montos se suman y el periodo y las fechas se combinan.",
-    ]);
-    expect(sheet.rows[7]).toEqual([
+    );
+    expect(sheet!.getCell("A8").value).toBe(
       "Las celdas vacías indican recepciones sin desglose o desglose parcial por unidad de negocio; su monto está incluido en Total recibido.",
-    ]);
-    expect(sheet.cols).toHaveLength(8);
+    );
+    expect(sheet!.getCell("B6").isMerged).toBe(true);
+    expect(sheet!.getCell("B6").master.address).toBe("A6");
+    expect(sheet!.getCell("H8").master.address).toBe("A8");
   });
 
-  it("names the sin pollo sheet and file and notes omitted receipts", () => {
+  it("applies the reference colors, filters, currency format and total emphasis", async () => {
+    const workbook = await buildReceivedMoneyReportWorkbook(baseReport);
+    const sheet = workbook.getWorksheet("Dinero recibido")!;
+
+    const header = sheet.getCell("A1");
+    expect(header.fill).toEqual({
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF146082" },
+    });
+    expect(header.font).toMatchObject({
+      bold: true,
+      color: { argb: "FFFFFFFF" },
+    });
+    expect(sheet.getCell("A2").fill).toEqual({
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFFFFFFF" },
+    });
+    expect(sheet.getCell("A3").fill).toEqual({
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFC1E5F6" },
+    });
+    expect(sheet.getCell("A4").fill).toEqual({
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFFFFFFF" },
+    });
+    expect(sheet.getCell("A4").font?.bold).toBe(true);
+    expect(sheet.getCell("E4").font?.bold).toBe(true);
+    expect(sheet.getCell("B2").numFmt).toBe(CURRENCY_FORMAT);
+    expect(sheet.getCell("E3").numFmt).toBe(CURRENCY_FORMAT);
+    expect(sheet.getCell("B3").numFmt).toBe(CURRENCY_FORMAT);
+    expect(sheet.getCell("B3").value).toBeNull();
+    expect(sheet.getCell("B2").alignment?.horizontal).toBe("right");
+    expect(sheet.getCell("A2").alignment?.horizontal).toBe("left");
+    expect(sheet.autoFilter).toBe("A1:H3");
+    expect(sheet.views).toEqual([{ state: "frozen", ySplit: 1 }]);
+  });
+
+  it("formats zero values while keeping missing breakdowns blank", async () => {
     const report: ReceivedMoneyReport = {
       ...baseReport,
-      excludeChicken: true,
-      businessUnits: [
-        { businessUnitId: 2, businessUnitName: "Huevo" },
-        { businessUnitId: 3, businessUnitName: "Verduras" },
-      ],
       rows: [
         {
           ...baseReport.rows[0],
-          receivedTotal: 300,
           amounts: [
-            { businessUnitId: 2, businessUnitName: "Huevo", receivedCash: 200 },
-            {
-              businessUnitId: 3,
-              businessUnitName: "Verduras",
-              receivedCash: 100,
-            },
+            { businessUnitId: 1, businessUnitName: "Pollo", receivedCash: 0 },
           ],
         },
+        baseReport.rows[1],
       ],
-      totalReceived: 300,
-      totalsByBusinessUnit: [
-        { businessUnitId: 2, businessUnitName: "Huevo", receivedCash: 200 },
-        { businessUnitId: 3, businessUnitName: "Verduras", receivedCash: 100 },
-      ],
-      omittedNoBreakdownReceipts: 1,
-      omittedNoBreakdownTotal: 500,
-    };
-
-    expect(receivedMoneyFileName(report)).toBe(
-      "dinero-recibido-sin-pollo-2026-12-01_2026-12-07.xlsx",
-    );
-    const sheet = receivedMoneySheet(report);
-    expect(sheet.name).toBe("Dinero recibido sin pollo");
-    expect(sheet.rows[0]).toEqual([
-      "Sucursal",
-      "Huevo",
-      "Verduras",
-      "Total recibido",
-      "Cuentas desde",
-      "Cuentas hasta",
-      "Recibido el",
-    ]);
-    expect(sheet.rows.some((row) => String(row[0]).includes("sin pollo"))).toBe(
-      true,
-    );
-    expect(
-      sheet.rows.some((row) =>
-        String(row[0]).includes("Se omitieron 1 recepción(es)"),
+      totalsByBusinessUnit: baseReport.totalsByBusinessUnit.map((total) =>
+        total.businessUnitId === 1 ? { ...total, receivedCash: 0 } : total,
       ),
-    ).toBe(true);
+    };
+    const workbook = await buildReceivedMoneyReportWorkbook(report);
+    const sheet = workbook.getWorksheet("Dinero recibido")!;
+
+    expect(sheet.getCell("B2").value).toBe(0);
+    expect(sheet.getCell("B2").numFmt).toBe(CURRENCY_FORMAT);
+    expect(sheet.getCell("B3").value).toBeNull();
+    expect(sheet.getCell("B3").numFmt).toBe(CURRENCY_FORMAT);
+    expect(sheet.getCell("B4").value).toBe(0);
+    expect(sheet.getCell("B4").numFmt).toBe(CURRENCY_FORMAT);
   });
 
-  it("builds the omitted receipts sheet with receipt details and notes", () => {
-    const report: ReceivedMoneyReport = {
-      ...baseReport,
-      excludeChicken: true,
-      omittedNoBreakdownReceipts: 2,
-      omittedNoBreakdownTotal: 700,
-      omittedReceipts: [
-        {
-          receiptId: 10,
-          branchId: 2,
-          branchName: "Sur",
-          periodStart: "2026-11-24",
-          periodEnd: "2026-11-30",
-          receivedDate: "2026-12-02",
-          receivedTotal: 500,
-        },
-        {
-          receiptId: 11,
-          branchId: 1,
-          branchName: "Norte",
-          periodStart: "2026-11-17",
-          periodEnd: "2026-11-23",
-          receivedDate: "2026-12-04",
-          receivedTotal: 200,
-        },
-      ],
-    };
+  it("names the sin pollo sheet and file and notes omitted receipts", async () => {
+    expect(receivedMoneyFileName(sinPolloReport)).toBe(
+      "dinero-recibido-sin-pollo-2026-12-01_2026-12-07.xlsx",
+    );
+    const workbook = await buildReceivedMoneyReportWorkbook(sinPolloReport);
+    const sheet = workbook.getWorksheet("Dinero recibido sin pollo");
 
-    const main = receivedMoneySheet(report);
-    expect(
-      main.rows.some((row) =>
-        String(row[0]).includes(
-          'El detalle está en la hoja "Omitidas sin desglose"',
-        ),
-      ),
-    ).toBe(true);
-    const omitted = receivedMoneyOmittedSheet(report);
-    expect(omitted).not.toBeNull();
-    expect(omitted?.name).toBe("Omitidas sin desglose");
-    expect(omitted?.rows[0]).toEqual([
-      "Sucursal",
-      "Cuentas desde",
-      "Cuentas hasta",
-      "Recibido el",
-      "Total recibido",
+    expect(sheet).toBeTruthy();
+    expect(rowValues(sheet!, 1, 7)).toEqual([
+      "SUCURSAL",
+      "HUEVO",
+      "VERDURAS",
+      "TOTAL RECIBIDO",
+      "CUENTAS DESDE",
+      "CUENTAS HASTA",
+      "RECIBIDO EL",
     ]);
-    expect(omitted?.rows[1]).toEqual([
+    expect(sheetText(sheet!)).toContain("sin pollo");
+    expect(sheetText(sheet!)).toContain("Se omitieron 1 recepción(es)");
+  });
+
+  it("builds the styled omitted receipts sheet with receipt details and notes", async () => {
+    const workbook = await buildReceivedMoneyReportWorkbook(omittedReport);
+    const main = workbook.getWorksheet("Dinero recibido sin pollo")!;
+    expect(sheetText(main)).toContain(
+      'El detalle está en la hoja "Omitidas sin desglose"',
+    );
+
+    const omitted = workbook.getWorksheet("Omitidas sin desglose");
+    expect(omitted).toBeTruthy();
+    expect(rowValues(omitted!, 1, 5)).toEqual([
+      "SUCURSAL",
+      "CUENTAS DESDE",
+      "CUENTAS HASTA",
+      "RECIBIDO EL",
+      "TOTAL RECIBIDO",
+    ]);
+    expect(rowValues(omitted!, 2, 5)).toEqual([
       "Sur",
       "24/11/2026",
       "30/11/2026",
       "02/12/2026",
       500,
     ]);
-    expect(omitted?.rows[2]).toEqual([
+    expect(rowValues(omitted!, 3, 5)).toEqual([
       "Norte",
       "17/11/2026",
       "23/11/2026",
       "04/12/2026",
       200,
     ]);
-    expect(String(omitted?.rows[4]?.[0])).toContain("no solo el de Pollo");
-    expect(omitted?.cols).toHaveLength(5);
-  });
-
-  it("returns no omitted sheet when there are no omitted receipts", () => {
-    expect(receivedMoneyOmittedSheet(baseReport)).toBeNull();
-    expect(receivedMoneyOmittedSheet({ omittedReceipts: [] })).toBeNull();
-  });
-
-  it("keeps the summary note when omitted details are not available", () => {
-    const sheet = receivedMoneySheet({
-      ...baseReport,
-      omittedNoBreakdownReceipts: 1,
-      omittedNoBreakdownTotal: 500,
-    });
-
-    expect(
-      sheet.rows.some((row) =>
-        String(row[0]).includes(
-          "Se omitieron 1 recepción(es) sin desglose que incluyen pollo ($500.00 recibidos)",
-        ),
-      ),
-    ).toBe(true);
-  });
-
-  it("writes the workbook with the report file name", () => {
-    exportReceivedMoneyReport(baseReport);
-
-    expect(XLSX.writeFile).toHaveBeenCalledWith(
-      expect.anything(),
-      "dinero-recibido-2026-12-01_2026-12-07.xlsx",
+    expect(String(omitted!.getCell("A5").value)).toContain(
+      "no solo el de Pollo",
     );
+    expect(omitted!.getCell("A1").fill).toEqual({
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF146082" },
+    });
+    expect(omitted!.getCell("A3").fill).toEqual({
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFC1E5F6" },
+    });
+    expect(omitted!.getCell("E2").numFmt).toBe(CURRENCY_FORMAT);
+    expect(omitted!.autoFilter).toBe("A1:E3");
   });
 
-  it("adds the omitted receipts sheet only when details exist", () => {
+  it("builds the sheet summary and notes when every receipt was omitted", async () => {
     const report: ReceivedMoneyReport = {
-      ...baseReport,
-      excludeChicken: true,
-      omittedNoBreakdownReceipts: 1,
-      omittedNoBreakdownTotal: 500,
+      ...sinPolloReport,
+      rows: [],
+      totalReceived: 0,
+      totalsByBusinessUnit: [
+        { businessUnitId: 2, businessUnitName: "Huevo", receivedCash: 0 },
+        { businessUnitId: 3, businessUnitName: "Verduras", receivedCash: 0 },
+      ],
       omittedReceipts: [
         {
           receiptId: 10,
@@ -301,15 +371,91 @@ describe("receivedMoneyReport utilities", () => {
         },
       ],
     };
-    vi.mocked(XLSX.utils.book_append_sheet).mockClear();
+    const workbook = await buildReceivedMoneyReportWorkbook(report);
+    const sheet = workbook.getWorksheet("Dinero recibido sin pollo")!;
 
-    exportReceivedMoneyReport(baseReport);
-    expect(XLSX.utils.book_append_sheet).toHaveBeenCalledTimes(1);
+    expect(rowValues(sheet, 2, 7)).toEqual([
+      "Total",
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+    ]);
+    expect(sheet.autoFilter).toBeNull();
+    expect(sheet.getCell("A4").value).toBe(
+      "Filtrado por fecha de recepción: 01/12/2026 al 07/12/2026.",
+    );
+    expect(sheet.getCell("B4").master.address).toBe("A4");
+    expect(workbook.getWorksheet("Omitidas sin desglose")).toBeTruthy();
+  });
 
-    vi.mocked(XLSX.utils.book_append_sheet).mockClear();
-    exportReceivedMoneyReport(report);
-    expect(
-      vi.mocked(XLSX.utils.book_append_sheet).mock.calls.map((call) => call[2]),
-    ).toEqual(["Dinero recibido sin pollo", "Omitidas sin desglose"]);
+  it("returns no omitted sheet when there are no omitted receipts", async () => {
+    const workbook = await buildReceivedMoneyReportWorkbook(baseReport);
+
+    expect(workbook.getWorksheet("Omitidas sin desglose")).toBeUndefined();
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+      "Dinero recibido",
+    ]);
+  });
+
+  it("keeps the summary note when omitted details are not available", async () => {
+    const workbook = await buildReceivedMoneyReportWorkbook(sinPolloReport);
+    const sheet = workbook.getWorksheet("Dinero recibido sin pollo")!;
+
+    expect(sheetText(sheet)).toContain(
+      "Se omitieron 1 recepción(es) sin desglose que incluyen pollo ($500.00 recibidos)",
+    );
+    expect(workbook.getWorksheet("Omitidas sin desglose")).toBeUndefined();
+  });
+
+  it("downloads the styled workbook with the report file name", async () => {
+    let exportedBlob: Blob | undefined;
+    const createObjectURL = vi.fn((blob: Blob) => {
+      exportedBlob = blob;
+      return "blob:received-report";
+    });
+    const revokeObjectURL = vi.fn();
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      writable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      writable: true,
+      value: revokeObjectURL,
+    });
+    let downloadedName = "";
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadedName = this.download;
+      });
+
+    try {
+      await exportReceivedMoneyReport(baseReport);
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(exportedBlob).toBeInstanceOf(Blob);
+      expect(downloadedName).toBe("dinero-recibido-2026-12-01_2026-12-07.xlsx");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:received-report");
+    } finally {
+      click.mockRestore();
+      Object.defineProperty(URL, "createObjectURL", {
+        configurable: true,
+        writable: true,
+        value: originalCreate,
+      });
+      Object.defineProperty(URL, "revokeObjectURL", {
+        configurable: true,
+        writable: true,
+        value: originalRevoke,
+      });
+    }
   });
 });
