@@ -27,6 +27,14 @@ export async function listMessages(
   return data;
 }
 
+export async function downloadArtifact(artifactId: number): Promise<Blob> {
+  const { data } = await http.get<Blob>(
+    `/api/v1/assistant/artifacts/${artifactId}/download`,
+    { responseType: "blob", headers: PUBLIC_HEADERS },
+  );
+  return data;
+}
+
 export interface StreamChatParams {
   conversationId?: number | null;
   message: string;

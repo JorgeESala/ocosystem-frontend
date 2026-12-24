@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listConversations, listMessages, streamChat } from "./assistant.api";
-import type { AssistantConversation, AssistantUiMessage } from "../types";
+import type {
+  AssistantArtifact,
+  AssistantConversation,
+  AssistantUiMessage,
+} from "../types";
 
 function parsePayload<T>(data: string): T | null {
   try {
@@ -69,6 +73,7 @@ export function useAssistant() {
           id: message.id,
           role: message.role === "USER" ? "USER" : "ASSISTANT",
           content: message.content,
+          artifacts: message.artifacts ?? [],
         })),
       );
     } catch {
@@ -127,6 +132,26 @@ export function useAssistant() {
                     : item,
                 ),
               );
+            } else if (event === "artifact") {
+              const payload = parsePayload<AssistantArtifact>(data);
+              if (payload && typeof payload.id === "number") {
+                const artifact = payload;
+                setMessages((prev) =>
+                  prev.map((message) =>
+                    message.id === assistantLocalId
+                      ? {
+                          ...message,
+                          artifacts: [
+                            ...(message.artifacts ?? []).filter(
+                              (existing) => existing.id !== artifact.id,
+                            ),
+                            artifact,
+                          ],
+                        }
+                      : message,
+                  ),
+                );
+              }
             } else if (event === "done") {
               const payload = parsePayload<{ conversationId?: number }>(data);
               receivedDone = true;

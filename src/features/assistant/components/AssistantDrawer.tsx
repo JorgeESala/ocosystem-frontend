@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Drawer, DrawerHeader, DrawerItems } from "flowbite-react";
 import { HiChatAlt2, HiPaperAirplane, HiPlus } from "react-icons/hi";
+import { downloadArtifact } from "../api/assistant.api";
 import { useAssistant } from "../api/useAssistant";
+import type { AssistantArtifact } from "../types";
 
 export default function AssistantDrawer() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  const [artifactError, setArtifactError] = useState<string | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const {
     conversations,
@@ -57,6 +60,35 @@ export default function AssistantDrawer() {
       return;
     }
     void selectConversation(Number(value));
+  };
+
+  const handleDownload = async (artifact: AssistantArtifact) => {
+    setArtifactError(null);
+    try {
+      const blob = await downloadArtifact(artifact.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = artifact.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setArtifactError("No se pudo descargar el archivo. Intenta de nuevo.");
+    }
+  };
+
+  const handleOpen = async (artifact: AssistantArtifact) => {
+    setArtifactError(null);
+    try {
+      const blob = await downloadArtifact(artifact.id);
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      setArtifactError("No se pudo abrir el archivo. Intenta de nuevo.");
+    }
   };
 
   return (
@@ -121,7 +153,7 @@ export default function AssistantDrawer() {
                 className={
                   message.role === "USER"
                     ? "flex justify-end"
-                    : "flex justify-start"
+                    : "flex flex-col items-start gap-2"
                 }
               >
                 <div
@@ -145,6 +177,47 @@ export default function AssistantDrawer() {
                     message.content
                   )}
                 </div>
+                {message.artifacts && message.artifacts.length > 0 && (
+                  <div className="flex w-full max-w-[85%] flex-col gap-2">
+                    {message.artifacts.map((artifact) => (
+                      <div
+                        key={artifact.id}
+                        data-testid="assistant-artifact"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-gray-100">
+                            {artifact.filename}
+                          </p>
+                          <p className="text-[11px] text-gray-400 uppercase">
+                            {artifact.format} ·{" "}
+                            {Math.max(1, Math.round(artifact.sizeBytes / 1024))}{" "}
+                            KB
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          {(artifact.format === "pdf" ||
+                            artifact.format === "html") && (
+                            <button
+                              type="button"
+                              onClick={() => void handleOpen(artifact)}
+                              className="rounded border border-slate-500 px-2 py-1 text-gray-200 hover:bg-slate-700"
+                            >
+                              Abrir
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void handleDownload(artifact)}
+                            className="rounded bg-blue-600 px-2 py-1 text-white hover:bg-blue-500"
+                          >
+                            Descargar
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
             {sending && status && (
@@ -157,6 +230,14 @@ export default function AssistantDrawer() {
               className="rounded-lg bg-red-900/40 px-3 py-2 text-xs text-red-200"
             >
               {error}
+            </p>
+          )}
+          {artifactError && (
+            <p
+              role="alert"
+              className="rounded-lg bg-red-900/40 px-3 py-2 text-xs text-red-200"
+            >
+              {artifactError}
             </p>
           )}
           <form onSubmit={handleSend} className="flex items-end gap-2">

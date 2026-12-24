@@ -15,6 +15,7 @@ vi.mock("@/shared/api/http", () => {
 import { fetchEventSource } from "@microsoft/fetch-event-source";
 import { http } from "@/shared/api/http";
 import {
+  downloadArtifact,
   listConversations,
   listMessages,
   streamChat,
@@ -61,6 +62,22 @@ describe("assistant.api", () => {
       { headers: { "X-Business-Code": "public" } },
     );
     expect(result[0].content).toBe("Hola");
+  });
+
+  it("downloads an artifact as a blob with the public tenant header", async () => {
+    const blob = new Blob(["pdf"], { type: "application/pdf" });
+    mockedHttp.get.mockResolvedValue({ data: blob });
+
+    const result = await downloadArtifact(9);
+
+    expect(mockedHttp.get).toHaveBeenCalledWith(
+      "/api/v1/assistant/artifacts/9/download",
+      {
+        responseType: "blob",
+        headers: { "X-Business-Code": "public" },
+      },
+    );
+    expect(result).toBe(blob);
   });
 
   it("streams chat events with POST, JSON body and bearer token", async () => {

@@ -6,10 +6,12 @@ vi.mock("../api/assistant.api", () => ({
   listConversations: vi.fn(),
   listMessages: vi.fn(),
   streamChat: vi.fn(),
+  downloadArtifact: vi.fn(),
 }));
 
 import AssistantDrawer from "../components/AssistantDrawer";
 import {
+  downloadArtifact,
   listConversations,
   listMessages,
   streamChat,
@@ -18,6 +20,7 @@ import {
 const mockedListConversations = vi.mocked(listConversations);
 const mockedListMessages = vi.mocked(listMessages);
 const mockedStreamChat = vi.mocked(streamChat);
+const mockedDownloadArtifact = vi.mocked(downloadArtifact);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -262,6 +265,121 @@ describe("AssistantDrawer", () => {
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
 
     expect(mockedStreamChat).not.toHaveBeenCalled();
+  });
+
+  it("renders artifact cards from SSE events and downloads or opens them", async () => {
+    const user = userEvent.setup();
+    const artifact = {
+      id: 7,
+      messageId: 6,
+      filename: "comparacion-pollo-vivo.pdf",
+      format: "pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 2048,
+    };
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({ event: "artifact", data: JSON.stringify(artifact) });
+      onEvent({
+        event: "message",
+        data: JSON.stringify({ content: "Listo, aquí está tu reporte." }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 6 }),
+      });
+    });
+    const blob = new Blob(["pdf"], { type: "application/pdf" });
+    mockedDownloadArtifact.mockResolvedValue(blob);
+    const createObjectURL = vi.fn(() => "blob:reporte");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", {
+      value: createObjectURL,
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: revokeObjectURL,
+      configurable: true,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(
+      screen.getByLabelText("Escribe tu pregunta"),
+      "Genera el reporte",
+    );
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(
+      await screen.findByText("comparacion-pollo-vivo.pdf"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/2 KB/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Descargar" }));
+    await waitFor(() => expect(mockedDownloadArtifact).toHaveBeenCalledWith(7));
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+    expect(clickSpy).toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Abrir" }));
+    await waitFor(() =>
+      expect(openSpy).toHaveBeenCalledWith(
+        "blob:reporte",
+        "_blank",
+        "noopener,noreferrer",
+      ),
+    );
+    clickSpy.mockRestore();
+    openSpy.mockRestore();
+  });
+
+  it("shows artifacts from history and reports download errors", async () => {
+    const user = userEvent.setup();
+    mockedListConversations.mockResolvedValue([
+      { id: 5, title: "Reporte", updatedAt: "2026-12-24T10:00:00-05:00" },
+    ]);
+    mockedListMessages.mockResolvedValue([
+      { id: 1, role: "USER", content: "Genera reporte", createdAt: "x" },
+      {
+        id: 2,
+        role: "ASSISTANT",
+        content: "Listo",
+        createdAt: "y",
+        artifacts: [
+          {
+            id: 9,
+            messageId: 2,
+            filename: "reporte.xlsx",
+            format: "xlsx",
+            mimeType:
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            sizeBytes: 1024,
+          },
+        ],
+      },
+    ]);
+    mockedDownloadArtifact.mockRejectedValue(new Error("boom"));
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Conversación")).toBeInTheDocument(),
+    );
+    await user.selectOptions(screen.getByLabelText("Conversación"), "5");
+
+    expect(await screen.findByText("reporte.xlsx")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Abrir" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Descargar" }));
+    expect(
+      await screen.findByText(
+        "No se pudo descargar el archivo. Intenta de nuevo.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("renders assistant content as plain text (no HTML injection)", async () => {
