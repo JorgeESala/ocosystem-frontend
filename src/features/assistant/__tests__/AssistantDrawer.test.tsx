@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -21,6 +21,22 @@ const mockedListConversations = vi.mocked(listConversations);
 const mockedListMessages = vi.mocked(listMessages);
 const mockedStreamChat = vi.mocked(streamChat);
 const mockedDownloadArtifact = vi.mocked(downloadArtifact);
+const originalCreateObjectURL = URL.createObjectURL;
+const originalRevokeObjectURL = URL.revokeObjectURL;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  Object.defineProperty(URL, "createObjectURL", {
+    value: originalCreateObjectURL,
+    configurable: true,
+    writable: true,
+  });
+  Object.defineProperty(URL, "revokeObjectURL", {
+    value: originalRevokeObjectURL,
+    configurable: true,
+    writable: true,
+  });
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -303,7 +319,15 @@ describe("AssistantDrawer", () => {
     const clickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
-    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    const fakeLocation = { href: "" };
+    const fakeWindow = {
+      opener: {} as unknown,
+      location: fakeLocation,
+      close: vi.fn(),
+    };
+    const openSpy = vi
+      .spyOn(window, "open")
+      .mockImplementation(() => fakeWindow as unknown as Window);
     render(<AssistantDrawer />);
 
     await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
@@ -318,21 +342,152 @@ describe("AssistantDrawer", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/2 KB/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Descargar" }));
+    await user.click(
+      screen.getByRole("button", {
+        name: "Descargar comparacion-pollo-vivo.pdf",
+      }),
+    );
     await waitFor(() => expect(mockedDownloadArtifact).toHaveBeenCalledWith(7));
     expect(createObjectURL).toHaveBeenCalledWith(blob);
     expect(clickSpy).toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Abrir" }));
-    await waitFor(() =>
-      expect(openSpy).toHaveBeenCalledWith(
-        "blob:reporte",
-        "_blank",
-        "noopener,noreferrer",
-      ),
+    await user.click(
+      screen.getByRole("button", { name: "Abrir comparacion-pollo-vivo.pdf" }),
     );
+    await waitFor(() => expect(openSpy).toHaveBeenCalledWith("", "_blank"));
+    expect(fakeLocation.href).toBe("blob:reporte");
+    expect(fakeWindow.opener).toBeNull();
     clickSpy.mockRestore();
     openSpy.mockRestore();
+  });
+
+  it("shows a clear error when the browser blocks the new tab", async () => {
+    const user = userEvent.setup();
+    mockedListConversations.mockResolvedValue([
+      { id: 5, title: "Reporte", updatedAt: "x" },
+    ]);
+    mockedListMessages.mockResolvedValue([
+      {
+        id: 2,
+        role: "ASSISTANT",
+        content: "Listo",
+        createdAt: "y",
+        artifacts: [
+          {
+            id: 7,
+            messageId: 2,
+            filename: "reporte.pdf",
+            format: "pdf",
+            mimeType: "application/pdf",
+            sizeBytes: 2048,
+          },
+        ],
+      },
+    ]);
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Conversación")).toBeInTheDocument(),
+    );
+    await user.selectOptions(screen.getByLabelText("Conversación"), "5");
+    await user.click(
+      await screen.findByRole("button", { name: "Abrir reporte.pdf" }),
+    );
+
+    expect(
+      await screen.findByText(/bloqueó la ventana emergente/),
+    ).toBeInTheDocument();
+    expect(mockedDownloadArtifact).not.toHaveBeenCalled();
+    openSpy.mockRestore();
+  });
+
+  it("closes the opened tab and reports an error when the download fails", async () => {
+    const user = userEvent.setup();
+    mockedListConversations.mockResolvedValue([
+      { id: 5, title: "Reporte", updatedAt: "x" },
+    ]);
+    mockedListMessages.mockResolvedValue([
+      {
+        id: 2,
+        role: "ASSISTANT",
+        content: "Listo",
+        createdAt: "y",
+        artifacts: [
+          {
+            id: 7,
+            messageId: 2,
+            filename: "reporte.pdf",
+            format: "pdf",
+            mimeType: "application/pdf",
+            sizeBytes: 2048,
+          },
+        ],
+      },
+    ]);
+    const fakeWindow = {
+      opener: {} as unknown,
+      location: { href: "" },
+      close: vi.fn(),
+    };
+    const openSpy = vi
+      .spyOn(window, "open")
+      .mockImplementation(() => fakeWindow as unknown as Window);
+    mockedDownloadArtifact.mockRejectedValue(new Error("boom"));
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Conversación")).toBeInTheDocument(),
+    );
+    await user.selectOptions(screen.getByLabelText("Conversación"), "5");
+    await user.click(
+      await screen.findByRole("button", { name: "Abrir reporte.pdf" }),
+    );
+
+    expect(
+      await screen.findByText("No se pudo abrir el archivo. Intenta de nuevo."),
+    ).toBeInTheDocument();
+    expect(fakeWindow.close).toHaveBeenCalled();
+    openSpy.mockRestore();
+  });
+
+  it("dedupes repeated artifact events and ignores malformed payloads", async () => {
+    const user = userEvent.setup();
+    const artifact = {
+      id: 7,
+      messageId: 6,
+      filename: "reporte.pdf",
+      format: "pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 2048,
+    };
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({ event: "artifact", data: JSON.stringify(artifact) });
+      onEvent({ event: "artifact", data: "not-json" });
+      onEvent({
+        event: "artifact",
+        data: JSON.stringify({ ...artifact, sizeBytes: 4096 }),
+      });
+      onEvent({
+        event: "message",
+        data: JSON.stringify({ content: "Listo" }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 6 }),
+      });
+    });
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Reporte");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(await screen.findByText("reporte.pdf")).toBeInTheDocument();
+    expect(screen.getAllByTestId("assistant-artifact")).toHaveLength(1);
+    expect(screen.getByText(/4 KB/)).toBeInTheDocument();
   });
 
   it("shows artifacts from history and reports download errors", async () => {
@@ -371,10 +526,12 @@ describe("AssistantDrawer", () => {
 
     expect(await screen.findByText("reporte.xlsx")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Abrir" }),
+      screen.queryByRole("button", { name: "Abrir reporte.xlsx" }),
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Descargar" }));
+    await user.click(
+      screen.getByRole("button", { name: "Descargar reporte.xlsx" }),
+    );
     expect(
       await screen.findByText(
         "No se pudo descargar el archivo. Intenta de nuevo.",

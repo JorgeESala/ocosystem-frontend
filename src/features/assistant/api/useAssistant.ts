@@ -134,22 +134,28 @@ export function useAssistant() {
               );
             } else if (event === "artifact") {
               const payload = parsePayload<AssistantArtifact>(data);
-              if (payload && typeof payload.id === "number") {
+              if (
+                payload &&
+                typeof payload.id === "number" &&
+                typeof payload.filename === "string" &&
+                typeof payload.sizeBytes === "number"
+              ) {
                 const artifact = payload;
                 setMessages((prev) =>
-                  prev.map((message) =>
-                    message.id === assistantLocalId
-                      ? {
-                          ...message,
-                          artifacts: [
-                            ...(message.artifacts ?? []).filter(
-                              (existing) => existing.id !== artifact.id,
-                            ),
-                            artifact,
-                          ],
-                        }
-                      : message,
-                  ),
+                  prev.map((message) => {
+                    if (message.id !== assistantLocalId) return message;
+                    const existing = message.artifacts ?? [];
+                    return {
+                      ...message,
+                      artifacts: existing.some(
+                        (item) => item.id === artifact.id,
+                      )
+                        ? existing.map((item) =>
+                            item.id === artifact.id ? artifact : item,
+                          )
+                        : [...existing, artifact],
+                    };
+                  }),
                 );
               }
             } else if (event === "done") {

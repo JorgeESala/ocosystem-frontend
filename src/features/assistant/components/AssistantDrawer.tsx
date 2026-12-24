@@ -9,6 +9,7 @@ export default function AssistantDrawer() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [artifactError, setArtifactError] = useState<string | null>(null);
+  const [busyArtifactId, setBusyArtifactId] = useState<number | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const {
     conversations,
@@ -54,6 +55,7 @@ export default function AssistantDrawer() {
   const handleConversationChange = (
     event: React.ChangeEvent<HTMLSelectElement>,
   ) => {
+    setArtifactError(null);
     const value = event.target.value;
     if (value === "") {
       startNew();
@@ -63,7 +65,9 @@ export default function AssistantDrawer() {
   };
 
   const handleDownload = async (artifact: AssistantArtifact) => {
+    if (busyArtifactId !== null) return;
     setArtifactError(null);
+    setBusyArtifactId(artifact.id);
     try {
       const blob = await downloadArtifact(artifact.id);
       const url = URL.createObjectURL(blob);
@@ -76,18 +80,33 @@ export default function AssistantDrawer() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
       setArtifactError("No se pudo descargar el archivo. Intenta de nuevo.");
+    } finally {
+      setBusyArtifactId(null);
     }
   };
 
   const handleOpen = async (artifact: AssistantArtifact) => {
+    if (busyArtifactId !== null) return;
     setArtifactError(null);
+    const tab = window.open("", "_blank");
+    if (!tab) {
+      setArtifactError(
+        "No se pudo abrir el archivo. Revisa si tu navegador bloqueó la ventana emergente.",
+      );
+      return;
+    }
+    tab.opener = null;
+    setBusyArtifactId(artifact.id);
     try {
       const blob = await downloadArtifact(artifact.id);
       const url = URL.createObjectURL(blob);
-      window.open(url, "_blank", "noopener,noreferrer");
+      tab.location.href = url;
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
+      tab.close();
       setArtifactError("No se pudo abrir el archivo. Intenta de nuevo.");
+    } finally {
+      setBusyArtifactId(null);
     }
   };
 
@@ -115,7 +134,10 @@ export default function AssistantDrawer() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={startNew}
+              onClick={() => {
+                setArtifactError(null);
+                startNew();
+              }}
               className="flex items-center gap-1 rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-medium hover:bg-slate-700"
             >
               <HiPlus className="h-4 w-4" /> Nuevo chat
@@ -191,7 +213,10 @@ export default function AssistantDrawer() {
                           </p>
                           <p className="text-[11px] text-gray-400 uppercase">
                             {artifact.format} ·{" "}
-                            {Math.max(1, Math.round(artifact.sizeBytes / 1024))}{" "}
+                            {Math.max(
+                              1,
+                              Math.round((artifact.sizeBytes || 0) / 1024),
+                            )}{" "}
                             KB
                           </p>
                         </div>
@@ -200,16 +225,20 @@ export default function AssistantDrawer() {
                             artifact.format === "html") && (
                             <button
                               type="button"
+                              aria-label={`Abrir ${artifact.filename}`}
+                              disabled={busyArtifactId !== null}
                               onClick={() => void handleOpen(artifact)}
-                              className="rounded border border-slate-500 px-2 py-1 text-gray-200 hover:bg-slate-700"
+                              className="rounded border border-slate-500 px-2 py-1 text-gray-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Abrir
                             </button>
                           )}
                           <button
                             type="button"
+                            aria-label={`Descargar ${artifact.filename}`}
+                            disabled={busyArtifactId !== null}
                             onClick={() => void handleDownload(artifact)}
-                            className="rounded bg-blue-600 px-2 py-1 text-white hover:bg-blue-500"
+                            className="rounded bg-blue-600 px-2 py-1 text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Descargar
                           </button>
