@@ -5,12 +5,25 @@ import { downloadArtifact } from "../api/assistant.api";
 import { useAssistant } from "../api/useAssistant";
 import type { AssistantArtifact } from "../types";
 
+async function saveArtifactFile(artifact: AssistantArtifact): Promise<void> {
+  const blob = await downloadArtifact(artifact.id);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = artifact.filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function AssistantDrawer() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [artifactError, setArtifactError] = useState<string | null>(null);
   const [busyArtifactId, setBusyArtifactId] = useState<number | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const autoDownloadedRef = useRef<Set<number>>(new Set());
   const {
     conversations,
     activeConversationId,
@@ -35,6 +48,22 @@ export default function AssistantDrawer() {
       container.scrollTop = container.scrollHeight;
     }
   }, [messages, status]);
+
+  useEffect(() => {
+    const pending = messages
+      .flatMap((message) => message.artifacts ?? [])
+      .filter(
+        (artifact) =>
+          artifact.autoDownload === true &&
+          !autoDownloadedRef.current.has(artifact.id),
+      );
+    for (const artifact of pending) {
+      autoDownloadedRef.current.add(artifact.id);
+      void saveArtifactFile(artifact).catch(() => {
+        setArtifactError("No se pudo descargar el archivo. Intenta de nuevo.");
+      });
+    }
+  }, [messages]);
 
   const handleSend = async (event?: React.FormEvent) => {
     event?.preventDefault();
@@ -69,15 +98,7 @@ export default function AssistantDrawer() {
     setArtifactError(null);
     setBusyArtifactId(artifact.id);
     try {
-      const blob = await downloadArtifact(artifact.id);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = artifact.filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await saveArtifactFile(artifact);
     } catch {
       setArtifactError("No se pudo descargar el archivo. Intenta de nuevo.");
     } finally {

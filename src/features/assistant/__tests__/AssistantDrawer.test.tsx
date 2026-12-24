@@ -576,4 +576,127 @@ describe("AssistantDrawer", () => {
       await screen.findByText("No se pudo cargar la conversación."),
     ).toBeInTheDocument();
   });
+
+  it("auto-downloads the artifact flagged by the SSE event without clicking", async () => {
+    const user = userEvent.setup();
+    const artifact = {
+      id: 7,
+      messageId: 6,
+      filename: "reporte-enero-2026.pdf",
+      format: "pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 2048,
+      autoDownload: true,
+    };
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({ event: "artifact", data: JSON.stringify(artifact) });
+      onEvent({
+        event: "message",
+        data: JSON.stringify({
+          content: "Listo, tu reporte se está descargando.",
+        }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 6 }),
+      });
+    });
+    const blob = new Blob(["pdf"], { type: "application/pdf" });
+    mockedDownloadArtifact.mockResolvedValue(blob);
+    const createObjectURL = vi.fn(() => "blob:auto");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", {
+      value: createObjectURL,
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: revokeObjectURL,
+      configurable: true,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Reporte");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    await waitFor(() => expect(mockedDownloadArtifact).toHaveBeenCalledWith(7));
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+    expect(clickSpy).toHaveBeenCalled();
+    expect(
+      await screen.findByText("reporte-enero-2026.pdf"),
+    ).toBeInTheDocument();
+  });
+
+  it("does not auto-download artifacts loaded from history", async () => {
+    const user = userEvent.setup();
+    mockedListConversations.mockResolvedValue([
+      { id: 5, title: "Reporte", updatedAt: "2026-12-24T10:00:00-05:00" },
+    ]);
+    mockedListMessages.mockResolvedValue([
+      {
+        id: 2,
+        role: "ASSISTANT",
+        content: "Listo",
+        createdAt: "y",
+        artifacts: [
+          {
+            id: 9,
+            messageId: 2,
+            filename: "reporte.pdf",
+            format: "pdf",
+            mimeType: "application/pdf",
+            sizeBytes: 1024,
+            autoDownload: true,
+          },
+        ],
+      },
+    ]);
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Conversación")).toBeInTheDocument(),
+    );
+    await user.selectOptions(screen.getByLabelText("Conversación"), "5");
+
+    expect(await screen.findByText("reporte.pdf")).toBeInTheDocument();
+    expect(mockedDownloadArtifact).not.toHaveBeenCalled();
+  });
+
+  it("reports an error when the automatic download fails", async () => {
+    const user = userEvent.setup();
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({
+        event: "artifact",
+        data: JSON.stringify({
+          id: 8,
+          messageId: 6,
+          filename: "reporte.pdf",
+          format: "pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 1024,
+          autoDownload: true,
+        }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 6 }),
+      });
+    });
+    mockedDownloadArtifact.mockRejectedValue(new Error("boom"));
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Reporte");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(
+      await screen.findByText(
+        "No se pudo descargar el archivo. Intenta de nuevo.",
+      ),
+    ).toBeInTheDocument();
+  });
 });

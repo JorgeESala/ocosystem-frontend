@@ -11,6 +11,7 @@ export interface AssistantArtifact {
   format: string;
   mimeType: string;
   sizeBytes: number;
+  autoDownload?: boolean;
 }
 
 export interface AssistantMessage {
