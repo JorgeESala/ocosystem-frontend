@@ -73,7 +73,10 @@ export function useAssistant() {
           id: message.id,
           role: message.role === "USER" ? "USER" : "ASSISTANT",
           content: message.content,
-          artifacts: message.artifacts ?? [],
+          artifacts: (message.artifacts ?? []).map((artifact) => ({
+            ...artifact,
+            autoDownload: false,
+          })),
         })),
       );
     } catch {
@@ -140,7 +143,10 @@ export function useAssistant() {
                 typeof payload.filename === "string" &&
                 typeof payload.sizeBytes === "number"
               ) {
-                const artifact = payload;
+                const artifact: AssistantArtifact = {
+                  ...payload,
+                  autoDownload: payload.autoDownload === true,
+                };
                 setMessages((prev) =>
                   prev.map((message) => {
                     if (message.id !== assistantLocalId) return message;

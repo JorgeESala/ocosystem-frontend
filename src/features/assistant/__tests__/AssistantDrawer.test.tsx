@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -575,5 +576,258 @@ describe("AssistantDrawer", () => {
     expect(
       await screen.findByText("No se pudo cargar la conversación."),
     ).toBeInTheDocument();
+  });
+
+  it("auto-downloads the artifact flagged by the SSE event without clicking", async () => {
+    const user = userEvent.setup();
+    const artifact = {
+      id: 7,
+      messageId: 6,
+      filename: "reporte-enero-2026.pdf",
+      format: "pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 2048,
+      autoDownload: true,
+    };
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({ event: "artifact", data: JSON.stringify(artifact) });
+      onEvent({
+        event: "message",
+        data: JSON.stringify({
+          content: "Listo, tu reporte se está descargando.",
+        }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 6 }),
+      });
+    });
+    const blob = new Blob(["pdf"], { type: "application/pdf" });
+    mockedDownloadArtifact.mockResolvedValue(blob);
+    const createObjectURL = vi.fn(() => "blob:auto");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", {
+      value: createObjectURL,
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: revokeObjectURL,
+      configurable: true,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Reporte");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    await waitFor(() => expect(mockedDownloadArtifact).toHaveBeenCalledWith(7));
+    expect(mockedDownloadArtifact).toHaveBeenCalledTimes(1);
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+    expect(clickSpy).toHaveBeenCalled();
+    expect(
+      await screen.findByText("reporte-enero-2026.pdf"),
+    ).toBeInTheDocument();
+  });
+
+  it("locks artifact actions while the automatic download is in progress", async () => {
+    const user = userEvent.setup();
+    let resolveDownload!: (blob: Blob) => void;
+    mockedDownloadArtifact.mockImplementation(
+      () =>
+        new Promise<Blob>((resolve) => {
+          resolveDownload = resolve;
+        }),
+    );
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({
+        event: "artifact",
+        data: JSON.stringify({
+          id: 7,
+          messageId: 6,
+          filename: "reporte.pdf",
+          format: "pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 1024,
+          autoDownload: true,
+        }),
+      });
+      onEvent({
+        event: "message",
+        data: JSON.stringify({ content: "Listo" }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 6 }),
+      });
+    });
+    const createObjectURL = vi.fn(() => "blob:auto");
+    Object.defineProperty(URL, "createObjectURL", {
+      value: createObjectURL,
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: vi.fn(),
+      configurable: true,
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Reporte");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    await waitFor(() => expect(mockedDownloadArtifact).toHaveBeenCalledWith(7));
+    const downloadButton = await screen.findByRole("button", {
+      name: "Descargar reporte.pdf",
+    });
+    expect(downloadButton).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Abrir reporte.pdf" }),
+    ).toBeDisabled();
+    await user.click(downloadButton);
+    expect(mockedDownloadArtifact).toHaveBeenCalledTimes(1);
+
+    resolveDownload(new Blob(["pdf"], { type: "application/pdf" }));
+    await waitFor(() => expect(downloadButton).not.toBeDisabled());
+  });
+
+  it("downloads only once under StrictMode", async () => {
+    const user = userEvent.setup();
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({
+        event: "artifact",
+        data: JSON.stringify({
+          id: 7,
+          messageId: 6,
+          filename: "reporte.pdf",
+          format: "pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 1024,
+          autoDownload: true,
+        }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 6 }),
+      });
+    });
+    mockedDownloadArtifact.mockResolvedValue(
+      new Blob(["pdf"], { type: "application/pdf" }),
+    );
+    Object.defineProperty(URL, "createObjectURL", {
+      value: vi.fn(() => "blob:auto"),
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: vi.fn(),
+      configurable: true,
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    render(
+      <StrictMode>
+        <AssistantDrawer />
+      </StrictMode>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Reporte");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    await waitFor(() => expect(mockedDownloadArtifact).toHaveBeenCalledWith(7));
+    expect(mockedDownloadArtifact).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not auto-download artifacts loaded from history", async () => {
+    const user = userEvent.setup();
+    mockedListConversations.mockResolvedValue([
+      { id: 5, title: "Reporte", updatedAt: "2026-12-24T10:00:00-05:00" },
+    ]);
+    mockedListMessages.mockResolvedValue([
+      {
+        id: 2,
+        role: "ASSISTANT",
+        content: "Listo",
+        createdAt: "y",
+        artifacts: [
+          {
+            id: 9,
+            messageId: 2,
+            filename: "reporte.pdf",
+            format: "pdf",
+            mimeType: "application/pdf",
+            sizeBytes: 1024,
+            autoDownload: true,
+          },
+        ],
+      },
+    ]);
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Conversación")).toBeInTheDocument(),
+    );
+    await user.selectOptions(screen.getByLabelText("Conversación"), "5");
+
+    expect(await screen.findByText("reporte.pdf")).toBeInTheDocument();
+    expect(mockedDownloadArtifact).not.toHaveBeenCalled();
+  });
+
+  it("reports an error when the automatic download fails", async () => {
+    const user = userEvent.setup();
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({
+        event: "artifact",
+        data: JSON.stringify({
+          id: 8,
+          messageId: 6,
+          filename: "reporte.pdf",
+          format: "pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 1024,
+          autoDownload: true,
+        }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 6 }),
+      });
+    });
+    mockedDownloadArtifact.mockRejectedValue(new Error("boom"));
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Reporte");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(
+      await screen.findByText(
+        "No se pudo descargar el archivo. Intenta de nuevo.",
+      ),
+    ).toBeInTheDocument();
+
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({
+        event: "message",
+        data: JSON.stringify({ content: "Nueva respuesta" }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 7 }),
+      });
+    });
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Otra");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(await screen.findByText("Nueva respuesta")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryByText(
+          "No se pudo descargar el archivo. Intenta de nuevo.",
+        ),
+      ).not.toBeInTheDocument(),
+    );
   });
 });
