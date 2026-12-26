@@ -830,4 +830,110 @@ describe("AssistantDrawer", () => {
       ).not.toBeInTheDocument(),
     );
   });
+
+  it("opens design proposals in a sandboxed preview modal", async () => {
+    const user = userEvent.setup();
+    mockedListConversations.mockResolvedValue([
+      { id: 5, title: "Propuesta", updatedAt: "2026-12-25T10:00:00-05:00" },
+    ]);
+    mockedListMessages.mockResolvedValue([
+      {
+        id: 2,
+        role: "ASSISTANT",
+        content: "Aquí está tu propuesta.",
+        createdAt: "y",
+        artifacts: [
+          {
+            id: 9,
+            messageId: 2,
+            filename: "propuesta-dashboard.html",
+            format: "html",
+            mimeType: "text/html;charset=UTF-8",
+            sizeBytes: 2048,
+            kind: "design_proposal",
+          },
+        ],
+      },
+    ]);
+    mockedDownloadArtifact.mockResolvedValue(
+      new Blob(
+        ["<!DOCTYPE html><html><body><h1>Propuesta segura</h1></body></html>"],
+        { type: "text/html" },
+      ),
+    );
+    const openSpy = vi.spyOn(window, "open");
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Conversación")).toBeInTheDocument(),
+    );
+    await user.selectOptions(screen.getByLabelText("Conversación"), "5");
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Abrir propuesta-dashboard.html",
+      }),
+    );
+
+    const iframe = await screen.findByTitle(
+      "Vista previa de propuesta-dashboard.html",
+    );
+    expect(iframe).toHaveAttribute("sandbox", "");
+    expect(iframe.getAttribute("srcdoc")).toContain("Propuesta segura");
+    expect(mockedDownloadArtifact).toHaveBeenCalledWith(9);
+    expect(openSpy).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", { name: "Cerrar vista previa" }),
+    );
+    expect(
+      screen.queryByTitle("Vista previa de propuesta-dashboard.html"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps design proposal kind from SSE artifacts and reports preview errors", async () => {
+    const user = userEvent.setup();
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({
+        event: "artifact",
+        data: JSON.stringify({
+          id: 10,
+          messageId: 6,
+          filename: "propuesta-sucursales.html",
+          format: "html",
+          mimeType: "text/html;charset=UTF-8",
+          sizeBytes: 2048,
+          autoDownload: false,
+          kind: "design_proposal",
+        }),
+      });
+      onEvent({
+        event: "message",
+        data: JSON.stringify({ content: "Listo." }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 6 }),
+      });
+    });
+    mockedDownloadArtifact.mockRejectedValue(new Error("boom"));
+    const openSpy = vi.spyOn(window, "open");
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Propuesta");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Abrir propuesta-sucursales.html",
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        "No se pudo cargar la vista previa de la propuesta.",
+      ),
+    ).toBeInTheDocument();
+    expect(openSpy).not.toHaveBeenCalled();
+  });
 });
