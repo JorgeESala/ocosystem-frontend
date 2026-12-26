@@ -76,6 +76,10 @@ export function useAssistant() {
           artifacts: (message.artifacts ?? []).map((artifact) => ({
             ...artifact,
             autoDownload: false,
+            kind:
+              artifact.kind === "design_proposal"
+                ? "design_proposal"
+                : "report",
           })),
         })),
       );
@@ -146,6 +150,10 @@ export function useAssistant() {
                 const artifact: AssistantArtifact = {
                   ...payload,
                   autoDownload: payload.autoDownload === true,
+                  kind:
+                    payload.kind === "design_proposal"
+                      ? "design_proposal"
+                      : "report",
                 };
                 setMessages((prev) =>
                   prev.map((message) => {

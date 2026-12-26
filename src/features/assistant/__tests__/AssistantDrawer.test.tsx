@@ -41,6 +41,7 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockedDownloadArtifact.mockReset();
   mockedListConversations.mockResolvedValue([]);
   mockedListMessages.mockResolvedValue([]);
 });
@@ -829,5 +830,198 @@ describe("AssistantDrawer", () => {
         ),
       ).not.toBeInTheDocument(),
     );
+  });
+
+  it("opens design proposals in a sandboxed preview modal", async () => {
+    const user = userEvent.setup();
+    mockedListConversations.mockResolvedValue([
+      { id: 5, title: "Propuesta", updatedAt: "2026-12-25T10:00:00-05:00" },
+    ]);
+    mockedListMessages.mockResolvedValue([
+      {
+        id: 2,
+        role: "ASSISTANT",
+        content: "Aquí está tu propuesta.",
+        createdAt: "y",
+        artifacts: [
+          {
+            id: 9,
+            messageId: 2,
+            filename: "propuesta-dashboard.html",
+            format: "html",
+            mimeType: "text/html;charset=UTF-8",
+            sizeBytes: 2048,
+            kind: "design_proposal",
+          },
+        ],
+      },
+    ]);
+    mockedDownloadArtifact.mockResolvedValue(
+      new Blob(
+        [
+          '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=https://evil.test"><title>x</title></head><body><h1>Propuesta segura</h1><img src="https://evil.test/x.png"></body></html>',
+        ],
+        { type: "text/html" },
+      ),
+    );
+    const createObjectURL = vi.fn(() => "blob:propuesta");
+    Object.defineProperty(URL, "createObjectURL", {
+      value: createObjectURL,
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: vi.fn(),
+      configurable: true,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    const openSpy = vi.spyOn(window, "open");
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Conversación")).toBeInTheDocument(),
+    );
+    await user.selectOptions(screen.getByLabelText("Conversación"), "5");
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Abrir propuesta-dashboard.html",
+      }),
+    );
+
+    const iframe = await screen.findByTitle(
+      "Vista previa de propuesta-dashboard.html",
+    );
+    expect(iframe).toHaveAttribute("sandbox", "");
+    expect(iframe.getAttribute("srcdoc")).toContain("Propuesta segura");
+    expect(iframe.getAttribute("srcdoc")).toContain("Content-Security-Policy");
+    expect(iframe.getAttribute("srcdoc")).toContain("default-src 'none'");
+    expect(iframe.getAttribute("srcdoc")).toContain("script-src 'none'");
+    expect(iframe.getAttribute("srcdoc")).not.toContain('http-equiv="refresh"');
+    expect(
+      screen.getByRole("dialog", { name: /propuesta-dashboard\.html/ }),
+    ).toBeInTheDocument();
+    expect(mockedDownloadArtifact).toHaveBeenCalledWith(9);
+    expect(openSpy).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(
+        screen.queryByTitle("Vista previa de propuesta-dashboard.html"),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText("Escribe tu pregunta")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Descargar propuesta-dashboard.html",
+      }),
+    );
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+    expect(clickSpy).toHaveBeenCalled();
+  });
+
+  it("keeps opening HTML report artifacts in a new tab", async () => {
+    const user = userEvent.setup();
+    mockedListConversations.mockResolvedValue([
+      { id: 5, title: "Reporte", updatedAt: "2026-12-25T10:00:00-05:00" },
+    ]);
+    mockedListMessages.mockResolvedValue([
+      {
+        id: 2,
+        role: "ASSISTANT",
+        content: "Listo.",
+        createdAt: "y",
+        artifacts: [
+          {
+            id: 11,
+            messageId: 2,
+            filename: "reporte.html",
+            format: "html",
+            mimeType: "text/html;charset=UTF-8",
+            sizeBytes: 1024,
+          },
+        ],
+      },
+    ]);
+    mockedDownloadArtifact.mockResolvedValue(
+      new Blob(["<html><body>Reporte</body></html>"], { type: "text/html" }),
+    );
+    Object.defineProperty(URL, "createObjectURL", {
+      value: vi.fn(() => "blob:reporte"),
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: vi.fn(),
+      configurable: true,
+    });
+    const fakeWindow = {
+      opener: {} as unknown,
+      location: { href: "" },
+      close: vi.fn(),
+    };
+    const openSpy = vi
+      .spyOn(window, "open")
+      .mockImplementation(() => fakeWindow as unknown as Window);
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Conversación")).toBeInTheDocument(),
+    );
+    await user.selectOptions(screen.getByLabelText("Conversación"), "5");
+    await user.click(
+      await screen.findByRole("button", { name: "Abrir reporte.html" }),
+    );
+
+    await waitFor(() => expect(openSpy).toHaveBeenCalledWith("", "_blank"));
+    expect(fakeWindow.location.href).toBe("blob:reporte");
+  });
+
+  it("keeps design proposal kind from SSE artifacts and reports preview errors", async () => {
+    const user = userEvent.setup();
+    mockedStreamChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({
+        event: "artifact",
+        data: JSON.stringify({
+          id: 10,
+          messageId: 6,
+          filename: "propuesta-sucursales.html",
+          format: "html",
+          mimeType: "text/html;charset=UTF-8",
+          sizeBytes: 2048,
+          autoDownload: false,
+          kind: "design_proposal",
+        }),
+      });
+      onEvent({
+        event: "message",
+        data: JSON.stringify({ content: "Listo." }),
+      });
+      onEvent({
+        event: "done",
+        data: JSON.stringify({ conversationId: 5, messageId: 6 }),
+      });
+    });
+    mockedDownloadArtifact.mockRejectedValue(new Error("boom"));
+    const openSpy = vi.spyOn(window, "open");
+    render(<AssistantDrawer />);
+
+    await user.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await user.type(screen.getByLabelText("Escribe tu pregunta"), "Propuesta");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Abrir propuesta-sucursales.html",
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        "No se pudo cargar la vista previa de la propuesta.",
+      ),
+    ).toBeInTheDocument();
+    expect(openSpy).not.toHaveBeenCalled();
   });
 });
