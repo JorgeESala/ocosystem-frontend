@@ -128,7 +128,7 @@ export default function AssistantDrawer() {
   const handleOpen = async (artifact: AssistantArtifact) => {
     if (busyArtifactId !== null || activeDownloadRef.current) return;
     setArtifactError(null);
-    if (artifact.kind === "design_proposal") {
+    if (artifact.kind === "design_proposal" && artifact.format === "html") {
       setPreviewArtifact(artifact);
       return;
     }
@@ -168,7 +168,13 @@ export default function AssistantDrawer() {
       </button>
       <Drawer
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          if (previewArtifact) {
+            setPreviewArtifact(null);
+          } else {
+            setOpen(false);
+          }
+        }}
         position="right"
         className="w-full max-w-md bg-gray-900 text-gray-100"
       >
@@ -259,7 +265,7 @@ export default function AssistantDrawer() {
                           </p>
                           <p className="text-[11px] text-gray-400 uppercase">
                             {artifact.kind === "design_proposal"
-                              ? "Propuesta · HTML"
+                              ? `Propuesta · ${artifact.format}`
                               : artifact.format}{" "}
                             ·{" "}
                             {Math.max(

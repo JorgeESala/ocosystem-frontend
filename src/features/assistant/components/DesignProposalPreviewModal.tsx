@@ -1,11 +1,35 @@
 import { useEffect, useState } from "react";
-import { Modal, ModalBody } from "flowbite-react";
+import { Modal, ModalBody, ModalHeader } from "flowbite-react";
 import { downloadArtifact } from "../api/assistant.api";
 import type { AssistantArtifact } from "../types";
 
 interface DesignProposalPreviewModalProps {
   artifact: AssistantArtifact;
   onClose: () => void;
+}
+
+const STRICT_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; script-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'";
+
+function preparePreviewHtml(raw: string): string {
+  const withoutRefresh = raw.replace(
+    /<meta[^>]+http-equiv\s*=\s*["']?refresh[^>]*>/gi,
+    "",
+  );
+  const cspMeta = `<meta http-equiv="Content-Security-Policy" content="${STRICT_CSP}">`;
+  if (/<head[^>]*>/i.test(withoutRefresh)) {
+    return withoutRefresh.replace(
+      /<head[^>]*>/i,
+      (match) => `${match}${cspMeta}`,
+    );
+  }
+  if (/<html[^>]*>/i.test(withoutRefresh)) {
+    return withoutRefresh.replace(
+      /<html[^>]*>/i,
+      (match) => `${match}<head>${cspMeta}</head>`,
+    );
+  }
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">${cspMeta}</head><body>${withoutRefresh}</body></html>`;
 }
 
 function readBlobText(blob: Blob): Promise<string> {
@@ -25,6 +49,7 @@ export default function DesignProposalPreviewModal({
 }: DesignProposalPreviewModalProps) {
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -34,7 +59,7 @@ export default function DesignProposalPreviewModal({
       .then(readBlobText)
       .then((content) => {
         if (active) {
-          setHtml(content);
+          setHtml(preparePreviewHtml(content));
         }
       })
       .catch(() => {
@@ -45,20 +70,16 @@ export default function DesignProposalPreviewModal({
     return () => {
       active = false;
     };
-  }, [artifact.id]);
+  }, [artifact.id, reloadKey]);
 
   return (
-    <Modal show={true} onClose={onClose} size="5xl" popup>
+    <Modal show={true} onClose={onClose} size="5xl" popup dismissible>
+      <ModalHeader>{artifact.filename}</ModalHeader>
       <ModalBody className="bg-slate-900 p-0 text-gray-100">
         <div className="flex items-center justify-between gap-3 border-b border-slate-700 px-4 py-3">
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold text-gray-100">
-              {artifact.filename}
-            </h3>
-            <p className="text-[11px] text-gray-400">
-              Propuesta visual aislada · sin scripts ni conexiones externas
-            </p>
-          </div>
+          <p className="text-[11px] text-gray-400">
+            Propuesta visual aislada · sin scripts ni conexiones externas
+          </p>
           <button
             type="button"
             aria-label="Cerrar vista previa"
@@ -70,15 +91,27 @@ export default function DesignProposalPreviewModal({
         </div>
         <div className="p-3">
           {error && (
-            <p
-              role="alert"
-              className="rounded-lg bg-red-900/40 px-3 py-2 text-xs text-red-200"
-            >
-              {error}
-            </p>
+            <div className="space-y-2">
+              <p
+                role="alert"
+                className="rounded-lg bg-red-900/40 px-3 py-2 text-xs text-red-200"
+              >
+                {error}
+              </p>
+              <button
+                type="button"
+                onClick={() => setReloadKey((value) => value + 1)}
+                className="rounded border border-slate-500 px-3 py-1.5 text-xs text-gray-200 hover:bg-slate-700"
+              >
+                Reintentar
+              </button>
+            </div>
           )}
           {!error && html === null && (
-            <p className="px-2 py-6 text-center text-xs text-gray-400">
+            <p
+              role="status"
+              className="px-2 py-6 text-center text-xs text-gray-400"
+            >
               Cargando vista previa…
             </p>
           )}
