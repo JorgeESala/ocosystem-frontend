@@ -6,7 +6,13 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import BranchCashReceiptsPage from "../pages/BranchCashReceiptsPage";
 import type {
   CashReceipt,
@@ -396,6 +402,23 @@ vi.mock("../components/ReceivedMoneyReportSection", () => ({
   },
 }));
 
+const LocationProbe = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <span data-testid="location-search">{location.search}</span>
+      <span data-testid="location-key">{location.key}</span>
+      <button type="button" onClick={() => navigate(-1)}>
+        mock-back
+      </button>
+      <button type="button" onClick={() => navigate(1)}>
+        mock-forward
+      </button>
+    </>
+  );
+};
+
 const renderPage = (entry = "/business/sucursales/conciliacion") =>
   render(
     <MemoryRouter initialEntries={[entry]}>
@@ -405,6 +428,7 @@ const renderPage = (entry = "/business/sucursales/conciliacion") =>
           element={<BranchCashReceiptsPage />}
         />
       </Routes>
+      <LocationProbe />
     </MemoryRouter>,
   );
 
@@ -435,10 +459,82 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByText("Filtro de sucursales")).toBeTruthy();
     expect(
       screen.getByText(
-        "Aplica a Pendientes, Esperado por unidad y Recepciones.",
+        "Aplica a Pendientes, Esperado por unidad, Dinero recibido y Una por una.",
       ),
     ).toBeTruthy();
     expect(screen.getByText("Ninguna seleccionada")).toBeTruthy();
+  });
+
+  it("renders one level of tabs with a description and no nested view toggles", () => {
+    renderPage();
+
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
+    const tabs = within(
+      screen.getByRole("tablist", {
+        name: "Vistas de conciliación de efectivo",
+      }),
+    ).getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Pendientes",
+      "Esperado por unidad",
+      "Dinero recibido",
+      "Una por una",
+    ]);
+    expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+    expect(tabs[1].getAttribute("aria-selected")).toBe("false");
+    expect(
+      screen.getByText(
+        "Días sin recepción y lo que falta por recibir por sucursal.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("group", { name: "Vista de pendientes" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("group", { name: "Vista de recepciones" }),
+    ).toBeNull();
+    expect(screen.queryByText("Por sucursal")).toBeNull();
+  });
+
+  it("opens every view directly with its own description", () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Esperado por unidad" }));
+    expect(
+      screen.getByText(
+        "Esperado del rango por unidad de negocio, recibido o no.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Esperado por unidad de negocio")).toBeTruthy();
+    expect(screen.queryByText("Esperado de días sin recepción")).toBeNull();
+    expect(screen.queryByTestId("range-differences-summary")).toBeNull();
+    expect(screen.queryByTestId("received-money-report-section")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Dinero recibido" }));
+    expect(
+      screen.getByText(
+        "Recibido por sucursal en el rango y diferencias del periodo.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByTestId("received-money-report-section")).toBeTruthy();
+    expect(screen.getByTestId("range-differences-summary")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Una por una" }));
+    expect(
+      screen.getByText(
+        "Cada recepción con su fecha, estado, desglose y diferencia.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("5 oct 2026")).toBeTruthy();
+    expect(screen.getByTestId("range-differences-summary")).toBeTruthy();
+    expect(screen.queryByTestId("received-money-report-section")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Pendientes" }));
+    expect(
+      screen.getByText(
+        "Días sin recepción y lo que falta por recibir por sucursal.",
+      ),
+    ).toBeTruthy();
   });
 
   it("shows pending days and their expanded composition without carried balances", () => {
@@ -500,9 +596,7 @@ describe("BranchCashReceiptsPage", () => {
   it("switches between pending branches and expected by unit", () => {
     renderPage();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Esperado por unidad" }),
-    );
+    fireEvent.click(screen.getByRole("tab", { name: "Esperado por unidad" }));
     expect(screen.getByText("Esperado por unidad de negocio")).toBeTruthy();
     expect(screen.getByText("Pollo")).toBeTruthy();
     expect(
@@ -520,13 +614,11 @@ describe("BranchCashReceiptsPage", () => {
       screen.getByRole("button", { name: "Limpiar selección" }),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Por sucursal" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Pendientes" }));
     expect(
       screen.getByRole("button", { name: "Ver detalle pendiente de Norte" }),
     ).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Esperado por unidad" }),
-    );
+    fireEvent.click(screen.getByRole("tab", { name: "Esperado por unidad" }));
     expect(
       (
         screen.getByRole("combobox", {
@@ -551,11 +643,11 @@ describe("BranchCashReceiptsPage", () => {
   it("shows receipts one by one and opens a reception detail", () => {
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Dinero recibido" }));
     expect(screen.getByTestId("received-money-report-section")).toBeTruthy();
     expect(screen.getByTestId("range-differences-summary")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Una por una" }));
     expect(screen.getByText("5 oct 2026")).toBeTruthy();
     expect(screen.getByTestId("range-differences-summary")).toBeTruthy();
     expect(screen.queryByRole("columnheader", { name: "Saldo" })).toBeNull();
@@ -587,8 +679,7 @@ describe("BranchCashReceiptsPage", () => {
     state.historyData = [];
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
-    fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Una por una" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Estado" }), {
       target: { value: "VOIDED" },
     });
@@ -602,7 +693,7 @@ describe("BranchCashReceiptsPage", () => {
     renderPage();
 
     expect(state.reportArgs[state.reportArgs.length - 1][4]).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Dinero recibido" }));
 
     expect(screen.getByTestId("received-money-report-section")).toBeTruthy();
     expect(screen.getByTestId("range-differences-summary")).toBeTruthy();
@@ -647,7 +738,7 @@ describe("BranchCashReceiptsPage", () => {
     expect(screen.getByTestId("detail-receipt-id").textContent).toBe("91");
     fireEvent.click(screen.getByText("mock-detail-close"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Una por una" }));
     expect(screen.getByTestId("range-differences-summary").textContent).toBe(
       summaryText,
     );
@@ -667,17 +758,17 @@ describe("BranchCashReceiptsPage", () => {
     expect(state.reportArgs[state.reportArgs.length - 1][1]).toBe("2026-11-02");
     expect(state.reportArgs[state.reportArgs.length - 1][2]).toBe("2026-11-08");
 
-    fireEvent.click(screen.getByRole("button", { name: "Por sucursal" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Dinero recibido" }));
     expect(screen.getByTestId("received-dates").textContent).toBe(
       "2026-11-02..2026-11-08",
     );
     expect(screen.getByTestId("received-exclude").textContent).toBe("true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Pendientes" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Pendientes" }));
     expect(screen.queryByTestId("received-money-report-section")).toBeNull();
     expect(screen.queryByTestId("range-differences-summary")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Dinero recibido" }));
     expect(screen.getByTestId("received-dates").textContent).toBe(
       "2026-11-02..2026-11-08",
     );
@@ -703,16 +794,14 @@ describe("BranchCashReceiptsPage", () => {
   it("handles receipt loading and error states", () => {
     state.historyLoading = true;
     const first = renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
-    fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Una por una" }));
     expect(screen.getByRole("status")).toBeTruthy();
     first.unmount();
 
     state.historyLoading = false;
     state.historyError = true;
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
-    fireEvent.click(screen.getByRole("button", { name: "Una por una" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Una por una" }));
     expect(
       screen.getByText("No se pudieron cargar las recepciones."),
     ).toBeTruthy();
@@ -794,7 +883,7 @@ describe("BranchCashReceiptsPage", () => {
 
     expect(state.reportRefetch).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Recepciones" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Dinero recibido" }));
     expect(screen.getByTestId("range-differences-summary")).toBeTruthy();
     expect(state.reportArgs[state.reportArgs.length - 1][4]).toBe(true);
   });
@@ -816,9 +905,7 @@ describe("BranchCashReceiptsPage", () => {
         name: "Ver detalle pendiente de Centro",
       }),
     ).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Esperado por unidad" }),
-    );
+    fireEvent.click(screen.getByRole("tab", { name: "Esperado por unidad" }));
     const expectedSection = screen
       .getByText("Esperado por unidad de negocio")
       .closest("section");
@@ -838,9 +925,7 @@ describe("BranchCashReceiptsPage", () => {
 
   it("passes the expected date range to the pending query", () => {
     renderPage();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Esperado por unidad" }),
-    );
+    fireEvent.click(screen.getByRole("tab", { name: "Esperado por unidad" }));
 
     const pickers = screen.getAllByTestId("mock-datepicker");
     expect(pickers).toHaveLength(2);
@@ -885,9 +970,7 @@ describe("BranchCashReceiptsPage", () => {
     await waitFor(() =>
       expect(state.pendingArgs[state.pendingArgs.length - 1][0]).toEqual([1]),
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Esperado por unidad" }),
-    );
+    fireEvent.click(screen.getByRole("tab", { name: "Esperado por unidad" }));
     expect(
       (
         screen.getByRole("combobox", {
@@ -895,6 +978,136 @@ describe("BranchCashReceiptsPage", () => {
         }) as HTMLSelectElement
       ).value,
     ).toBe("1");
+  });
+
+  it("syncs the active view with the URL, deep links and back navigation", async () => {
+    renderPage("/business/sucursales/conciliacion?view=recibido&branches=1,2");
+
+    expect(
+      screen
+        .getByRole("tab", { name: "Dinero recibido" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(screen.getByTestId("received-money-report-section")).toBeTruthy();
+    await waitFor(() =>
+      expect(state.reportArgs[state.reportArgs.length - 1][0]).toEqual([1, 2]),
+    );
+    const initialKey = screen.getByTestId("location-key").textContent;
+    fireEvent.click(screen.getByRole("tab", { name: "Dinero recibido" }));
+    expect(screen.getByTestId("location-key").textContent).toBe(initialKey);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Una por una" }));
+    let params = new URLSearchParams(
+      screen.getByTestId("location-search").textContent ?? "",
+    );
+    expect(params.get("view")).toBe("una-por-una");
+    expect(params.get("branches")).toBe("1,2");
+    expect(screen.getByText("5 oct 2026")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "mock-back" }));
+    expect(
+      screen
+        .getByRole("tab", { name: "Dinero recibido" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(screen.getByTestId("received-money-report-section")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "mock-forward" }));
+    expect(
+      screen
+        .getByRole("tab", { name: "Una por una" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "mock-back" }));
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Dinero recibido" }), {
+      key: "ArrowRight",
+    });
+    expect(
+      screen
+        .getByRole("tab", { name: "Una por una" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    params = new URLSearchParams(
+      screen.getByTestId("location-search").textContent ?? "",
+    );
+    expect(params.get("view")).toBe("una-por-una");
+
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Una por una" }), {
+      key: "Home",
+    });
+    expect(
+      screen
+        .getByRole("tab", { name: "Pendientes" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Pendientes" }), {
+      key: "ArrowLeft",
+    });
+    expect(
+      screen
+        .getByRole("tab", { name: "Una por una" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    const detailKey = screen.getByTestId("location-key").textContent;
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Una por una" }), {
+      key: "End",
+    });
+    expect(screen.getByTestId("location-key").textContent).toBe(detailKey);
+
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Una por una" }), {
+      key: "Home",
+    });
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Pendientes" }), {
+      key: "ArrowRight",
+      ctrlKey: true,
+    });
+    expect(
+      screen
+        .getByRole("tab", { name: "Pendientes" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
+  it("normalizes an unknown view parameter to Pendientes", async () => {
+    renderPage("/business/sucursales/conciliacion?view=cualquiera&branches=1");
+
+    expect(
+      screen
+        .getByRole("tab", { name: "Pendientes" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    await waitFor(() => {
+      const params = new URLSearchParams(
+        screen.getByTestId("location-search").textContent ?? "",
+      );
+      expect(params.get("view")).toBe("pendientes");
+      expect(params.get("branches")).toBe("1");
+    });
+  });
+
+  it("keeps a receipt deep-link modal closed after changing views", () => {
+    renderPage("/business/sucursales/conciliacion?receipt=9");
+    expect(screen.getByTestId("detail-receipt-id").textContent).toBe("9");
+    fireEvent.click(screen.getByText("mock-detail-close"));
+    expect(screen.queryByTestId("detail-receipt-id")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Esperado por unidad" }));
+
+    expect(screen.queryByTestId("detail-receipt-id")).toBeNull();
+    expect(screen.getByText("Esperado por unidad de negocio")).toBeTruthy();
+    expect(
+      new URLSearchParams(
+        screen.getByTestId("location-search").textContent ?? "",
+      ).get("receipt"),
+    ).toBe("9");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Pendientes" }));
+    expect(screen.queryByTestId("detail-receipt-id")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Ver detalle pendiente de Norte" }),
+    ).toBeTruthy();
   });
 
   it("reads the receipt and branch URL params", () => {

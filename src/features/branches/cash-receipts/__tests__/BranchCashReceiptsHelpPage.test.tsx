@@ -19,6 +19,12 @@ describe("BranchCashReceiptsHelpPage", () => {
     expect(
       screen.getByText("Cómo leer la Conciliación de efectivo"),
     ).toBeTruthy();
+    expect(screen.getByText("¿Cómo me muevo entre las vistas?")).toBeTruthy();
+    expect(
+      screen.getByText(
+        /una sola fila de pestañas: Pendientes, Esperado por unidad, Dinero recibido y Una por una/,
+      ),
+    ).toBeTruthy();
     expect(screen.getByText("¿Qué es una recepción?")).toBeTruthy();
     expect(
       screen.getByText("¿Se acumulan las diferencias entre recepciones?"),
@@ -43,7 +49,7 @@ describe("BranchCashReceiptsHelpPage", () => {
     expect(screen.getByText("¿Qué muestra la vista Una por una?")).toBeTruthy();
     expect(
       screen.getByText(
-        /se aplican a Pendientes, Esperado por unidad y Recepciones/,
+        /se aplican a Pendientes, Esperado por unidad, Dinero recibido y Una por una/,
       ),
     ).toBeTruthy();
     expect(

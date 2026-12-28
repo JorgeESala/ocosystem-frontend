@@ -4,6 +4,10 @@ import { HiArrowLeft } from "react-icons/hi";
 
 const sections = [
   {
+    title: "¿Cómo me muevo entre las vistas?",
+    body: "Arriba de la página hay una sola fila de pestañas: Pendientes, Esperado por unidad, Dinero recibido y Una por una. Cada pestaña abre directamente su vista y la dirección de la página recuerda cuál está abierta. El filtro de sucursales aplica a las cuatro. El rango de Esperado por unidad es independiente; Dinero recibido y Una por una comparten el rango de fecha de recepción.",
+  },
+  {
     title: "¿Qué es una recepción?",
     body: "Es el dinero que una sucursal envía a la oficina por un rango de días. Puede llegar en efectivo con el chofer o por depósito bancario. Cada recepción es independiente y cubre un periodo específico.",
   },
@@ -13,7 +17,7 @@ const sections = [
   },
   {
     title: "¿Se acumulan las diferencias entre recepciones?",
-    body: "No. Cada recepción se compara solo contra el esperado de su propio periodo. Un faltante o sobrante no se arrastra a la siguiente recepción ni se suma a Pendientes. En Pendientes solo se muestra el esperado de los días que aún no tienen recepción. En Recepciones se muestra un resumen del rango con Faltó y Sobró por separado, sin descontar uno de otro, además del conteo de recepciones sin diferencia.",
+    body: "No. Cada recepción se compara solo contra el esperado de su propio periodo. Un faltante o sobrante no se arrastra a la siguiente recepción ni se suma a Pendientes. En Pendientes solo se muestra el esperado de los días que aún no tienen recepción. En Dinero recibido y Una por una se muestra un resumen del rango con Faltó y Sobró por separado, sin descontar uno de otro, además del conteo de recepciones sin diferencia.",
   },
   {
     title: "¿Qué pasa con las ventas de remesa?",
@@ -25,15 +29,15 @@ const sections = [
   },
   {
     title: "¿Qué muestra el esperado por unidad de negocio?",
-    body: "Está en la pestaña Pendientes, en la vista Esperado por unidad. Por defecto se muestran los últimos 7 días completos; puedes cambiar el rango con las fechas. El botón alterna entre todo el esperado del rango y solo los días sin recepción. Al mostrar todo el rango incluye días ya recibidos; el botón solo pendiente deja únicamente los días sin recepción. Las diferencias de recepciones no se acumulan aquí; el pendiente por días se muestra en el resumen de arriba. Las unidades con importe negativo aparecen en la leyenda y no se grafican. Usa el selector Sucursal de la vista o el filtro compartido de sucursales; ambos comparten la misma selección y se aplican a Pendientes, Esperado por unidad y Recepciones. El rango solo afecta esta vista, no la tabla de pendientes ni Recepciones.",
+    body: "Es una vista propia de la página, en la pestaña Esperado por unidad. Por defecto se muestran los últimos 7 días completos; puedes cambiar el rango con las fechas. El botón alterna entre todo el esperado del rango y solo los días sin recepción. Al mostrar todo el rango incluye días ya recibidos; el botón solo pendiente deja únicamente los días sin recepción. Las diferencias de recepciones no se acumulan aquí; el pendiente por días se muestra en la vista Pendientes. Las unidades con importe negativo aparecen en la leyenda y no se grafican. Usa el selector Sucursal de la vista o el filtro compartido de sucursales; ambos comparten la misma selección y se aplican a Pendientes, Esperado por unidad, Dinero recibido y Una por una. El rango solo afecta esta vista, no la tabla de pendientes ni las vistas Dinero recibido y Una por una.",
   },
   {
     title: "¿Qué muestra el reporte de dinero recibido?",
-    body: "Está en la pestaña Recepciones, en la vista Por sucursal. El filtro es por fecha de recepción: muestra el dinero que llegó en ese rango, aunque el periodo de cuentas que cubre sea anterior. Hay una fila por sucursal: si hay varias recepciones, los montos se suman, Cuentas desde y Cuentas hasta abarcan del primer al último periodo y Recibido el muestra la primera fecha con +N; al pasar el cursor, enfocar o tocar +N se ven todas las fechas. Haz clic en una sucursal para ver las recepciones que componen su fila. Las columnas por unidad de negocio salen del desglose recibido capturado; si falta, las celdas muestran — y la fila indica Sin desglose o Desglose parcial, pero el monto siempre está incluido en Total recibido. Al hacer clic en Sin desglose o Desglose parcial se abre la recepción que necesita revisión; si hay varias, se despliega la lista para elegir la correcta. La casilla Sin pollo quita la columna POLLO y su monto del total; las recepciones sin desglose que incluyen pollo se omiten con un aviso que explica que solo se registró el monto total y lista cada recepción; al hacer clic en una recepción omitida también se abre su detalle. La exportación a Excel lleva todas las fechas, las mismas columnas, totales y notas; si hay recepciones omitidas, agrega una hoja Omitidas sin desglose con la misma lista.",
+    body: "Está en la pestaña Dinero recibido. El filtro es por fecha de recepción: muestra el dinero que llegó en ese rango, aunque el periodo de cuentas que cubre sea anterior. Hay una fila por sucursal: si hay varias recepciones, los montos se suman, Cuentas desde y Cuentas hasta abarcan del primer al último periodo y Recibido el muestra la primera fecha con +N; al pasar el cursor, enfocar o tocar +N se ven todas las fechas. Haz clic en una sucursal para ver las recepciones que componen su fila. Las columnas por unidad de negocio salen del desglose recibido capturado; si falta, las celdas muestran — y la fila indica Sin desglose o Desglose parcial, pero el monto siempre está incluido en Total recibido. Al hacer clic en Sin desglose o Desglose parcial se abre la recepción que necesita revisión; si hay varias, se despliega la lista para elegir la correcta. La casilla Sin pollo quita la columna POLLO y su monto del total; las recepciones sin desglose que incluyen pollo se omiten con un aviso que explica que solo se registró el monto total y lista cada recepción; al hacer clic en una recepción omitida también se abre su detalle. La exportación a Excel lleva todas las fechas, las mismas columnas, totales y notas; si hay recepciones omitidas, agrega una hoja Omitidas sin desglose con la misma lista.",
   },
   {
     title: "¿Qué muestra el resumen de diferencias del rango?",
-    body: "Está arriba de las vistas Por sucursal y Una por una, en Recepciones. Toma las recepciones confirmadas con fecha de recepción dentro del rango y del filtro de sucursales. Muestra por separado el total que Faltó y el total que Sobró, cada uno con su número de recepciones, y cuántas quedaron Sin diferencia (hasta $1.00). Incluye todas las recepciones confirmadas del rango aunque Sin pollo esté activado y no cambia con el filtro de estado de Una por una. No resta los sobrantes de los faltantes, no se acumula para la siguiente recepción y no se suma a Pendientes.",
+    body: "Se muestra arriba de las vistas Dinero recibido y Una por una. Toma las recepciones confirmadas con fecha de recepción dentro del rango y del filtro de sucursales. Muestra por separado el total que Faltó y el total que Sobró, cada uno con su número de recepciones, y cuántas quedaron Sin diferencia (hasta $1.00). Incluye todas las recepciones confirmadas del rango aunque Sin pollo esté activado y no cambia con el filtro de estado de Una por una. No resta los sobrantes de los faltantes, no se acumula para la siguiente recepción y no se suma a Pendientes.",
   },
   {
     title: "¿Qué significa “Sin desglose” o “Desglose parcial”?",
@@ -41,7 +45,7 @@ const sections = [
   },
   {
     title: "¿Qué muestra la vista Una por una?",
-    body: "Está en Recepciones → Una por una y muestra cada recepción por separado, incluidas las anuladas. Comparte el rango de fechas con la vista Por sucursal y permite filtrar por estado: Todas, Confirmadas o Anuladas. La columna Diferencia compara lo recibido contra el esperado del periodo de esa recepción; no hay un saldo acumulado entre recepciones. Haz clic en cualquier recepción para abrir su detalle completo, revisar su desglose y, si eres administrador, anularla.",
+    body: "Está en la pestaña Una por una y muestra cada recepción por separado, incluidas las anuladas. Comparte el rango de fechas con la vista Dinero recibido y permite filtrar por estado: Todas, Confirmadas o Anuladas. La columna Diferencia compara lo recibido contra el esperado del periodo de esa recepción; no hay un saldo acumulado entre recepciones. Haz clic en cualquier recepción para abrir su detalle completo, revisar su desglose y, si eres administrador, anularla.",
   },
   {
     title: "¿Qué sucursales aparecen?",
