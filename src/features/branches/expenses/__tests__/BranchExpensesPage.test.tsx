@@ -332,7 +332,7 @@ describe("BranchExpensesPage", () => {
     expect(screen.getByText("Compra de plumas")).toBeTruthy();
     expect(screen.getByText("Jabon y desinfectante")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Tipo de gasto" }));
+    fireEvent.click(screen.getByRole("button", { name: /Tipo de gasto/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Limpieza" }));
 
     expect(screen.queryByText("Compra de plumas")).toBeNull();
@@ -351,7 +351,7 @@ describe("BranchExpensesPage", () => {
 
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Tipo de gasto" }));
+    fireEvent.click(screen.getByRole("button", { name: /Tipo de gasto/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Limpieza" }));
     expect(screen.queryByText("Compra de plumas")).toBeNull();
 
@@ -359,7 +359,7 @@ describe("BranchExpensesPage", () => {
 
     expect(screen.getByText("Compra de plumas")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Tipo de gasto" }),
+      screen.getByRole("button", { name: /Tipo de gasto/ }),
     ).toHaveTextContent("Todos los tipos");
   });
 
@@ -403,11 +403,29 @@ describe("BranchExpensesPage", () => {
 
     expect(screen.queryByText("Compra de plumas")).toBeNull();
     expect(screen.getByText("Jabon y desinfectante")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Tipo de gasto/ }),
+    ).toHaveTextContent("Limpieza");
 
     fireEvent.click(breakdownRow!);
 
     expect(screen.getByText("Compra de plumas")).toBeTruthy();
     expect(screen.getByText("Jabon y desinfectante")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Tipo de gasto/ }),
+    ).toHaveTextContent("Todos los tipos");
+  });
+
+  it("envía el tipo de gasto seleccionado al reporte", () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: /Tipo de gasto/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Limpieza" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reporte" }));
+
+    expect(mocks.useBranchExpenseAnalytics).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expenseCategoryIds: [12] }),
+    );
   });
 
   it("consulta el reporte con el mes y el periodo anterior al abrir la pestaña", () => {
@@ -474,7 +492,7 @@ describe("BranchExpensesPage", () => {
 
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Tipo de gasto" }));
+    fireEvent.click(screen.getByRole("button", { name: /Tipo de gasto/ }));
 
     expect(screen.getByText("Servicios")).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Luz" })).toBeTruthy();

@@ -22,7 +22,10 @@ export default function ExpenseCategoryMultiSelect({
 }: ExpenseCategoryMultiSelectProps) {
   const groups = buildExpenseCategoryGroups(categories);
   const options = groups.flatMap((group) => group.options);
-  const allSelected = options.length > 0 && selected.length === options.length;
+  const allSelected =
+    options.length > 0 &&
+    selected.length === options.length &&
+    options.every((option) => selected.includes(option.id));
 
   const toggle = (id: number) => {
     onChange(
@@ -40,15 +43,16 @@ export default function ExpenseCategoryMultiSelect({
     }
   };
 
-  const selectedOptions = options.filter((option) =>
-    selected.includes(option.id),
-  );
+  const singleSelected =
+    selected.length === 1
+      ? options.find((option) => option.id === selected[0])
+      : undefined;
   const summary =
-    selectedOptions.length === 0
+    selected.length === 0
       ? "Todos los tipos"
-      : selectedOptions.length === 1
-        ? selectedOptions[0].name
-        : `${selectedOptions.length} tipos seleccionados`;
+      : selected.length === 1
+        ? (singleSelected?.name ?? "1 tipo seleccionado")
+        : `${selected.length} tipos seleccionados`;
 
   return (
     <div className="min-w-44">
@@ -64,6 +68,7 @@ export default function ExpenseCategoryMultiSelect({
           <button
             id="expense-category-filter"
             type="button"
+            aria-label={`Tipo de gasto: ${summary}`}
             className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-left text-sm text-white hover:bg-slate-700"
           >
             <span className="truncate">{summary}</span>
@@ -81,6 +86,7 @@ export default function ExpenseCategoryMultiSelect({
             checked={allSelected}
             onChange={toggleAll}
             onClick={(event) => event.stopPropagation()}
+            aria-label="Seleccionar todos"
           />
           <span className="text-sm">Seleccionar todos</span>
         </DropdownItem>

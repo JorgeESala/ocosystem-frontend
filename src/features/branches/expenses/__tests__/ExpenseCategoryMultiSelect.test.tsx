@@ -69,7 +69,9 @@ function Controlled({ initial = [] }: { initial?: number[] }) {
 }
 
 const open = () => {
-  fireEvent.click(screen.getByRole("button", { name: "Tipo de gasto" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Tipo de gasto: Todos los tipos" }),
+  );
 };
 
 describe("ExpenseCategoryMultiSelect", () => {
@@ -112,7 +114,7 @@ describe("ExpenseCategoryMultiSelect", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: "Tipo de gasto" }),
+      screen.getByRole("button", { name: "Tipo de gasto: Luz" }),
     ).toHaveTextContent("Luz");
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Luz" }));
@@ -123,7 +125,9 @@ describe("ExpenseCategoryMultiSelect", () => {
     render(<Controlled initial={[11, 22]} />);
 
     expect(
-      screen.getByRole("button", { name: "Tipo de gasto" }),
+      screen.getByRole("button", {
+        name: "Tipo de gasto: 2 tipos seleccionados",
+      }),
     ).toHaveTextContent("2 tipos seleccionados");
   });
 
@@ -138,7 +142,9 @@ describe("ExpenseCategoryMultiSelect", () => {
     );
 
     open();
-    fireEvent.click(screen.getByText("Seleccionar todos"));
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Seleccionar todos" }),
+    );
     expect(onChange).toHaveBeenLastCalledWith([11, 22, 23]);
 
     rerender(
@@ -148,7 +154,28 @@ describe("ExpenseCategoryMultiSelect", () => {
         onChange={onChange}
       />,
     );
-    fireEvent.click(screen.getByText("Seleccionar todos"));
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Seleccionar todos" }),
+    );
     expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("counts selected ids that are not in the selectable catalog", () => {
+    render(<Controlled initial={[99]} />);
+
+    expect(
+      screen.getByRole("button", {
+        name: "Tipo de gasto: 1 tipo seleccionado",
+      }),
+    ).toHaveTextContent("1 tipo seleccionado");
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Tipo de gasto: 1 tipo seleccionado",
+      }),
+    );
+    const selectAll = screen.getByRole("checkbox", {
+      name: "Seleccionar todos",
+    }) as HTMLInputElement;
+    expect(selectAll.checked).toBe(false);
   });
 });
