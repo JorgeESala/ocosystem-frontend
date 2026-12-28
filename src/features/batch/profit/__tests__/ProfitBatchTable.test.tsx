@@ -151,12 +151,22 @@ describe("ProfitBatchTable", () => {
     expect(allyInfo.getByTitle("Piezas")).toHaveTextContent("20");
   });
 
-  it("muestra la fórmula completa del costo de operación con los valores reales usados", () => {
+  it("muestra la fórmula del costo de operación con la semana cerrada y los valores reales usados", () => {
     render(<ProfitBatchTable report={eggGrossProfitReport} unitType="EGG" />);
 
     const header = openTooltip("header-costo-operacion");
     expect(
       header.getByText("Costo de operación de la remesa"),
+    ).toBeInTheDocument();
+    expect(
+      header.getByText(
+        /Cada remesa recibe su parte de los gastos de operación/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      header.getByText(
+        /La semana en curso todavía no tiene gastos registrados/,
+      ),
     ).toBeInTheDocument();
     fireEvent.mouseLeave(screen.getByTestId("header-costo-operacion-trigger"));
 
@@ -165,21 +175,203 @@ describe("ProfitBatchTable", () => {
       operatingInfo.getByText("Cálculo del costo de operación"),
     ).toBeInTheDocument();
     expect(
-      operatingInfo.getByText(/Nómina periodo anterior:/),
-    ).toBeInTheDocument();
-    expect(
-      operatingInfo.getByText(/Combustible periodo anterior:/),
-    ).toBeInTheDocument();
-    expect(
-      operatingInfo.getByText(/Ventas reales periodo anterior:/),
-    ).toBeInTheDocument();
-    expect(
       operatingInfo.getByText(
-        `(${formatMXN(10000)} + ${formatMXN(2000)}) ÷ ${formatMXN(60000)} = 20.00%`,
+        /Los gastos de operación de cada semana se reparten entre el volumen real/,
       ),
     ).toBeInTheDocument();
+    const week = operatingInfo.getByTestId(
+      "operating-week-closed-68-2026-12-07",
+    );
+    expect(week).toBeInTheDocument();
     expect(
-      operatingInfo.getByText(`20.00% × ${formatMXN(900)} = ${formatMXN(180)}`),
+      within(week).getByText(
+        `Semana ${formatHumanDate("2026-12-07", "short")} – ${formatHumanDate("2026-12-13", "short")}`,
+      ),
+    ).toBeInTheDocument();
+    expect(week.textContent).toContain(formatMXN(1125));
+    expect(week.textContent).toContain(`= ${formatMXN(0.45)} / pieza`);
+    expect(week.textContent).toContain(`= ${formatMXN(180)}`);
+    expect(within(week).getAllByTitle("Piezas").length).toBeGreaterThan(0);
+    expect(
+      operatingInfo.getByText(`Costo de operación total: ${formatMXN(180)}`),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("operating-cost-estimated-marker-68"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("muestra la semana en curso como estimado usando la última semana cerrada y la marca con Est.", () => {
+    const estimatedRow = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 96,
+      operatingCost: 2400,
+      totalCost: 2760,
+      profitOrLoss: -1860,
+      operatingCostWeeks: [
+        {
+          weekStart: "2026-12-14",
+          weekEnd: "2026-12-20",
+          estimated: true,
+          hasExpenses: true,
+          poolWeekStart: "2026-12-07",
+          poolWeekEnd: "2026-12-13",
+          poolExpenses: 80000,
+          poolVolume: 100000,
+          poolSales: 90000,
+          costPerUnit: 0.8,
+          driver: "VOLUME" as const,
+          batchVolume: 3000,
+          batchSales: 2700,
+          allocatedCost: 2400,
+        },
+      ],
+    };
+    render(
+      <ProfitBatchTable
+        report={{
+          ...eggGrossProfitReport,
+          totalOperatingCost: 2400,
+          totalProfitOrLoss: -1860,
+          batchDetails: [estimatedRow],
+        }}
+        unitType="EGG"
+      />,
+    );
+
+    const marker = screen.getByTestId("operating-cost-estimated-marker-96");
+    expect(marker).toHaveTextContent("Est.");
+    expect(marker).toHaveAttribute(
+      "aria-label",
+      "Incluye costo de operación estimado de la semana en curso",
+    );
+
+    const operatingInfo = openTooltip("operating-cost-info-96");
+    const week = operatingInfo.getByTestId("operating-week-estimated-96");
+    const referenceWeek = `${formatHumanDate("2026-12-07", "short")} – ${formatHumanDate("2026-12-13", "short")}`;
+    expect(week.textContent).toContain(
+      `La semana aún no tiene gastos registrados. Se usa como estimado la última semana cerrada (${referenceWeek}):`,
+    );
+    expect(week.textContent).toContain(formatMXN(80000));
+    expect(week.textContent).toContain(`= ${formatMXN(0.8)} / pieza`);
+    expect(week.textContent).toContain(`= ${formatMXN(2400)}`);
+    expect(week.textContent).toContain(
+      "Se actualizará cuando se registren los gastos de la semana en curso.",
+    );
+    expect(
+      operatingInfo.getByText(`Costo de operación total: ${formatMXN(2400)}`),
+    ).toBeInTheDocument();
+  });
+
+  it("explica cuando una semana cerrada no tiene gastos registrados", () => {
+    const noExpensesRow = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 97,
+      operatingCost: 0,
+      totalCost: 360,
+      profitOrLoss: 360,
+      operatingCostWeeks: [
+        {
+          weekStart: "2026-12-07",
+          weekEnd: "2026-12-13",
+          estimated: false,
+          hasExpenses: false,
+          poolWeekStart: "2026-12-07",
+          poolWeekEnd: "2026-12-13",
+          poolExpenses: 0,
+          poolVolume: 50,
+          poolSales: 500,
+          costPerUnit: 0,
+          driver: "VOLUME" as const,
+          batchVolume: 50,
+          batchSales: 500,
+          allocatedCost: 0,
+        },
+      ],
+    };
+    render(
+      <ProfitBatchTable
+        report={{
+          ...eggGrossProfitReport,
+          totalOperatingCost: 0,
+          totalProfitOrLoss: 360,
+          batchDetails: [noExpensesRow],
+        }}
+        unitType="EGG"
+      />,
+    );
+
+    const operatingInfo = openTooltip("operating-cost-info-97");
+    const week = operatingInfo.getByTestId(
+      "operating-week-closed-97-2026-12-07",
+    );
+    expect(week.textContent).toContain(
+      `Sin gastos de operación registrados en la semana. Costo asignado: ${formatMXN(0)}.`,
+    );
+    expect(
+      screen.queryByTestId("operating-cost-estimated-marker-97"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("suma el costo de operación de varias semanas de venta de la misma remesa", () => {
+    const multiWeekRow = {
+      ...eggGrossProfitReport.batchDetails[0],
+      batchId: 98,
+      operatingCost: 6700,
+      operatingCostWeeks: [
+        {
+          weekStart: "2026-12-07",
+          weekEnd: "2026-12-13",
+          estimated: false,
+          hasExpenses: true,
+          poolWeekStart: "2026-12-07",
+          poolWeekEnd: "2026-12-13",
+          poolExpenses: 80000,
+          poolVolume: 100000,
+          poolSales: 200000,
+          costPerUnit: 0.8,
+          driver: "VOLUME" as const,
+          batchVolume: 5000,
+          batchSales: 20000,
+          allocatedCost: 4000,
+        },
+        {
+          weekStart: "2026-12-14",
+          weekEnd: "2026-12-20",
+          estimated: false,
+          hasExpenses: true,
+          poolWeekStart: "2026-12-14",
+          poolWeekEnd: "2026-12-20",
+          poolExpenses: 90000,
+          poolVolume: 100000,
+          poolSales: 225000,
+          costPerUnit: 0.9,
+          driver: "VOLUME" as const,
+          batchVolume: 3000,
+          batchSales: 13500,
+          allocatedCost: 2700,
+        },
+      ],
+    };
+    render(
+      <ProfitBatchTable
+        report={{
+          ...eggGrossProfitReport,
+          totalOperatingCost: 6700,
+          batchDetails: [multiWeekRow],
+        }}
+        unitType="EGG"
+      />,
+    );
+
+    const operatingInfo = openTooltip("operating-cost-info-98");
+    expect(
+      operatingInfo.getByTestId("operating-week-closed-98-2026-12-07"),
+    ).toBeInTheDocument();
+    expect(
+      operatingInfo.getByTestId("operating-week-closed-98-2026-12-14"),
+    ).toBeInTheDocument();
+    expect(
+      operatingInfo.getByText(`Costo de operación total: ${formatMXN(6700)}`),
     ).toBeInTheDocument();
   });
 
@@ -374,37 +566,6 @@ describe("ProfitBatchTable", () => {
     expect(
       merma.getByText(`${formatMXN(1100)} × 12.50% = ${formatMXN(137.5)}`),
     ).toBeInTheDocument();
-  });
-
-  it("explica cuando el periodo anterior no tuvo ventas reales sin dividir entre cero", () => {
-    render(
-      <ProfitBatchTable
-        report={{
-          ...eggGrossProfitReport,
-          previousPeriodRealSales: 0,
-          operatingRate: 0,
-          totalOperatingCost: 0,
-          totalProfitOrLoss: 360,
-          batchDetails: [
-            {
-              ...eggGrossProfitReport.batchDetails[0],
-              operatingCost: 0,
-              totalCost: 360,
-              profitOrLoss: 360,
-            },
-          ],
-        }}
-        unitType="EGG"
-      />,
-    );
-
-    const operatingInfo = openTooltip("operating-cost-info-68");
-    expect(
-      operatingInfo.getByText(
-        "El periodo anterior no tuvo ventas reales; el costo de operación es $0.00.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/÷ \$0\.00/)).not.toBeInTheDocument();
   });
 
   it("muestra utilidad cero cuando solo hay venta del aliado y aún no hay ventas reales", () => {

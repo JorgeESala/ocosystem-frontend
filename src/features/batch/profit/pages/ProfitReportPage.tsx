@@ -75,7 +75,8 @@ export const ProfitReportPage: React.FC<ProfitReportPageProps> = ({
             Ganancias Brutas {title && `· ${title}`}
           </h1>
           <p className="text-gray-400">
-            Ganancias por remesa antes de gastos operativos.
+            Ventas, costo primario, merma y gastos de operación asignados por
+            semana.
           </p>
         </div>
         <Button
