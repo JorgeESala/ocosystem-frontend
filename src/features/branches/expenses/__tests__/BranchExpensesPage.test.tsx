@@ -320,7 +320,7 @@ describe("BranchExpensesPage", () => {
     expect(screen.getByText("No hay gastos registrados.")).toBeTruthy();
   });
 
-  it("filtra por tipo de gasto con las chips", () => {
+  it("filtra por tipo de gasto con el selector desplegable", () => {
     mocks.useBranchExpensesSearch.mockReturnValue({
       data: [expense, secondExpense],
       isLoading: false,
@@ -332,10 +332,35 @@ describe("BranchExpensesPage", () => {
     expect(screen.getByText("Compra de plumas")).toBeTruthy();
     expect(screen.getByText("Jabon y desinfectante")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Limpieza" }));
+    fireEvent.click(screen.getByRole("button", { name: /Tipo de gasto/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Limpieza" }));
 
     expect(screen.queryByText("Compra de plumas")).toBeNull();
     expect(screen.getByText("Jabon y desinfectante")).toBeTruthy();
+    expect(mocks.useBranchExpenseComparison).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expenseCategoryIds: [12] }),
+    );
+  });
+
+  it("limpia la selección de tipos de gasto con el botón Limpiar", () => {
+    mocks.useBranchExpensesSearch.mockReturnValue({
+      data: [expense, secondExpense],
+      isLoading: false,
+      isError: false,
+    });
+
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: /Tipo de gasto/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Limpieza" }));
+    expect(screen.queryByText("Compra de plumas")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar" }));
+
+    expect(screen.getByText("Compra de plumas")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Tipo de gasto/ }),
+    ).toHaveTextContent("Todos los tipos");
   });
 
   it("filtra por motivo de forma insensible a mayúsculas", () => {
@@ -378,11 +403,29 @@ describe("BranchExpensesPage", () => {
 
     expect(screen.queryByText("Compra de plumas")).toBeNull();
     expect(screen.getByText("Jabon y desinfectante")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Tipo de gasto/ }),
+    ).toHaveTextContent("Limpieza");
 
     fireEvent.click(breakdownRow!);
 
     expect(screen.getByText("Compra de plumas")).toBeTruthy();
     expect(screen.getByText("Jabon y desinfectante")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Tipo de gasto/ }),
+    ).toHaveTextContent("Todos los tipos");
+  });
+
+  it("envía el tipo de gasto seleccionado al reporte", () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: /Tipo de gasto/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Limpieza" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reporte" }));
+
+    expect(mocks.useBranchExpenseAnalytics).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expenseCategoryIds: [12] }),
+    );
   });
 
   it("consulta el reporte con el mes y el periodo anterior al abrir la pestaña", () => {
@@ -425,7 +468,7 @@ describe("BranchExpensesPage", () => {
     expect(screen.getByText("Resumen Ejecutivo")).toBeTruthy();
   });
 
-  it("muestra el tipo de gasto con su categoría padre en las chips", () => {
+  it("agrupa los tipos de gasto por categoría padre en el selector", () => {
     mocks.useExpenseCategories.mockReturnValue({
       data: [
         {
@@ -449,9 +492,10 @@ describe("BranchExpensesPage", () => {
 
     renderPage();
 
-    expect(
-      screen.getByRole("button", { name: "Servicios / Luz" }),
-    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Tipo de gasto/ }));
+
+    expect(screen.getByText("Servicios")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Luz" })).toBeTruthy();
   });
 
   it("muestra una fila de totales al final de la tabla", () => {
@@ -494,17 +538,13 @@ describe("BranchExpensesPage", () => {
       ),
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Volver a Ganancias" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Volver a Ganancias" }));
     expect(screen.getByText("profit-route")).toBeTruthy();
   });
 
   it("accepts the legacy single branch parameter", async () => {
     render(
-      <MemoryRouter
-        initialEntries={["/business/sucursales/expenses?branch=1"]}
-      >
+      <MemoryRouter initialEntries={["/business/sucursales/expenses?branch=1"]}>
         <BranchExpensesPage />
       </MemoryRouter>,
     );

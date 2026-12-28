@@ -6,6 +6,7 @@ import type { FilterChipOption } from "@/features/expenses/config/filterConfig";
 import type { Branch } from "@/features/branches/branch/types";
 import type { BranchCategoryDTO, ExpenseCategoryDTO } from "../types";
 import { selectableExpenseCategories } from "../utils/expense-category-options";
+import ExpenseCategoryMultiSelect from "./ExpenseCategoryMultiSelect";
 
 interface BranchExpensesFiltersProps {
   branches: Branch[];
@@ -26,7 +27,6 @@ interface BranchExpensesFiltersProps {
   onClear: () => void;
 }
 
-const CATEGORY_COLORS = ["blue", "green", "orange", "purple", "cyan", "pink"];
 const UNIT_COLORS = ["indigo", "yellow", "teal", "red"];
 
 export default function BranchExpensesFilters({
@@ -47,14 +47,8 @@ export default function BranchExpensesFilters({
   onMotivoSearchChange,
   onClear,
 }: BranchExpensesFiltersProps) {
-  const categoryOptions: FilterChipOption[] =
-    selectableExpenseCategories(expenseCategories).map((category, index) => ({
-      value: String(category.id),
-      label: category.parentName
-        ? `${category.parentName} / ${category.name}`
-        : category.name,
-      color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
-    }));
+  const hasCategories =
+    selectableExpenseCategories(expenseCategories).length > 0;
 
   const businessUnitOptions: FilterChipOption[] = businessCategories.map(
     (category, index) => ({
@@ -64,7 +58,7 @@ export default function BranchExpensesFilters({
     }),
   );
 
-  const hasChips = categoryOptions.length > 0 || businessUnitOptions.length > 0;
+  const hasSecondaryFilters = hasCategories || businessUnitOptions.length > 0;
 
   return (
     <section className="rounded-3xl border border-slate-700/80 bg-slate-950/95 p-4 shadow-lg lg:sticky lg:top-[51px] lg:z-40 lg:backdrop-blur">
@@ -114,16 +108,13 @@ export default function BranchExpensesFilters({
         </div>
       </div>
 
-      {hasChips && (
-        <div className="mt-3 flex flex-wrap gap-x-8 gap-y-3 border-t border-slate-800 pt-3">
-          {categoryOptions.length > 0 && (
-            <FilterChipGroup
-              label="Tipo de gasto"
-              options={categoryOptions}
-              selected={selectedCategoryIds.map(String)}
-              onChange={(values) =>
-                onSelectedCategoryIdsChange(values.map(Number))
-              }
+      {hasSecondaryFilters && (
+        <div className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-3 border-t border-slate-800 pt-3">
+          {hasCategories && (
+            <ExpenseCategoryMultiSelect
+              categories={expenseCategories}
+              selected={selectedCategoryIds}
+              onChange={onSelectedCategoryIdsChange}
             />
           )}
           {businessUnitOptions.length > 0 && (
