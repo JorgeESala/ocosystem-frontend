@@ -20,14 +20,8 @@ export interface GastoItem {
   movimientos: number;
 }
 
-export interface GastosSeccion {
-  gastos: GastoItem[];
-  total: number;
-}
-
 export interface GastosOperacion {
-  venta: GastosSeccion;
-  administracion: GastosSeccion;
+  gastos: GastoItem[];
   total: number;
 }
 

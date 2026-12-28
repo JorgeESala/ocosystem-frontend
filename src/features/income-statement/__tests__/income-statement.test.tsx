@@ -29,18 +29,10 @@ const fixture = (
   costoVentas: { costoRemesas: 500, alimento: 100, merma: 50, total: 650 },
   utilidadBruta: 350,
   gastosOperacion: {
-    venta: {
-      gastos: [
-        { categoria: "FUEL", nombre: "Combustible", monto: 50, movimientos: 2 },
-      ],
-      total: 50,
-    },
-    administracion: {
-      gastos: [
-        { categoria: "RENT", nombre: "Renta", monto: 30, movimientos: 1 },
-      ],
-      total: 30,
-    },
+    gastos: [
+      { categoria: "FUEL", nombre: "Combustible", monto: 50, movimientos: 2 },
+      { categoria: "RENT", nombre: "Renta", monto: 30, movimientos: 1 },
+    ],
     total: 80,
   },
   utilidadOperativa: 270,
@@ -97,26 +89,31 @@ describe("StatementSection", () => {
     expect(screen.getByText("$1,000.00")).toBeInTheDocument();
     expect(screen.getByText("Total costo de ventas")).toBeInTheDocument();
     expect(screen.getByText("UTILIDAD BRUTA")).toBeInTheDocument();
+    expect(screen.getByText("Gastos de operación")).toBeInTheDocument();
     expect(screen.getByText("Total gastos de operación")).toBeInTheDocument();
     expect(screen.getByText("Combustible")).toBeInTheDocument();
     expect(screen.getByText("Renta")).toBeInTheDocument();
+    expect(screen.queryByText("Gastos de venta")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Gastos de administración"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Total gastos de venta")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Total gastos de administración"),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("UTILIDAD OPERATIVA")).toBeInTheDocument();
     expect(screen.getByText("UTILIDAD NETA")).toBeInTheDocument();
     expect(screen.getAllByText("$270.00")).toHaveLength(2);
   });
 
-  it("shows the empty placeholder when a gastos section has no items", () => {
+  it("shows the empty placeholder when gastos de operación has no items", () => {
     const data = fixture();
-    data.gastosOperacion = {
-      venta: { gastos: [], total: 0 },
-      administracion: { gastos: [], total: 0 },
-      total: 0,
-    };
+    data.gastosOperacion = { gastos: [], total: 0 };
     render(<StatementSection data={data} />);
 
     expect(
       screen.getAllByText("Sin gastos registrados en el periodo"),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 });
 
