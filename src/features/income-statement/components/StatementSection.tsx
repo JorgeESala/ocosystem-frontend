@@ -1,10 +1,7 @@
 import React from "react";
 import { InfoTip } from "@/components/InfoTip";
 import { formatMXN } from "@/utils/moneyNumbers";
-import type {
-  GastosSeccion,
-  IncomeStatement,
-} from "../types/income-statement.types";
+import type { IncomeStatement } from "../types/income-statement.types";
 
 interface RowProps {
   label: string;
@@ -33,37 +30,6 @@ const Row: React.FC<RowProps> = ({ label, amount, bold, indent, info }) => (
     >
       {formatMXN(amount)}
     </span>
-  </div>
-);
-
-interface GastosSubsectionProps {
-  title: string;
-  seccion: GastosSeccion;
-}
-
-const GastosSubsection: React.FC<GastosSubsectionProps> = ({
-  title,
-  seccion,
-}) => (
-  <div className="space-y-0.5">
-    <p className="px-3 pt-2 text-[11px] font-semibold tracking-wider text-gray-400 uppercase">
-      {title}
-    </p>
-    {seccion.gastos.length === 0 ? (
-      <p className="px-6 py-1 text-xs text-gray-500 italic">
-        Sin gastos registrados en el periodo
-      </p>
-    ) : (
-      seccion.gastos.map((gasto) => (
-        <Row
-          key={gasto.categoria}
-          label={gasto.nombre}
-          amount={gasto.monto}
-          indent
-        />
-      ))
-    )}
-    <Row label={`Total ${title.toLowerCase()}`} amount={seccion.total} bold />
   </div>
 );
 
@@ -156,14 +122,20 @@ export const StatementSection: React.FC<Props> = ({ data }) => {
         <p className="px-3 pt-3 text-[11px] font-semibold tracking-wider text-gray-400 uppercase">
           Gastos de operación
         </p>
-        <GastosSubsection
-          title="Gastos de venta"
-          seccion={data.gastosOperacion.venta}
-        />
-        <GastosSubsection
-          title="Gastos de administración"
-          seccion={data.gastosOperacion.administracion}
-        />
+        {data.gastosOperacion.gastos.length === 0 ? (
+          <p className="px-6 py-1 text-xs text-gray-500 italic">
+            Sin gastos registrados en el periodo
+          </p>
+        ) : (
+          data.gastosOperacion.gastos.map((gasto) => (
+            <Row
+              key={gasto.categoria}
+              label={gasto.nombre}
+              amount={gasto.monto}
+              indent
+            />
+          ))
+        )}
         <Row
           label="Total gastos de operación"
           amount={data.gastosOperacion.total}
@@ -171,13 +143,11 @@ export const StatementSection: React.FC<Props> = ({ data }) => {
           info={
             <InfoTip title="¿Cómo se calcula?">
               <p className="font-mono text-[10px] text-blue-400">
-                gastosDeVenta + gastosDeAdministración
+                suma de los gastos del periodo
               </p>
               <p className="mt-1">
-                Cada gasto se clasifica por su categoría: combustible y
-                vehículos son gastos de venta; renta, servicios y nómina son
-                gastos de administración. El alimento no aparece aquí porque ya
-                está dentro del costo de ventas.
+                Suma de los gastos del periodo por categoría. El alimento no
+                aparece aquí porque ya está dentro del costo de ventas.
               </p>
             </InfoTip>
           }
