@@ -4,6 +4,7 @@ import { HiChatAlt2, HiPaperAirplane, HiPlus } from "react-icons/hi";
 import { downloadArtifact } from "../api/assistant.api";
 import { useAssistant } from "../api/useAssistant";
 import type { AssistantArtifact } from "../types";
+import DesignProposalPreviewModal from "./DesignProposalPreviewModal";
 
 async function saveArtifactFile(artifact: AssistantArtifact): Promise<void> {
   const blob = await downloadArtifact(artifact.id);
@@ -22,6 +23,8 @@ export default function AssistantDrawer() {
   const [draft, setDraft] = useState("");
   const [artifactError, setArtifactError] = useState<string | null>(null);
   const [busyArtifactId, setBusyArtifactId] = useState<number | null>(null);
+  const [previewArtifact, setPreviewArtifact] =
+    useState<AssistantArtifact | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const autoDownloadedRef = useRef<Set<number>>(new Set());
   const activeDownloadRef = useRef(false);
@@ -125,6 +128,10 @@ export default function AssistantDrawer() {
   const handleOpen = async (artifact: AssistantArtifact) => {
     if (busyArtifactId !== null || activeDownloadRef.current) return;
     setArtifactError(null);
+    if (artifact.kind === "design_proposal" && artifact.format === "html") {
+      setPreviewArtifact(artifact);
+      return;
+    }
     const tab = window.open("", "_blank");
     if (!tab) {
       setArtifactError(
@@ -161,7 +168,13 @@ export default function AssistantDrawer() {
       </button>
       <Drawer
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          if (previewArtifact) {
+            setPreviewArtifact(null);
+          } else {
+            setOpen(false);
+          }
+        }}
         position="right"
         className="w-full max-w-md bg-gray-900 text-gray-100"
       >
@@ -251,7 +264,10 @@ export default function AssistantDrawer() {
                             {artifact.filename}
                           </p>
                           <p className="text-[11px] text-gray-400 uppercase">
-                            {artifact.format} ·{" "}
+                            {artifact.kind === "design_proposal"
+                              ? `Propuesta · ${artifact.format}`
+                              : artifact.format}{" "}
+                            ·{" "}
                             {Math.max(
                               1,
                               Math.round((artifact.sizeBytes || 0) / 1024),
@@ -343,6 +359,12 @@ export default function AssistantDrawer() {
           </p>
         </DrawerItems>
       </Drawer>
+      {previewArtifact && (
+        <DesignProposalPreviewModal
+          artifact={previewArtifact}
+          onClose={() => setPreviewArtifact(null)}
+        />
+      )}
     </>
   );
 }

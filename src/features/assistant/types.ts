@@ -1,8 +1,4 @@
-export interface AssistantConversation {
-  id: number;
-  title: string;
-  updatedAt: string;
-}
+export type AssistantArtifactKind = "report" | "design_proposal";
 
 export interface AssistantArtifact {
   id: number;
@@ -12,6 +8,13 @@ export interface AssistantArtifact {
   mimeType: string;
   sizeBytes: number;
   autoDownload?: boolean;
+  kind?: AssistantArtifactKind;
+}
+
+export interface AssistantConversation {
+  id: number;
+  title: string;
+  updatedAt: string;
 }
 
 export interface AssistantMessage {
