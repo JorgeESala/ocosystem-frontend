@@ -1,4 +1,10 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
@@ -61,9 +67,42 @@ import {
   ReceiptStatusBadge,
 } from "../components/CashReceiptBadges";
 
-type Tab = "pending" | "receipts";
-type PendingView = "branches" | "expected";
-type ReceiptsView = "summary" | "detail";
+type CashView = "pending" | "expected" | "received" | "detail";
+
+const VIEW_ORDER: CashView[] = ["pending", "expected", "received", "detail"];
+
+const VIEW_COPY: Record<CashView, { label: string; description: string }> = {
+  pending: {
+    label: "Pendientes",
+    description: "Días sin recepción y lo que falta por recibir por sucursal.",
+  },
+  expected: {
+    label: "Esperado por unidad",
+    description: "Esperado del rango por unidad de negocio, recibido o no.",
+  },
+  received: {
+    label: "Dinero recibido",
+    description: "Recibido por sucursal en el rango y diferencias del periodo.",
+  },
+  detail: {
+    label: "Una por una",
+    description: "Cada recepción con su fecha, estado, desglose y diferencia.",
+  },
+};
+
+const VIEW_PARAM: Record<CashView, string> = {
+  pending: "pendientes",
+  expected: "esperado",
+  received: "recibido",
+  detail: "una-por-una",
+};
+
+const viewFromParam = (value: string | null): CashView => {
+  if (value === VIEW_PARAM.expected) return "expected";
+  if (value === VIEW_PARAM.received) return "received";
+  if (value === VIEW_PARAM.detail) return "detail";
+  return "pending";
+};
 
 const pageHeadCellClass = "bg-slate-900/90 px-4 py-3 text-slate-300";
 const pageCellClass = "px-4";
@@ -203,7 +242,12 @@ const PendingDayRows = ({ days }: { days: PendingDay[] }) => {
 
 export default function BranchCashReceiptsPage() {
   const { slug } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const viewParam = searchParams.get("view");
+  const activeView = viewFromParam(viewParam);
+  const receiptIdParam = searchParams.get("receipt");
+  const branchIdParam = searchParams.get("branch");
+  const branchIdsParam = searchParams.get("branches");
   const {
     branches,
     excluded,
@@ -212,9 +256,6 @@ export default function BranchCashReceiptsPage() {
   const settingsQuery = useCashReceiptSettings();
   const settings = settingsQuery.data ?? [];
 
-  const [tab, setTab] = useState<Tab>("pending");
-  const [pendingView, setPendingView] = useState<PendingView>("branches");
-  const [receiptsView, setReceiptsView] = useState<ReceiptsView>("summary");
   const [selectedBranchIds, setSelectedBranchIds] = useState<number[]>([]);
   const [expandedBranchId, setExpandedBranchId] = useState<number | null>(null);
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -273,7 +314,7 @@ export default function BranchCashReceiptsPage() {
     receivedFrom,
     receivedTo,
     excludeChicken,
-    tab === "receipts",
+    activeView === "received" || activeView === "detail",
   );
 
   const historyQuery = useCashReceiptsList(
@@ -283,23 +324,20 @@ export default function BranchCashReceiptsPage() {
       to: receivedTo,
       status: historyStatus,
     },
-    tab === "receipts" && receiptsView === "detail",
+    activeView === "detail",
   );
 
   useEffect(() => {
-    const receiptId = searchParams.get("receipt");
-    if (receiptId && Number(receiptId) > 0) {
-      setDetailId(Number(receiptId));
+    if (receiptIdParam && Number(receiptIdParam) > 0) {
+      setDetailId(Number(receiptIdParam));
     }
-    const branchId = searchParams.get("branch");
-    if (branchId && Number(branchId) > 0) {
-      setSelectedBranchIds([Number(branchId)]);
+    if (branchIdParam && Number(branchIdParam) > 0) {
+      setSelectedBranchIds([Number(branchIdParam)]);
     }
-    const branchIds = searchParams.get("branches");
-    if (branchIds) {
+    if (branchIdsParam) {
       const parsed = Array.from(
         new Set(
-          branchIds
+          branchIdsParam
             .split(",")
             .map((value) => Number(value))
             .filter((value) => Number.isInteger(value) && value > 0),
@@ -309,7 +347,20 @@ export default function BranchCashReceiptsPage() {
         setSelectedBranchIds(parsed);
       }
     }
-  }, [searchParams]);
+  }, [receiptIdParam, branchIdParam, branchIdsParam]);
+
+  useEffect(() => {
+    if (viewParam !== null && viewParam !== VIEW_PARAM[activeView]) {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.set("view", VIEW_PARAM[activeView]);
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [viewParam, activeView, setSearchParams]);
 
   useEffect(() => {
     if (branchesLoading) return;
@@ -351,6 +402,37 @@ export default function BranchCashReceiptsPage() {
   const handleExpectedToChange = (date: Date | null) => {
     setExpectedRangeTouched(true);
     setExpectedTo(date);
+  };
+
+  const selectView = (view: CashView) => {
+    if (view === activeView) return;
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("view", VIEW_PARAM[view]);
+      return next;
+    });
+  };
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    const currentIndex = VIEW_ORDER.indexOf(activeView);
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % VIEW_ORDER.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + VIEW_ORDER.length) % VIEW_ORDER.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = VIEW_ORDER.length - 1;
+    }
+    if (nextIndex == null) return;
+    event.preventDefault();
+    const nextView = VIEW_ORDER[nextIndex];
+    selectView(nextView);
+    document.getElementById(`cash-view-tab-${nextView}`)?.focus();
   };
 
   return (
@@ -413,7 +495,8 @@ export default function BranchCashReceiptsPage() {
               </Button>
             )}
             <p className="text-xs text-slate-400">
-              Aplica a Pendientes, Esperado por unidad y Recepciones.
+              Aplica a Pendientes, Esperado por unidad, Dinero recibido y Una
+              por una.
             </p>
           </div>
         </div>
@@ -426,271 +509,243 @@ export default function BranchCashReceiptsPage() {
         </div>
       </section>
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          color={tab === "pending" ? "blue" : "gray"}
-          onClick={() => setTab("pending")}
-        >
-          Pendientes
-        </Button>
-        <Button
-          color={tab === "receipts" ? "blue" : "gray"}
-          onClick={() => setTab("receipts")}
-        >
-          Recepciones
-        </Button>
+      <div
+        role="tablist"
+        aria-label="Vistas de conciliación de efectivo"
+        className="flex flex-wrap gap-1 border-b border-slate-800"
+        onKeyDown={handleTabKeyDown}
+      >
+        {VIEW_ORDER.map((view) => {
+          const active = activeView === view;
+          return (
+            <button
+              key={view}
+              type="button"
+              role="tab"
+              id={`cash-view-tab-${view}`}
+              aria-selected={active}
+              aria-controls="cash-view-panel"
+              tabIndex={active ? 0 : -1}
+              onClick={() => selectView(view)}
+              className={`-mb-px inline-flex items-center border-b-2 px-4 py-2.5 text-sm font-medium transition-colors focus:ring-2 focus:ring-cyan-400 focus:outline-none ${
+                active
+                  ? "border-cyan-400 bg-slate-900/40 text-white"
+                  : "border-transparent text-slate-400 hover:border-slate-600 hover:text-slate-200"
+              }`}
+            >
+              {VIEW_COPY[view].label}
+            </button>
+          );
+        })}
       </div>
 
-      {tab === "pending" && pendingQuery.isError && (
-        <Alert color="failure">
-          No se pudo cargar el dinero pendiente de las sucursales.
-        </Alert>
-      )}
+      <div
+        id="cash-view-panel"
+        role="tabpanel"
+        aria-labelledby={`cash-view-tab-${activeView}`}
+        tabIndex={0}
+        className="space-y-4 focus:outline-none"
+      >
+        <p className="text-sm text-slate-400">
+          {VIEW_COPY[activeView].description}
+        </p>
 
-      {tab === "pending" && (
-        <>
-          {pendingQuery.isLoading ? (
+        {(activeView === "pending" || activeView === "expected") &&
+          pendingQuery.isError && (
+            <Alert color="failure">
+              No se pudo cargar el dinero pendiente de las sucursales.
+            </Alert>
+          )}
+
+        {(activeView === "pending" || activeView === "expected") &&
+          (pendingQuery.isLoading ? (
             <div className="flex justify-center py-12">
               <Spinner size="lg" />
             </div>
+          ) : activeView === "expected" ? (
+            <ExpectedByUnitCard
+              items={pending?.expectedByBusinessUnit ?? []}
+              pendingItems={pending?.pendingExpectedByBusinessUnit ?? []}
+              asOf={pending?.asOf ?? ""}
+              branches={pendingBranches}
+              branchOptions={branches}
+              selectedBranchIds={selectedBranchIds}
+              onBranchSelectionChange={setSelectedBranchIds}
+              expectedFrom={expectedFrom}
+              expectedTo={expectedTo}
+              onExpectedFromChange={handleExpectedFromChange}
+              onExpectedToChange={handleExpectedToChange}
+              isFetching={pendingQuery.isFetching}
+            />
           ) : (
             <>
               <PendingSummary pending={pending} hasPending={hasPending} />
 
-              <div
-                className="flex flex-wrap gap-2"
-                role="group"
-                aria-label="Vista de pendientes"
-              >
-                <Button
-                  size="sm"
-                  color={pendingView === "branches" ? "blue" : "gray"}
-                  aria-pressed={pendingView === "branches"}
-                  onClick={() => setPendingView("branches")}
-                >
-                  Por sucursal
-                </Button>
-                <Button
-                  size="sm"
-                  color={pendingView === "expected" ? "blue" : "gray"}
-                  aria-pressed={pendingView === "expected"}
-                  onClick={() => setPendingView("expected")}
-                >
-                  Esperado por unidad
-                </Button>
-              </div>
-
-              {pendingView === "expected" && (
-                <ExpectedByUnitCard
-                  items={pending?.expectedByBusinessUnit ?? []}
-                  pendingItems={pending?.pendingExpectedByBusinessUnit ?? []}
-                  asOf={pending?.asOf ?? ""}
-                  branches={pendingBranches}
-                  branchOptions={branches}
-                  selectedBranchIds={selectedBranchIds}
-                  onBranchSelectionChange={setSelectedBranchIds}
-                  expectedFrom={expectedFrom}
-                  expectedTo={expectedTo}
-                  onExpectedFromChange={handleExpectedFromChange}
-                  onExpectedToChange={handleExpectedToChange}
-                  isFetching={pendingQuery.isFetching}
-                />
-              )}
-
-              {pendingView === "branches" && (
-                <div className="overflow-x-auto rounded-2xl border border-slate-800">
-                  <Table>
-                    <TableHead>
+              <div className="overflow-x-auto rounded-2xl border border-slate-800">
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      <TableHeadCell className={pageHeadCellClass}>
+                        Sucursal
+                      </TableHeadCell>
+                      <TableHeadCell className={pageHeadCellClass}>
+                        Días pendientes
+                      </TableHeadCell>
+                      <TableHeadCell className={pageHeadCellClass}>
+                        Por recibir
+                      </TableHeadCell>
+                      <TableHeadCell className={pageHeadCellClass}>
+                        Última recepción
+                      </TableHeadCell>
+                      <TableHeadCell className={pageHeadCellClass} />
+                    </TableRow>
+                  </TableHead>
+                  <TableBody className="divide-y divide-slate-800">
+                    {pendingBranches.length === 0 && (
                       <TableRow>
-                        <TableHeadCell className={pageHeadCellClass}>
-                          Sucursal
-                        </TableHeadCell>
-                        <TableHeadCell className={pageHeadCellClass}>
-                          Días pendientes
-                        </TableHeadCell>
-                        <TableHeadCell className={pageHeadCellClass}>
-                          Por recibir
-                        </TableHeadCell>
-                        <TableHeadCell className={pageHeadCellClass}>
-                          Última recepción
-                        </TableHeadCell>
-                        <TableHeadCell className={pageHeadCellClass} />
+                        <TableCell
+                          colSpan={5}
+                          className="text-center text-slate-400"
+                        >
+                          No hay sucursales para mostrar.
+                        </TableCell>
                       </TableRow>
-                    </TableHead>
-                    <TableBody className="divide-y divide-slate-800">
-                      {pendingBranches.length === 0 && (
-                        <TableRow>
-                          <TableCell
-                            colSpan={5}
-                            className="text-center text-slate-400"
+                    )}
+                    {pendingBranches.map((branch) => {
+                      const expanded = expandedBranchId === branch.branchId;
+                      return (
+                        <Fragment key={branch.branchId}>
+                          <TableRow
+                            className={`cursor-pointer transition-colors hover:bg-slate-900/40 ${
+                              expanded ? "bg-slate-900/30" : ""
+                            }`}
+                            onClick={(event) => {
+                              if (
+                                (event.target as HTMLElement).closest(
+                                  "button,a",
+                                )
+                              ) {
+                                return;
+                              }
+                              setExpandedBranchId(
+                                expanded ? null : branch.branchId,
+                              );
+                            }}
                           >
-                            No hay sucursales para mostrar.
-                          </TableCell>
-                        </TableRow>
-                      )}
-                      {pendingBranches.map((branch) => {
-                        const expanded = expandedBranchId === branch.branchId;
-                        return (
-                          <Fragment key={branch.branchId}>
-                            <TableRow
-                              className={`cursor-pointer transition-colors hover:bg-slate-900/40 ${
-                                expanded ? "bg-slate-900/30" : ""
-                              }`}
-                              onClick={(event) => {
-                                if (
-                                  (event.target as HTMLElement).closest(
-                                    "button,a",
-                                  )
-                                ) {
-                                  return;
-                                }
-                                setExpandedBranchId(
-                                  expanded ? null : branch.branchId,
-                                );
-                              }}
-                            >
-                              <TableCell className="font-medium text-slate-100">
-                                <button
-                                  type="button"
-                                  className="flex items-center gap-2 text-left font-medium text-slate-100 hover:text-white focus:ring-1 focus:ring-cyan-400 focus:outline-none"
-                                  aria-expanded={expanded}
-                                  aria-label={`${expanded ? "Ocultar" : "Ver"} detalle pendiente de ${branch.branchName}`}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    setExpandedBranchId(
-                                      expanded ? null : branch.branchId,
-                                    );
-                                  }}
-                                >
-                                  {expanded ? (
-                                    <HiChevronUp
-                                      className="h-4 w-4 text-slate-400"
-                                      aria-hidden
-                                    />
-                                  ) : (
-                                    <HiChevronDown
-                                      className="h-4 w-4 text-slate-400"
-                                      aria-hidden
-                                    />
-                                  )}
-                                  {branch.branchName}
-                                </button>
-                              </TableCell>
-                              <TableCell>
-                                <span className="font-semibold text-slate-100">
-                                  {branch.pendingDayCount}
-                                </span>
-                                {branch.missingReportDays > 0 && (
-                                  <span className="ml-2 text-xs text-rose-300">
-                                    {branch.missingReportDays} sin reporte
-                                  </span>
-                                )}
-                              </TableCell>
-                              <TableCell className="font-mono font-semibold text-slate-100">
-                                {formatMXN(branch.expectedPending)}
-                              </TableCell>
-                              <TableCell className="text-slate-300">
-                                {branch.lastReceivedDate ? (
-                                  branch.lastReceiptId ? (
-                                    <button
-                                      type="button"
-                                      className="text-left underline-offset-2 hover:text-white hover:underline focus:ring-1 focus:ring-cyan-400 focus:outline-none"
-                                      aria-label={`Ver última recepción de ${branch.branchName} del ${formatHumanDate(branch.lastReceivedDate)}`}
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        setDetailId(branch.lastReceiptId!);
-                                      }}
-                                    >
-                                      {formatHumanDate(branch.lastReceivedDate)}
-                                    </button>
-                                  ) : (
-                                    formatHumanDate(branch.lastReceivedDate)
-                                  )
+                            <TableCell className="font-medium text-slate-100">
+                              <button
+                                type="button"
+                                className="flex items-center gap-2 text-left font-medium text-slate-100 hover:text-white focus:ring-1 focus:ring-cyan-400 focus:outline-none"
+                                aria-expanded={expanded}
+                                aria-label={`${expanded ? "Ocultar" : "Ver"} detalle pendiente de ${branch.branchName}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setExpandedBranchId(
+                                    expanded ? null : branch.branchId,
+                                  );
+                                }}
+                              >
+                                {expanded ? (
+                                  <HiChevronUp
+                                    className="h-4 w-4 text-slate-400"
+                                    aria-hidden
+                                  />
                                 ) : (
-                                  "Sin recepciones"
+                                  <HiChevronDown
+                                    className="h-4 w-4 text-slate-400"
+                                    aria-hidden
+                                  />
                                 )}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                <Button
-                                  size="xs"
-                                  onClick={() => openRegister(branch)}
-                                  disabled={branch.pendingDayCount === 0}
-                                >
-                                  Registrar
-                                </Button>
+                                {branch.branchName}
+                              </button>
+                            </TableCell>
+                            <TableCell>
+                              <span className="font-semibold text-slate-100">
+                                {branch.pendingDayCount}
+                              </span>
+                              {branch.missingReportDays > 0 && (
+                                <span className="ml-2 text-xs text-rose-300">
+                                  {branch.missingReportDays} sin reporte
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-mono font-semibold text-slate-100">
+                              {formatMXN(branch.expectedPending)}
+                            </TableCell>
+                            <TableCell className="text-slate-300">
+                              {branch.lastReceivedDate ? (
+                                branch.lastReceiptId ? (
+                                  <button
+                                    type="button"
+                                    className="text-left underline-offset-2 hover:text-white hover:underline focus:ring-1 focus:ring-cyan-400 focus:outline-none"
+                                    aria-label={`Ver última recepción de ${branch.branchName} del ${formatHumanDate(branch.lastReceivedDate)}`}
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      setDetailId(branch.lastReceiptId!);
+                                    }}
+                                  >
+                                    {formatHumanDate(branch.lastReceivedDate)}
+                                  </button>
+                                ) : (
+                                  formatHumanDate(branch.lastReceivedDate)
+                                )
+                              ) : (
+                                "Sin recepciones"
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                size="xs"
+                                onClick={() => openRegister(branch)}
+                                disabled={branch.pendingDayCount === 0}
+                              >
+                                Registrar
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                          {expanded && (
+                            <TableRow className="bg-slate-900/30 hover:bg-transparent">
+                              <TableCell colSpan={5} className="p-0">
+                                <div className="space-y-3 border-t border-slate-800 bg-slate-950/50 p-4">
+                                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300">
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <span className="text-slate-400">
+                                        Forma habitual:
+                                      </span>
+                                      <ReceiptMethodBadge
+                                        method={branch.defaultReceiptMethod}
+                                      />
+                                    </span>
+                                    <span>
+                                      <span className="text-slate-400">
+                                        Pendiente por días:
+                                      </span>{" "}
+                                      <strong className="font-mono text-slate-100">
+                                        {formatMXN(branch.expectedPending)}
+                                      </strong>
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-slate-300">
+                                    Solo se muestran los días que aún no tienen
+                                    una recepción registrada.
+                                  </p>
+                                  <PendingDayRows days={branch.days} />
+                                </div>
                               </TableCell>
                             </TableRow>
-                            {expanded && (
-                              <TableRow className="bg-slate-900/30 hover:bg-transparent">
-                                <TableCell colSpan={5} className="p-0">
-                                  <div className="space-y-3 border-t border-slate-800 bg-slate-950/50 p-4">
-                                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300">
-                                      <span className="inline-flex items-center gap-1.5">
-                                        <span className="text-slate-400">
-                                          Forma habitual:
-                                        </span>
-                                        <ReceiptMethodBadge
-                                          method={branch.defaultReceiptMethod}
-                                        />
-                                      </span>
-                                      <span>
-                                        <span className="text-slate-400">
-                                          Pendiente por días:
-                                        </span>{" "}
-                                        <strong className="font-mono text-slate-100">
-                                          {formatMXN(branch.expectedPending)}
-                                        </strong>
-                                      </span>
-                                    </div>
-                                    <p className="text-xs text-slate-300">
-                                      Solo se muestran los días que aún no
-                                      tienen una recepción registrada.
-                                    </p>
-                                    <PendingDayRows days={branch.days} />
-                                  </div>
-                                </TableCell>
-                              </TableRow>
-                            )}
-                          </Fragment>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             </>
-          )}
-        </>
-      )}
+          ))}
 
-      {tab === "receipts" && (
-        <div className="space-y-4">
-          <ReceivedMoneyRangeDifferences report={receivedReportQuery.data} />
-
-          <div
-            className="flex flex-wrap gap-2"
-            role="group"
-            aria-label="Vista de recepciones"
-          >
-            <Button
-              size="sm"
-              color={receiptsView === "summary" ? "blue" : "gray"}
-              aria-pressed={receiptsView === "summary"}
-              onClick={() => setReceiptsView("summary")}
-            >
-              Por sucursal
-            </Button>
-            <Button
-              size="sm"
-              color={receiptsView === "detail" ? "blue" : "gray"}
-              aria-pressed={receiptsView === "detail"}
-              onClick={() => setReceiptsView("detail")}
-            >
-              Una por una
-            </Button>
-          </div>
-
-          {receiptsView === "summary" && (
+        {activeView === "received" && (
+          <div className="space-y-4">
+            <ReceivedMoneyRangeDifferences report={receivedReportQuery.data} />
             <ReceivedMoneyReportSection
               reportQuery={receivedReportQuery}
               branchIds={effectiveBranchIds}
@@ -701,9 +756,12 @@ export default function BranchCashReceiptsPage() {
               onExcludeChickenChange={setExcludeChicken}
               onOpenReceipt={setDetailId}
             />
-          )}
+          </div>
+        )}
 
-          {receiptsView === "detail" && (
+        {activeView === "detail" && (
+          <div className="space-y-4">
+            <ReceivedMoneyRangeDifferences report={receivedReportQuery.data} />
             <div className="space-y-4">
               <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
@@ -837,9 +895,9 @@ export default function BranchCashReceiptsPage() {
                 </div>
               )}
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
       <RegisterCashReceiptModal
         open={registerOpen}
