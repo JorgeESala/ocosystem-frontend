@@ -1,10 +1,8 @@
 import { Button, Datepicker, Label, TextInput } from "flowbite-react";
 import { HiSearch } from "react-icons/hi";
 import BranchMultiSelect from "@/components/BranchMultiSelect";
-import FilterChipGroup from "@/features/expenses/components/FilterChipGroup";
-import type { FilterChipOption } from "@/features/expenses/config/filterConfig";
 import type { Branch } from "@/features/branches/branch/types";
-import type { BranchCategoryDTO, ExpenseCategoryDTO } from "../types";
+import type { ExpenseCategoryDTO } from "../types";
 import { selectableExpenseCategories } from "../utils/expense-category-options";
 import ExpenseCategoryMultiSelect from "./ExpenseCategoryMultiSelect";
 
@@ -17,17 +15,12 @@ interface BranchExpensesFiltersProps {
   onStartDateChange: (date: Date | null) => void;
   onEndDateChange: (date: Date | null) => void;
   expenseCategories: ExpenseCategoryDTO[];
-  businessCategories: BranchCategoryDTO[];
   selectedCategoryIds: number[];
   onSelectedCategoryIdsChange: (ids: number[]) => void;
-  selectedBusinessUnitIds: number[];
-  onSelectedBusinessUnitIdsChange: (ids: number[]) => void;
   motivoSearch: string;
   onMotivoSearchChange: (value: string) => void;
   onClear: () => void;
 }
-
-const UNIT_COLORS = ["indigo", "yellow", "teal", "red"];
 
 export default function BranchExpensesFilters({
   branches,
@@ -38,11 +31,8 @@ export default function BranchExpensesFilters({
   onStartDateChange,
   onEndDateChange,
   expenseCategories,
-  businessCategories,
   selectedCategoryIds,
   onSelectedCategoryIdsChange,
-  selectedBusinessUnitIds,
-  onSelectedBusinessUnitIdsChange,
   motivoSearch,
   onMotivoSearchChange,
   onClear,
@@ -50,19 +40,9 @@ export default function BranchExpensesFilters({
   const hasCategories =
     selectableExpenseCategories(expenseCategories).length > 0;
 
-  const businessUnitOptions: FilterChipOption[] = businessCategories.map(
-    (category, index) => ({
-      value: String(category.id),
-      label: category.name,
-      color: UNIT_COLORS[index % UNIT_COLORS.length],
-    }),
-  );
-
-  const hasSecondaryFilters = hasCategories || businessUnitOptions.length > 0;
-
   return (
     <section className="rounded-3xl border border-slate-700/80 bg-slate-950/95 p-4 shadow-lg lg:sticky lg:top-[51px] lg:z-40 lg:backdrop-blur">
-      <div className="grid gap-3 lg:grid-cols-[minmax(240px,1fr)_150px_150px_minmax(180px,240px)_auto] lg:items-end">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(180px,1fr)_140px_140px_minmax(150px,190px)_minmax(140px,180px)_auto] xl:items-end">
         <BranchMultiSelect
           branches={branches}
           selected={selectedBranchIds}
@@ -88,6 +68,14 @@ export default function BranchExpensesFilters({
           />
         </div>
 
+        {hasCategories && (
+          <ExpenseCategoryMultiSelect
+            categories={expenseCategories}
+            selected={selectedCategoryIds}
+            onChange={onSelectedCategoryIdsChange}
+          />
+        )}
+
         <div>
           <Label className="text-xs" htmlFor="motivo-search">
             Motivo
@@ -107,28 +95,6 @@ export default function BranchExpensesFilters({
           </Button>
         </div>
       </div>
-
-      {hasSecondaryFilters && (
-        <div className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-3 border-t border-slate-800 pt-3">
-          {hasCategories && (
-            <ExpenseCategoryMultiSelect
-              categories={expenseCategories}
-              selected={selectedCategoryIds}
-              onChange={onSelectedCategoryIdsChange}
-            />
-          )}
-          {businessUnitOptions.length > 0 && (
-            <FilterChipGroup
-              label="Unidad de negocio"
-              options={businessUnitOptions}
-              selected={selectedBusinessUnitIds.map(String)}
-              onChange={(values) =>
-                onSelectedBusinessUnitIdsChange(values.map(Number))
-              }
-            />
-          )}
-        </div>
-      )}
     </section>
   );
 }

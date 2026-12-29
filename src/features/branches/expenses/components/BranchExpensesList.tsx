@@ -38,11 +38,6 @@ export default function BranchExpensesList({
             <div className="flex flex-wrap items-center gap-2">
               <Badge color="gray">{expense.branchName}</Badge>
               <Badge color="info">{expense.expenseCategoryName}</Badge>
-              <Badge color="success">
-                {expense.businessUnitCategoryName ??
-                  expense.businessUnitName ??
-                  "Unidad sin nombre"}
-              </Badge>
             </div>
 
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-300">

@@ -67,6 +67,21 @@ describe("BranchExpensesTable", () => {
     expect(help.querySelector('[role="tooltip"]')).toHaveClass("right-0");
   });
 
+  it("does not show or search by business unit", () => {
+    render(<BranchExpensesTable expenses={expenses} />);
+
+    expect(screen.queryByRole("columnheader", { name: "Unidad" })).toBeNull();
+    expect(screen.queryByText("Pollo")).toBeNull();
+
+    fireEvent.change(screen.getByPlaceholderText("Buscar en gastos..."), {
+      target: { value: "Pollo" },
+    });
+
+    expect(
+      screen.getByText("No hay gastos que coincidan con la búsqueda."),
+    ).toBeTruthy();
+  });
+
   it("changes the page size", () => {
     render(<BranchExpensesTable expenses={expenses} />);
 

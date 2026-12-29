@@ -18,7 +18,13 @@ export const buildBranchExpenseReportCsv = (
   const rows: Array<Array<string | number | null | undefined>> = [
     ["Reporte de gastos", scopeLabel],
     [],
-    ["Resumen", "Importe actual", "Importe anterior", "Variación", "Movimientos"],
+    [
+      "Resumen",
+      "Importe actual",
+      "Importe anterior",
+      "Variación",
+      "Movimientos",
+    ],
     [
       "Total",
       data.current.totalAmount,
@@ -45,7 +51,9 @@ export const buildBranchExpenseReportCsv = (
       category.previousAmount,
       variation(category.amountVariationPct),
       category.currentCount,
-      total ? `${((category.currentAmount / total) * 100).toFixed(2)}%` : "0.00%",
+      total
+        ? `${((category.currentAmount / total) * 100).toFixed(2)}%`
+        : "0.00%",
     ]);
     for (const child of category.children) {
       rows.push([
@@ -54,12 +62,23 @@ export const buildBranchExpenseReportCsv = (
         child.previousAmount,
         variation(child.amountVariationPct),
         child.currentCount,
-        total ? `${((child.currentAmount / total) * 100).toFixed(2)}%` : "0.00%",
+        total
+          ? `${((child.currentAmount / total) * 100).toFixed(2)}%`
+          : "0.00%",
       ]);
     }
   }
 
-  rows.push([], ["Sucursal", "Importe actual", "Importe anterior", "Variación", "Movimientos"]);
+  rows.push(
+    [],
+    [
+      "Sucursal",
+      "Importe actual",
+      "Importe anterior",
+      "Variación",
+      "Movimientos",
+    ],
+  );
   for (const branch of data.branches) {
     rows.push([
       branch.name,
@@ -67,17 +86,6 @@ export const buildBranchExpenseReportCsv = (
       branch.previousAmount,
       variation(branch.amountVariationPct),
       branch.currentCount,
-    ]);
-  }
-
-  rows.push([], ["Unidad de negocio", "Importe actual", "Importe anterior", "Variación", "Movimientos"]);
-  for (const unit of data.businessUnits) {
-    rows.push([
-      unit.name,
-      unit.currentAmount,
-      unit.previousAmount,
-      variation(unit.amountVariationPct),
-      unit.currentCount,
     ]);
   }
 

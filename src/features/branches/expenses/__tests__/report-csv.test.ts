@@ -84,7 +84,7 @@ describe("buildBranchExpenseReportCsv", () => {
         categories: [
           {
             ...data.categories[0],
-            name: "=HYPERLINK(\"http://evil\")",
+            name: '=HYPERLINK("http://evil")',
           },
         ],
       },
@@ -107,7 +107,7 @@ describe("branch expense report CSV download", () => {
     });
   });
 
-  it("builds zero percentages and includes business units", () => {
+  it("builds zero percentages and omits business units", () => {
     const empty = {
       ...data,
       current: { ...data.current, totalAmount: 0 },
@@ -130,7 +130,8 @@ describe("branch expense report CSV download", () => {
     const csv = buildBranchExpenseReportCsv(empty, "Sin gastos");
 
     expect(csv).toContain('"0.00%"');
-    expect(csv).toContain('"Pollo","0","0","","0"');
+    expect(csv).not.toContain("Unidad de negocio");
+    expect(csv).not.toContain('"Pollo"');
   });
 
   it("creates and revokes a download link", () => {

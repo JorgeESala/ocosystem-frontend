@@ -223,40 +223,41 @@ describe("BranchExpensesPage", () => {
     });
   });
 
-  it("compara todas las unidades cuando no hay una seleccionada", () => {
+  it("filtra la comparativa por el motivo seleccionado", () => {
     renderPage();
 
-    expect(mocks.useBranchExpenseComparison).toHaveBeenCalledWith(
-      expect.objectContaining({
-        businessUnitCategoryIds: [],
-        expenseCategoryIds: [],
-        reason: "",
-      }),
-    );
-    expect(screen.getByText(/Todas las unidades/)).toBeTruthy();
-  });
-
-  it("filtra la comparativa por la unidad y el motivo seleccionados", () => {
-    mocks.useBranchBusinessCategories.mockReturnValue({
-      data: [
-        { id: 21, name: "Pollo" },
-        { id: 22, name: "Huevo" },
-      ],
-    });
-
-    renderPage();
-
-    fireEvent.click(screen.getByRole("button", { name: "Huevo" }));
     fireEvent.change(screen.getByPlaceholderText("Ej. plumas"), {
       target: { value: "gas" },
     });
 
     expect(mocks.useBranchExpenseComparison).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        businessUnitCategoryIds: [22],
+        businessUnitCategoryIds: [],
         reason: "gas",
       }),
     );
+  });
+
+  it("no muestra la unidad de negocio en filtros, tabla ni desgloses", () => {
+    renderPage();
+
+    expect(screen.queryByText("Unidad de negocio")).toBeNull();
+    expect(screen.queryByText("Desglose por unidad de negocio")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pollo" })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Unidad" })).toBeNull();
+    expect(screen.queryByText("Pollo")).toBeNull();
+  });
+
+  it("muestra el selector de tipo de gasto en la fila principal de filtros", () => {
+    renderPage();
+
+    const categoryButton = screen.getByRole("button", {
+      name: /Tipo de gasto/,
+    });
+    const grid = categoryButton.closest("div.grid");
+
+    expect(grid).toBeTruthy();
+    expect(screen.getByText("Sucursales").closest("div.grid")).toBe(grid);
   });
 
   it("mantiene el selector de sucursales por encima del encabezado", () => {
@@ -276,29 +277,8 @@ describe("BranchExpensesPage", () => {
     expect(screen.getByLabelText("Movimientos")).toBeTruthy();
     expect(screen.getByLabelText("Promedio")).toBeTruthy();
     expect(screen.getByLabelText("Sucursal líder")).toBeTruthy();
-    expect(screen.getAllByLabelText("Cómo leer este desglose")).toHaveLength(3);
+    expect(screen.getAllByLabelText("Cómo leer este desglose")).toHaveLength(2);
     expect(screen.getByLabelText("Alcance de la búsqueda")).toBeTruthy();
-  });
-
-  it("incluye todas las unidades seleccionadas en la comparativa", () => {
-    mocks.useBranchBusinessCategories.mockReturnValue({
-      data: [
-        { id: 21, name: "Pollo" },
-        { id: 22, name: "Huevo" },
-      ],
-    });
-
-    renderPage();
-
-    fireEvent.click(screen.getByRole("button", { name: "Huevo" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pollo" }));
-
-    expect(mocks.useBranchExpenseComparison).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        businessUnitCategoryIds: [22, 21],
-      }),
-    );
-    expect(screen.getByText(/2 unidades/)).toBeTruthy();
   });
 
   it("muestra los gastos devueltos por la consulta", () => {
