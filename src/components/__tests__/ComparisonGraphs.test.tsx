@@ -90,6 +90,7 @@ describe("ComparisonsGraphs branches date range", () => {
   beforeEach(() => {
     state.slug = "sucursales";
     vi.clearAllMocks();
+    vi.mocked(fetchGraphData).mockResolvedValue([]);
   });
 
   it("shows one shared control and passes the range to the sales view", () => {
@@ -210,6 +211,97 @@ describe("ComparisonsGraphs branches date range", () => {
           endDate: end,
         }),
       ),
+    );
+  });
+
+  it("shows the percentage summary above the charts for yearly modes", async () => {
+    vi.mocked(fetchGraphData).mockResolvedValue([
+      { label: "01 dic", "Centro 2026": 120, "Centro 2025": 100 },
+      { label: "02 dic", "Centro 2026": 80, "Centro 2025": 50 },
+    ]);
+    render(<ComparisonsGraphs />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
+    fireEvent.click(screen.getByRole("button", { name: "select branch" }));
+    fireEvent.click(screen.getByRole("button", { name: "Graficar" }));
+
+    const summary = await screen.findByTestId("comparison-summary");
+    expect(within(summary).getByText("Centro")).toBeInTheDocument();
+    expect(
+      within(summary).getByText("200 actual · 150 anterior"),
+    ).toBeInTheDocument();
+    expect(within(summary).getByText("+33.3%")).toBeInTheDocument();
+    expect(screen.getByText("Comparación de periodos")).toBeInTheDocument();
+  });
+
+  it("shows category rows and handles new or empty comparisons", async () => {
+    vi.mocked(fetchGraphData).mockResolvedValue([
+      {
+        label: "ene",
+        "Centro - Pollo 2026": 120,
+        "Centro - Pollo 2025": 100,
+        "Centro - Huevo 2026": 40,
+        "Centro - Huevo 2025": 0,
+        "Norte 2026": 0,
+        "Norte 2025": 0,
+      },
+    ]);
+    render(<ComparisonsGraphs />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
+    fireEvent.click(screen.getByRole("button", { name: "select branch" }));
+    fireEvent.click(screen.getByRole("button", { name: "Graficar" }));
+
+    const summary = await screen.findByTestId("comparison-summary");
+    expect(within(summary).getByText("Centro - Pollo")).toBeInTheDocument();
+    expect(within(summary).getByText("+20.0%")).toBeInTheDocument();
+    expect(within(summary).getByText("Centro - Huevo")).toBeInTheDocument();
+    expect(within(summary).getByText("Nuevo")).toBeInTheDocument();
+    expect(within(summary).getByText("Norte")).toBeInTheDocument();
+    expect(within(summary).getByText("—")).toBeInTheDocument();
+  });
+
+  it("hides the percentage summary for non-yearly frequencies", async () => {
+    vi.mocked(fetchGraphData).mockResolvedValue([
+      { label: "01 dic", "Centro 2026": 120, "Centro 2025": 100 },
+    ]);
+    render(<ComparisonsGraphs />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
+    fireEvent.click(screen.getByRole("button", { name: "select branch" }));
+    const frequency = document.getElementById("periods") as HTMLSelectElement;
+    fireEvent.change(frequency, { target: { value: "daily" } });
+    fireEvent.click(screen.getByRole("button", { name: "Graficar" }));
+
+    await waitFor(() =>
+      expect(fetchGraphData).toHaveBeenCalledWith(
+        expect.objectContaining({ frequency: "daily" }),
+      ),
+    );
+    expect(screen.queryByTestId("comparison-summary")).toBeNull();
+  });
+
+  it("updates the percentage summary when the range changes", async () => {
+    vi.mocked(fetchGraphData)
+      .mockResolvedValueOnce([
+        { label: "01 dic", "Centro 2026": 100, "Centro 2025": 100 },
+      ])
+      .mockResolvedValue([
+        { label: "01 nov", "Centro 2026": 200, "Centro 2025": 100 },
+      ]);
+    render(<ComparisonsGraphs />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
+    fireEvent.click(screen.getByRole("button", { name: "select branch" }));
+    fireEvent.click(screen.getByRole("button", { name: "Graficar" }));
+
+    const summary = await screen.findByTestId("comparison-summary");
+    expect(within(summary).getByText("0.0%")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mes pasado" }));
+
+    await waitFor(() =>
+      expect(within(summary).getByText("+100.0%")).toBeInTheDocument(),
     );
   });
 
