@@ -4,13 +4,10 @@ import type { ExpenseSummaryItem } from "../utils/expense-summary";
 
 interface Props {
   byBranch: ExpenseSummaryItem[];
-  byBusinessUnit: ExpenseSummaryItem[];
   byExpenseCategory: ExpenseSummaryItem[];
   onBranchSelect?: (item: ExpenseSummaryItem) => void;
-  onBusinessUnitSelect?: (item: ExpenseSummaryItem) => void;
   onExpenseCategorySelect?: (item: ExpenseSummaryItem) => void;
   activeBranchIds?: number[];
-  activeBusinessUnitIds?: number[];
   activeCategoryIds?: number[];
 }
 
@@ -107,13 +104,10 @@ const BreakdownTable = ({
 
 export default function BranchExpenseBreakdowns({
   byBranch,
-  byBusinessUnit,
   byExpenseCategory,
   onBranchSelect,
-  onBusinessUnitSelect,
   onExpenseCategorySelect,
   activeBranchIds = [],
-  activeBusinessUnitIds = [],
   activeCategoryIds = [],
 }: Props) {
   const isActive =
@@ -122,7 +116,7 @@ export default function BranchExpenseBreakdowns({
       item.id != null && activeIds.includes(item.id);
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid gap-4">
       <BreakdownTable
         title="Desglose por sucursal"
         items={byBranch}
@@ -131,21 +125,12 @@ export default function BranchExpenseBreakdowns({
         isActive={isActive(activeBranchIds)}
       />
       <BreakdownTable
-        title="Desglose por unidad de negocio"
-        items={byBusinessUnit}
-        emptyLabel="No hay datos por unidad de negocio para el filtro actual."
-        onRowClick={onBusinessUnitSelect}
-        isActive={isActive(activeBusinessUnitIds)}
+        title="Desglose por tipo de gasto"
+        items={byExpenseCategory}
+        emptyLabel="No hay datos por tipo de gasto para el filtro actual."
+        onRowClick={onExpenseCategorySelect}
+        isActive={isActive(activeCategoryIds)}
       />
-      <div className="xl:col-span-2">
-        <BreakdownTable
-          title="Desglose por tipo de gasto"
-          items={byExpenseCategory}
-          emptyLabel="No hay datos por tipo de gasto para el filtro actual."
-          onRowClick={onExpenseCategorySelect}
-          isActive={isActive(activeCategoryIds)}
-        />
-      </div>
     </div>
   );
 }

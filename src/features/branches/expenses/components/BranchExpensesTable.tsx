@@ -29,13 +29,7 @@ export default function BranchExpensesTable({
     const term = query.trim().toLowerCase();
     if (!term) return expenses;
     return expenses.filter((expense) =>
-      [
-        expense.reason,
-        expense.branchName,
-        expense.expenseCategoryName,
-        expense.businessUnitCategoryName,
-        expense.businessUnitName,
-      ]
+      [expense.reason, expense.branchName, expense.expenseCategoryName]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(term)),
     );
@@ -90,7 +84,6 @@ export default function BranchExpensesTable({
                   <th className="px-4 py-2.5 font-semibold">Fecha</th>
                   <th className="px-4 py-2.5 font-semibold">Sucursal</th>
                   <th className="px-4 py-2.5 font-semibold">Tipo</th>
-                  <th className="px-4 py-2.5 font-semibold">Unidad</th>
                   <th className="px-4 py-2.5 font-semibold">Motivo</th>
                   <th className="px-4 py-2.5 text-right font-semibold">
                     Monto
@@ -120,13 +113,6 @@ export default function BranchExpensesTable({
                         {expense.expenseCategoryName}
                       </Badge>
                     </td>
-                    <td className="px-4 py-2.5">
-                      <Badge color="success" className="inline-flex">
-                        {expense.businessUnitCategoryName ??
-                          expense.businessUnitName ??
-                          "Sin unidad"}
-                      </Badge>
-                    </td>
                     <td className="px-4 py-2.5 text-sm text-slate-200">
                       <div className="max-w-[18rem] truncate">
                         {expense.reason}
@@ -145,7 +131,7 @@ export default function BranchExpensesTable({
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-slate-600 bg-slate-900/50 font-semibold">
-                  <td colSpan={5} className="px-4 py-2.5 text-slate-100">
+                  <td colSpan={4} className="px-4 py-2.5 text-slate-100">
                     Total de resultados
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-sm font-semibold whitespace-nowrap text-white">

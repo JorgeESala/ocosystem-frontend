@@ -9,7 +9,6 @@ interface BranchExpenseConceptDrawerProps {
   branch: BranchExpenseComparisonBranch | null;
   currentLabel: string;
   previousLabel: string;
-  businessUnitLabel: string;
 }
 
 export default function BranchExpenseConceptDrawer({
@@ -18,7 +17,6 @@ export default function BranchExpenseConceptDrawer({
   branch,
   currentLabel,
   previousLabel,
-  businessUnitLabel,
 }: BranchExpenseConceptDrawerProps) {
   return (
     <Drawer
@@ -36,7 +34,7 @@ export default function BranchExpenseConceptDrawer({
                 Comparativa de la sucursal
               </p>
               <p className="mt-1 text-sm text-slate-300">
-                {currentLabel} vs {previousLabel} · {businessUnitLabel}
+                {currentLabel} vs {previousLabel}
               </p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
