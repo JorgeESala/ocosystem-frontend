@@ -16,10 +16,7 @@ import {
   useBranchExpenseComparison,
   useBranchExpensesSearch,
 } from "../api/branch-expenses.queries";
-import {
-  useBranchBusinessCategories,
-  useExpenseCategories,
-} from "../api/branch-categories.queries";
+import { useExpenseCategories } from "../api/branch-categories.queries";
 import type {
   BranchExpenseGranularity,
   BranchExpenseResponseDTO,
@@ -76,7 +73,6 @@ export default function BranchExpensesPage() {
   const navigate = useNavigate();
   const { data: branches = [], isLoading: loadingBranches } = useBranches();
   const { data: expenseCategories = [] } = useExpenseCategories();
-  const { data: businessCategories = [] } = useBranchBusinessCategories();
   const defaultRange = useMemo(() => getMonthToDateRange(), []);
   const [selectedBranchIds, setSelectedBranchIds] = useState<number[]>(
     searchParams.get("branch") ? [Number(searchParams.get("branch"))] : [],
@@ -84,11 +80,10 @@ export default function BranchExpensesPage() {
   const [startDate, setStartDate] = useState<Date | null>(defaultRange.start);
   const [endDate, setEndDate] = useState<Date | null>(defaultRange.end);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
-  const [selectedBusinessUnitIds, setSelectedBusinessUnitIds] = useState<
-    number[]
-  >([]);
   const [motivoSearch, setMotivoSearch] = useState("");
-  const [activeTab, setActiveTab] = useState<"movements" | "report">("movements");
+  const [activeTab, setActiveTab] = useState<"movements" | "report">(
+    "movements",
+  );
   const [granularity, setGranularity] =
     useState<BranchExpenseGranularity>("MONTH");
   const [includeNonOperating, setIncludeNonOperating] = useState(false);
@@ -150,18 +145,6 @@ export default function BranchExpensesPage() {
   const isLoading = searchQuery.isLoading;
   const isError = searchQuery.isError;
 
-  const comparisonBusinessUnitLabel = useMemo(() => {
-    if (selectedBusinessUnitIds.length === 0) return "Todas las unidades";
-    if (selectedBusinessUnitIds.length === 1) {
-      return (
-        businessCategories.find(
-          (category) => category.id === selectedBusinessUnitIds[0],
-        )?.name ?? "1 unidad"
-      );
-    }
-    return `${selectedBusinessUnitIds.length} unidades`;
-  }, [selectedBusinessUnitIds, businessCategories]);
-
   const comparisonRequest = useMemo(() => {
     if (rangeError || !startDate || !endDate) {
       return null;
@@ -169,7 +152,7 @@ export default function BranchExpensesPage() {
     const previous = getPreviousComparisonRange(startDate, endDate);
     return {
       branchIds: selectedBranchIds,
-      businessUnitCategoryIds: selectedBusinessUnitIds,
+      businessUnitCategoryIds: [],
       expenseCategoryIds: selectedCategoryIds,
       reason: motivoSearch.trim(),
       startDate,
@@ -182,7 +165,6 @@ export default function BranchExpensesPage() {
     startDate,
     endDate,
     selectedBranchIds,
-    selectedBusinessUnitIds,
     selectedCategoryIds,
     motivoSearch,
   ]);
@@ -194,7 +176,7 @@ export default function BranchExpensesPage() {
     const previous = getPreviousComparisonRange(startDate, endDate);
     return {
       branchIds: selectedBranchIds,
-      businessUnitCategoryIds: selectedBusinessUnitIds,
+      businessUnitCategoryIds: [],
       expenseCategoryIds: selectedCategoryIds,
       reason: motivoSearch.trim(),
       startDate,
@@ -209,7 +191,6 @@ export default function BranchExpensesPage() {
     startDate,
     endDate,
     selectedBranchIds,
-    selectedBusinessUnitIds,
     selectedCategoryIds,
     motivoSearch,
     granularity,
@@ -230,10 +211,7 @@ export default function BranchExpensesPage() {
     : "Periodo anterior";
 
   const motivoTerm = motivoSearch.trim().toLowerCase();
-  const activeFilterCount =
-    selectedCategoryIds.length +
-    selectedBusinessUnitIds.length +
-    (motivoTerm ? 1 : 0);
+  const activeFilterCount = selectedCategoryIds.length + (motivoTerm ? 1 : 0);
 
   const expenses = rawExpenses.filter((expense) => {
     const matchesCategory = matchesSelection(
@@ -242,15 +220,9 @@ export default function BranchExpensesPage() {
       selectedCategoryIds,
       expenseCategories,
     );
-    const matchesUnit = matchesSelection(
-      expense.businessUnitCategoryId,
-      expense.businessUnitCategoryName ?? expense.businessUnitName,
-      selectedBusinessUnitIds,
-      businessCategories,
-    );
     const matchesMotivo =
       !motivoTerm || (expense.reason ?? "").toLowerCase().includes(motivoTerm);
-    return matchesCategory && matchesUnit && matchesMotivo;
+    return matchesCategory && matchesMotivo;
   });
 
   const hasExpenses = expenses.length > 0;
@@ -290,7 +262,6 @@ export default function BranchExpensesPage() {
     setStartDate(range.start);
     setEndDate(range.end);
     setSelectedCategoryIds([]);
-    setSelectedBusinessUnitIds([]);
     setMotivoSearch("");
   };
 
@@ -325,7 +296,7 @@ export default function BranchExpensesPage() {
           </h1>
           <div className="flex items-center gap-1.5">
             <p className="text-sm text-slate-400">
-              Control de gastos por sucursal, tipo de gasto y unidad de negocio.
+              Control de gastos por sucursal y tipo de gasto.
             </p>
             <InfoTip title="¿Cómo leer esta página?">
               <p>
@@ -338,7 +309,7 @@ export default function BranchExpensesPage() {
               </p>
               <p>
                 Haz clic en una fila de los desgloses para filtrar la página por
-                esa sucursal, unidad o tipo de gasto.
+                esa sucursal o tipo de gasto.
               </p>
               <p>
                 “Total de resultados” responde a la búsqueda de la tabla de
@@ -374,11 +345,8 @@ export default function BranchExpensesPage() {
         onStartDateChange={setStartDate}
         onEndDateChange={setEndDate}
         expenseCategories={expenseCategories}
-        businessCategories={businessCategories}
         selectedCategoryIds={selectedCategoryIds}
         onSelectedCategoryIdsChange={setSelectedCategoryIds}
-        selectedBusinessUnitIds={selectedBusinessUnitIds}
-        onSelectedBusinessUnitIdsChange={setSelectedBusinessUnitIds}
         motivoSearch={motivoSearch}
         onMotivoSearchChange={setMotivoSearch}
         onClear={handleClearFilters}
@@ -418,7 +386,6 @@ export default function BranchExpensesPage() {
             averageAmount={summary.averageAmount}
             scopeLabel={scopeLabel}
             topBranch={summary.topBranch?.label}
-            topBusinessUnit={summary.topBusinessUnit?.label}
             topExpenseCategory={summary.topExpenseCategory?.label}
           />
 
@@ -429,7 +396,6 @@ export default function BranchExpensesPage() {
               isError={comparisonQuery.isError}
               currentLabel={comparisonCurrentLabel}
               previousLabel={comparisonPreviousLabel}
-              businessUnitLabel={comparisonBusinessUnitLabel}
             />
           )}
 
@@ -458,16 +424,14 @@ export default function BranchExpensesPage() {
             <BranchExpensesTable
               expenses={expenses}
               onSelect={handleEditClick}
-              resetKey={`${startDate?.toISOString() ?? ""}|${endDate?.toISOString() ?? ""}|${selectedBranchIds.join(",")}|${selectedCategoryIds.join(",")}|${selectedBusinessUnitIds.join(",")}|${motivoSearch}`}
+              resetKey={`${startDate?.toISOString() ?? ""}|${endDate?.toISOString() ?? ""}|${selectedBranchIds.join(",")}|${selectedCategoryIds.join(",")}|${motivoSearch}`}
             />
           )}
 
           <BranchExpenseBreakdowns
             byBranch={summary.byBranch}
-            byBusinessUnit={summary.byBusinessUnit}
             byExpenseCategory={summary.byExpenseCategory}
             activeBranchIds={selectedBranchIds}
-            activeBusinessUnitIds={selectedBusinessUnitIds}
             activeCategoryIds={selectedCategoryIds}
             onBranchSelect={(item) =>
               toggleByItem(
@@ -475,14 +439,6 @@ export default function BranchExpensesPage() {
                 branches,
                 selectedBranchIds,
                 setSelectedBranchIds,
-              )
-            }
-            onBusinessUnitSelect={(item) =>
-              toggleByItem(
-                item,
-                businessCategories,
-                selectedBusinessUnitIds,
-                setSelectedBusinessUnitIds,
               )
             }
             onExpenseCategorySelect={(item) =>

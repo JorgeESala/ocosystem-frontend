@@ -86,17 +86,16 @@ const renderComparison = (
       isError={false}
       currentLabel="1 – 31 oct 2026"
       previousLabel="1 – 30 sep 2026"
-      businessUnitLabel="Pollo"
       {...overrides}
     />,
   );
 
 describe("BranchExpenseComparison", () => {
-  it("shows the periods, the business unit and the branch totals", () => {
+  it("shows the periods and the branch totals", () => {
     renderComparison();
 
     expect(screen.getByText("Comparativa por sucursal")).toBeTruthy();
-    expect(screen.getByText("Pollo")).toBeTruthy();
+    expect(screen.queryByText(/Unidad de negocio/)).toBeNull();
     expect(screen.getByText("1 – 31 oct 2026 vs 1 – 30 sep 2026")).toBeTruthy();
     expect(screen.getByText("Centro")).toBeTruthy();
     expect(screen.getByText("Norte")).toBeTruthy();
@@ -250,7 +249,6 @@ describe("BranchExpenseComparison", () => {
         isError
         currentLabel="1 – 31 oct 2026"
         previousLabel="1 – 30 sep 2026"
-        businessUnitLabel="Pollo"
       />,
     );
 

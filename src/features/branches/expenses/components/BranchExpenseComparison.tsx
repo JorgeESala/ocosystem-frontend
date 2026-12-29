@@ -32,7 +32,6 @@ interface BranchExpenseComparisonProps {
   isError: boolean;
   currentLabel: string;
   previousLabel: string;
-  businessUnitLabel: string;
 }
 
 const BRANCH_LIMIT = 10;
@@ -51,7 +50,6 @@ export default function BranchExpenseComparison({
   isError,
   currentLabel,
   previousLabel,
-  businessUnitLabel,
 }: BranchExpenseComparisonProps) {
   const [expandedBranchId, setExpandedBranchId] = useState<number | null>(null);
   const [drawerBranch, setDrawerBranch] =
@@ -87,7 +85,7 @@ export default function BranchExpenseComparison({
     return (
       <ComparisonEmpty
         title="Comparativa por sucursal"
-        subtitle={`${currentLabel} vs ${previousLabel} · ${businessUnitLabel}`}
+        subtitle={`${currentLabel} vs ${previousLabel}`}
       />
     );
   }
@@ -108,10 +106,6 @@ export default function BranchExpenseComparison({
             {currentLabel} vs {previousLabel}
           </h2>
         </div>
-        <p className="text-sm text-slate-400">
-          Unidad de negocio:{" "}
-          <span className="text-slate-200">{businessUnitLabel}</span>
-        </p>
       </div>
 
       {allBranches.length > BRANCH_LIMIT && (
@@ -248,7 +242,6 @@ export default function BranchExpenseComparison({
         branch={drawerBranch}
         currentLabel={currentLabel}
         previousLabel={previousLabel}
-        businessUnitLabel={businessUnitLabel}
       />
     </section>
   );

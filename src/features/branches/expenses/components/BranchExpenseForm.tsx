@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Button,
+  Checkbox,
   Datepicker,
   Label,
   Select,
@@ -17,6 +18,7 @@ import {
   useUpdateBranchExpense,
 } from "../api/branch-expenses.queries";
 import type {
+  BranchCategoryDTO,
   BranchExpenseRequestDTO,
   BranchExpenseResponseDTO,
 } from "../types";
@@ -47,6 +49,17 @@ const resolveSelectValue = (
   return match ? String(match.id) : "";
 };
 
+const defaultBusinessUnitId = (categories: BranchCategoryDTO[]) => {
+  const pollo =
+    categories.find(
+      (category) => category.name.trim().toLowerCase() === "pollo",
+    ) ?? categories.find((category) => category.id === 1);
+  const fallback = pollo ?? categories[0];
+  return fallback ? String(fallback.id) : "";
+};
+
+const EMPTY_BUSINESS_CATEGORIES: BranchCategoryDTO[] = [];
+
 export default function BranchExpenseForm({
   initialData,
   onSaved,
@@ -57,8 +70,9 @@ export default function BranchExpenseForm({
   const { data: expenseCategories = [], isLoading: loadingExpenseCategories } =
     useExpenseCategories();
   const {
-    data: businessCategories = [],
+    data: businessCategories = EMPTY_BUSINESS_CATEGORIES,
     isLoading: loadingBusinessCategories,
+    isError: businessCategoriesError,
   } = useBranchBusinessCategories();
   const { mutate: createExpense, isPending: creating } =
     useCreateBranchExpense();
@@ -74,7 +88,11 @@ export default function BranchExpenseForm({
   );
   const legacyCategory = useMemo(() => {
     if (!initialData?.expenseCategoryId) return undefined;
-    if (selectableCategories.some((item) => item.id === initialData.expenseCategoryId)) {
+    if (
+      selectableCategories.some(
+        (item) => item.id === initialData.expenseCategoryId,
+      )
+    ) {
       return undefined;
     }
     const current = expenseCategories.find(
@@ -83,36 +101,37 @@ export default function BranchExpenseForm({
     return {
       id: initialData.expenseCategoryId,
       name:
-        current?.name ??
-        initialData.expenseCategoryName ??
-        "Tipo histórico",
+        current?.name ?? initialData.expenseCategoryName ?? "Tipo histórico",
     };
   }, [initialData, expenseCategories, selectableCategories]);
 
   const [branchId, setBranchId] = useState("");
   const [expenseCategoryId, setExpenseCategoryId] = useState("");
   const [businessUnitCategoryId, setBusinessUnitCategoryId] = useState("");
+  const [assignOtherBusinessUnit, setAssignOtherBusinessUnit] = useState(false);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [date, setDate] = useState<Date>(new Date());
+
+  const defaultUnitId = useMemo(
+    () => defaultBusinessUnitId(businessCategories),
+    [businessCategories],
+  );
 
   useEffect(() => {
     if (initialData) {
       setBranchId(String(initialData.branchId));
       setExpenseCategoryId(
-        resolveSelectValue(
-          initialData.expenseCategoryId,
-          initialData.expenseCategoryName,
-          selectableCategories,
-        ),
+        initialData.expenseCategoryId
+          ? String(initialData.expenseCategoryId)
+          : "",
       );
       setBusinessUnitCategoryId(
-        resolveSelectValue(
-          initialData.businessUnitCategoryId,
-          initialData.businessUnitCategoryName ?? initialData.businessUnitName,
-          businessCategories,
-        ),
+        initialData.businessUnitCategoryId
+          ? String(initialData.businessUnitCategoryId)
+          : "",
       );
+      setAssignOtherBusinessUnit(false);
       setAmount(String(initialData.amount ?? ""));
       setReason(initialData.reason ?? "");
       setDate(toDate(initialData.date));
@@ -122,10 +141,37 @@ export default function BranchExpenseForm({
     setBranchId("");
     setExpenseCategoryId("");
     setBusinessUnitCategoryId("");
+    setAssignOtherBusinessUnit(false);
     setAmount("");
     setReason("");
     setDate(new Date());
-  }, [initialData, selectableCategories, businessCategories]);
+  }, [initialData]);
+
+  useEffect(() => {
+    if (!initialData || expenseCategoryId) return;
+    const resolved = resolveSelectValue(
+      initialData.expenseCategoryId,
+      initialData.expenseCategoryName,
+      selectableCategories,
+    );
+    if (resolved) setExpenseCategoryId(resolved);
+  }, [expenseCategoryId, initialData, selectableCategories]);
+
+  useEffect(() => {
+    if (!defaultUnitId) return;
+    if (initialData) {
+      const resolved = resolveSelectValue(
+        initialData.businessUnitCategoryId,
+        initialData.businessUnitCategoryName ?? initialData.businessUnitName,
+        businessCategories,
+      );
+      const nextBusinessUnitId = resolved || defaultUnitId;
+      setBusinessUnitCategoryId((current) => current || nextBusinessUnitId);
+      setAssignOtherBusinessUnit(nextBusinessUnitId !== defaultUnitId);
+      return;
+    }
+    setBusinessUnitCategoryId((current) => current || defaultUnitId);
+  }, [businessCategories, defaultUnitId, initialData]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -216,24 +262,49 @@ export default function BranchExpenseForm({
       </div>
 
       <div>
-        <Label>Unidad de negocio</Label>
-        <Select
-          required
-          value={businessUnitCategoryId}
-          onChange={(e) => setBusinessUnitCategoryId(e.target.value)}
-          disabled={loadingBusinessCategories}
-        >
-          <option value="">
-            {loadingBusinessCategories
-              ? "Cargando unidades..."
-              : "Selecciona una unidad de negocio"}
-          </option>
-          {businessCategories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </Select>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="assign-other-business-unit"
+            checked={assignOtherBusinessUnit}
+            disabled={loadingBusinessCategories}
+            onChange={(event) => {
+              const checked = event.target.checked;
+              setAssignOtherBusinessUnit(checked);
+              if (!checked) setBusinessUnitCategoryId(defaultUnitId);
+            }}
+          />
+          <Label htmlFor="assign-other-business-unit">
+            Asignar a otra unidad de negocio
+          </Label>
+        </div>
+        {businessCategoriesError && (
+          <p className="mt-2 text-xs text-rose-300">
+            No se pudieron cargar las unidades de negocio.
+          </p>
+        )}
+        {assignOtherBusinessUnit && (
+          <div className="mt-3">
+            <Label htmlFor="business-unit-category">Unidad de negocio</Label>
+            <Select
+              id="business-unit-category"
+              required
+              value={businessUnitCategoryId}
+              onChange={(e) => setBusinessUnitCategoryId(e.target.value)}
+              disabled={loadingBusinessCategories}
+            >
+              <option value="">
+                {loadingBusinessCategories
+                  ? "Cargando unidades..."
+                  : "Selecciona una unidad de negocio"}
+              </option>
+              {businessCategories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
       </div>
 
       <div>
@@ -272,7 +343,10 @@ export default function BranchExpenseForm({
           Cancelar
         </Button>
 
-        <Button type="submit" disabled={isSubmitting}>
+        <Button
+          type="submit"
+          disabled={isSubmitting || !businessUnitCategoryId}
+        >
           {isSubmitting ? (
             <div className="flex items-center">
               <Spinner size="sm" className="me-2" light />

@@ -14,7 +14,6 @@ interface SummaryProps {
   averageAmount: number;
   scopeLabel: string;
   topBranch?: string;
-  topBusinessUnit?: string;
   topExpenseCategory?: string;
 }
 
@@ -56,7 +55,6 @@ export default function BranchExpenseSummary({
   averageAmount,
   scopeLabel,
   topBranch,
-  topBusinessUnit,
   topExpenseCategory,
 }: SummaryProps) {
   return (
@@ -112,9 +110,7 @@ export default function BranchExpenseSummary({
           hint={
             topExpenseCategory
               ? `Mayor tipo: ${topExpenseCategory}`
-              : topBusinessUnit
-                ? `Mayor unidad: ${topBusinessUnit}`
-                : "Ninguna categoria con datos"
+              : "Ninguna categoria con datos"
           }
           info={
             <InfoTip title="Sucursal líder">

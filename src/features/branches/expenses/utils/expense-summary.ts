@@ -13,10 +13,8 @@ export interface BranchExpenseSummary {
   expenseCount: number;
   averageAmount: number;
   topBranch?: ExpenseSummaryItem;
-  topBusinessUnit?: ExpenseSummaryItem;
   topExpenseCategory?: ExpenseSummaryItem;
   byBranch: ExpenseSummaryItem[];
-  byBusinessUnit: ExpenseSummaryItem[];
   byExpenseCategory: ExpenseSummaryItem[];
 }
 
@@ -91,17 +89,6 @@ export const buildBranchExpenseSummary = (
     ),
     totalAmount,
   );
-  const byBusinessUnit = addPercentages(
-    sumBy(
-      expenses,
-      (expense) => expense.businessUnitCategoryId,
-      (expense) =>
-        expense.businessUnitCategoryName ??
-        expense.businessUnitName ??
-        "Sin unidad",
-    ),
-    totalAmount,
-  );
   const byExpenseCategory = addPercentages(
     sumBy(
       expenses,
@@ -116,10 +103,8 @@ export const buildBranchExpenseSummary = (
     expenseCount,
     averageAmount,
     topBranch: byBranch[0],
-    topBusinessUnit: byBusinessUnit[0],
     topExpenseCategory: byExpenseCategory[0],
     byBranch,
-    byBusinessUnit,
     byExpenseCategory,
   };
 };
