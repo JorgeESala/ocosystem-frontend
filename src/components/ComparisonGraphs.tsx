@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 
 import {
   LineChart,
@@ -33,6 +33,7 @@ import {
   fetchGraphData,
 } from "../services/api";
 import BranchMultiSelect from "./BranchMultiSelect";
+import ComparisonSummary from "./ComparisonSummary";
 import DateRangeControls from "@/components/DateRangeControls";
 import MermaComparison from "@/features/batch/components/live-chicken/MermaComparison";
 import SalesAnalyticsContent from "@/features/sales-analytics/components/SalesAnalyticsContent";
@@ -41,6 +42,10 @@ import {
   resolvePreset,
   type DateRange,
 } from "@/utils/dateRangePresets";
+import {
+  buildSeriesComparison,
+  isYearlyComparisonFrequency,
+} from "@/utils/comparisonSeriesSummary";
 import { useParams } from "react-router-dom";
 
 export default function ComparisonsGraphs() {
@@ -300,6 +305,13 @@ export default function ComparisonsGraphs() {
     });
   }
   const grandTotal = Object.values(totals).reduce((acc, val) => acc + val, 0);
+  const comparisonSummary = useMemo(
+    () =>
+      isYearlyComparisonFrequency(frequency)
+        ? buildSeriesComparison(graphData, range, frequency)
+        : [],
+    [frequency, graphData, range],
+  );
 
   return (
     <div className="p-6">
@@ -452,6 +464,8 @@ export default function ComparisonsGraphs() {
               Graficar
             </Button>
           </div>
+
+          <ComparisonSummary items={comparisonSummary} />
 
           {/* Gráfico */}
           <ResponsiveContainer width="100%" height={400} className="bg-white">
