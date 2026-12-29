@@ -46,6 +46,7 @@ describe("buildSeriesComparison", () => {
         },
       ],
       range([2026, 12, 1], [2026, 12, 2]),
+      "daily_custom",
     );
 
     expect(result).toEqual([
@@ -76,6 +77,7 @@ describe("buildSeriesComparison", () => {
         },
       ],
       range([2026, 1, 1], [2026, 1, 31]),
+      "monthly_custom",
     );
 
     expect(result).toEqual([
@@ -107,6 +109,7 @@ describe("buildSeriesComparison", () => {
         },
       ],
       range([2026, 1, 1], [2026, 1, 31]),
+      "monthly_custom",
     );
 
     expect(result).toEqual([
@@ -133,6 +136,7 @@ describe("buildSeriesComparison", () => {
         { label: "feb", "Centro 2026": 100, "Centro 2025": 70 },
       ],
       range([2025, 12, 1], [2026, 2, 28]),
+      "monthly_custom",
     );
 
     expect(result).toEqual([
@@ -145,13 +149,37 @@ describe("buildSeriesComparison", () => {
     ]);
   });
 
-  it("skips ambiguous lone values when a range crosses the year boundary", () => {
+  it("counts weekly rows with drifted labels on both sides", () => {
     const result = buildSeriesComparison(
       [
-        { label: "dic", "Centro 2025": 100, "Centro 2024": 80 },
-        { label: "ene", "Centro 2025": 40 },
+        { label: "S51", "Centro 2026": 100, "Centro 2025": 90 },
+        { label: "S52", "Centro 2026": 110, "Centro 2025": 95 },
+        { label: "S1", "Centro 2027": 120, "Centro 2026": 100 },
+        { label: "S2", "Centro 2027": 130, "Centro 2026": 105 },
+        { label: "S53", "Centro 2026": 15 },
       ],
-      range([2025, 12, 1], [2026, 1, 31]),
+      range([2026, 12, 21], [2027, 1, 17]),
+      "weekly_custom",
+    );
+
+    expect(result).toEqual([
+      {
+        group: "Centro",
+        current: 460,
+        previous: 405,
+        variationPct: (55 / 405) * 100,
+      },
+    ]);
+  });
+
+  it("keeps weekly comparisons when each side only has a lone row", () => {
+    const result = buildSeriesComparison(
+      [
+        { label: "S53", "Centro 2026": 100 },
+        { label: "S52", "Centro 2025": 80 },
+      ],
+      range([2026, 12, 28], [2027, 1, 3]),
+      "weekly_custom",
     );
 
     expect(result).toEqual([
@@ -164,14 +192,60 @@ describe("buildSeriesComparison", () => {
     ]);
   });
 
+  it("hides comparisons for ranges longer than a year", () => {
+    expect(
+      buildSeriesComparison(
+        [
+          {
+            label: "01 jul",
+            "Centro 2025": 100,
+            "Centro 2024": 80,
+            "Centro 2026": 50,
+            "Centro 2023": 70,
+          },
+        ],
+        range([2024, 7, 1], [2026, 6, 30]),
+        "daily_custom",
+      ),
+    ).toEqual([]);
+    expect(
+      buildSeriesComparison(
+        [
+          {
+            label: "ene",
+            "Centro 2026": 100,
+            "Centro 2025": 80,
+          },
+        ],
+        range([2025, 1, 1], [2026, 1, 31]),
+        "monthly_custom",
+      ),
+    ).toEqual([]);
+  });
+
+  it("hides weekly comparisons when segment labels repeat", () => {
+    expect(
+      buildSeriesComparison(
+        [{ label: "S5", "Centro 2026": 100, "Centro 2025": 80 }],
+        range([2026, 2, 1], [2027, 1, 31]),
+        "weekly_custom",
+      ),
+    ).toEqual([]);
+  });
+
   it("returns no groups for empty data or keys without a year", () => {
     expect(
-      buildSeriesComparison([], range([2026, 1, 1], [2026, 1, 31])),
+      buildSeriesComparison(
+        [],
+        range([2026, 1, 1], [2026, 1, 31]),
+        "daily_custom",
+      ),
     ).toEqual([]);
     expect(
       buildSeriesComparison(
         [{ label: "ene", Centro: 100 }],
         range([2026, 1, 1], [2026, 1, 31]),
+        "daily_custom",
       ),
     ).toEqual([]);
   });

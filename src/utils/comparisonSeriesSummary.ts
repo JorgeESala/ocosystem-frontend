@@ -1,4 +1,5 @@
-import type { ReportRow } from "@/services/api";
+import { addDays, differenceInCalendarDays } from "date-fns";
+import type { Frequency, ReportRow } from "@/services/api";
 import type { DateRange } from "@/utils/dateRangePresets";
 
 export interface SeriesComparison {
@@ -76,6 +77,55 @@ const collectGroups = (rows: ReportRow[]): GroupSeries[] => {
   return Array.from(groups.values());
 };
 
+const alignedWeekOfYear = (date: Date): number => {
+  const yearStart = new Date(date.getFullYear(), 0, 1);
+  const dayOfYear = differenceInCalendarDays(date, yearStart) + 1;
+  return Math.floor((dayOfYear - 1) / 7) + 1;
+};
+
+const segmentYearsForRange = (
+  range: DateRange,
+  frequency: Frequency,
+): number[] | null => {
+  const days = differenceInCalendarDays(range.end, range.start) + 1;
+  if (days < 1) return null;
+
+  if (frequency === "daily_custom") {
+    if (days > 365) return null;
+    return Array.from({ length: days }, (_, index) =>
+      addDays(range.start, index).getFullYear(),
+    );
+  }
+
+  if (frequency === "weekly_custom") {
+    const segmentCount = Math.ceil(days / 7);
+    const weeks = new Set<number>();
+    const years: number[] = [];
+    for (let index = 0; index < segmentCount; index += 1) {
+      const start = addDays(range.start, index * 7);
+      const week = alignedWeekOfYear(start);
+      if (weeks.has(week)) return null;
+      weeks.add(week);
+      years.push(start.getFullYear());
+    }
+    return years;
+  }
+
+  if (frequency === "monthly_custom") {
+    const startYear = range.start.getFullYear();
+    const startMonth = range.start.getMonth();
+    const endYear = range.end.getFullYear();
+    const endMonth = range.end.getMonth();
+    const months = (endYear - startYear) * 12 + (endMonth - startMonth) + 1;
+    if (months < 1 || months > 12) return null;
+    return Array.from({ length: months }, (_, index) =>
+      new Date(startYear, startMonth + index, 1).getFullYear(),
+    );
+  }
+
+  return null;
+};
+
 const buildSingleYearComparison = (
   rows: ReportRow[],
   groups: GroupSeries[],
@@ -97,56 +147,45 @@ const buildSingleYearComparison = (
 const buildMultiYearComparison = (
   rows: ReportRow[],
   groups: GroupSeries[],
-  range: DateRange,
+  segmentYears: number[],
 ): SeriesComparison[] => {
-  const currentYears = new Set<number>();
-  for (
-    let year = range.start.getFullYear();
-    year <= range.end.getFullYear();
-    year += 1
-  ) {
-    currentYears.add(year);
-  }
-  const previousYears = new Set(Array.from(currentYears, (year) => year - 1));
   const results: SeriesComparison[] = [];
 
   groups.forEach(({ group, keys }) => {
+    const keyForYear = new Map(keys.map((item) => [item.year, item.key]));
     let current = 0;
     let previous = 0;
-    let paired = false;
+    let sawCurrent = false;
+    let sawPrevious = false;
 
-    rows.forEach((row) => {
-      const entries = keys
-        .map((item) => ({ year: item.year, value: row[item.key] }))
-        .filter(
-          (item): item is { year: number; value: number } =>
-            typeof item.value === "number",
-        )
-        .sort((a, b) => b.year - a.year);
-
-      if (entries.length >= 2) {
-        const currentEntry = entries[0];
-        const previousEntry = entries.find(
-          (item) => item.year === currentEntry.year - 1,
-        );
-        if (previousEntry) {
-          current += currentEntry.value;
-          previous += previousEntry.value;
-          paired = true;
+    rows.forEach((row, index) => {
+      if (index < segmentYears.length) {
+        const year = segmentYears[index];
+        const currentKey = keyForYear.get(year);
+        const previousKey = keyForYear.get(year - 1);
+        const currentValue = currentKey ? row[currentKey] : undefined;
+        if (typeof currentValue === "number") {
+          current += currentValue;
+          sawCurrent = true;
+        }
+        const previousValue = previousKey ? row[previousKey] : undefined;
+        if (typeof previousValue === "number") {
+          previous += previousValue;
+          sawPrevious = true;
         }
         return;
       }
 
-      if (entries.length === 1) {
-        const entry = entries[0];
-        const inCurrent = currentYears.has(entry.year);
-        const inPrevious = previousYears.has(entry.year);
-        if (inCurrent && !inPrevious) current += entry.value;
-        else if (inPrevious && !inCurrent) previous += entry.value;
-      }
+      keys.forEach(({ key }) => {
+        const value = row[key];
+        if (typeof value === "number") {
+          previous += value;
+          sawPrevious = true;
+        }
+      });
     });
 
-    if (paired) {
+    if (sawCurrent && sawPrevious) {
       results.push(toComparison(group, current, previous));
     }
   });
@@ -157,8 +196,9 @@ const buildMultiYearComparison = (
 export function buildSeriesComparison(
   rows: ReportRow[],
   range: DateRange,
+  frequency: Frequency,
 ): SeriesComparison[] {
-  if (rows.length === 0) return [];
+  if (rows.length === 0 || !isYearlyComparisonFrequency(frequency)) return [];
   const groups = collectGroups(rows);
   if (groups.length === 0) return [];
 
@@ -167,5 +207,8 @@ export function buildSeriesComparison(
   if (startYear === endYear) {
     return buildSingleYearComparison(rows, groups, startYear);
   }
-  return buildMultiYearComparison(rows, groups, range);
+
+  const segmentYears = segmentYearsForRange(range, frequency);
+  if (!segmentYears) return [];
+  return buildMultiYearComparison(rows, groups, segmentYears);
 }

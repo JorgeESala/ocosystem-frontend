@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ComparisonsGraphs from "../ComparisonGraphs";
 import { resolvePreset } from "@/utils/dateRangePresets";
 import { fetchGraphData } from "@/services/api";
@@ -90,7 +90,13 @@ describe("ComparisonsGraphs branches date range", () => {
   beforeEach(() => {
     state.slug = "sucursales";
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 15, 12, 0, 0));
     vi.mocked(fetchGraphData).mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("shows one shared control and passes the range to the sales view", () => {
@@ -244,6 +250,8 @@ describe("ComparisonsGraphs branches date range", () => {
         "Centro - Huevo 2025": 0,
         "Norte 2026": 0,
         "Norte 2025": 0,
+        "Sur 2026": 50,
+        "Sur 2025": 100,
       },
     ]);
     render(<ComparisonsGraphs />);
@@ -259,6 +267,23 @@ describe("ComparisonsGraphs branches date range", () => {
     expect(within(summary).getByText("Nuevo")).toBeInTheDocument();
     expect(within(summary).getByText("Norte")).toBeInTheDocument();
     expect(within(summary).getByText("—")).toBeInTheDocument();
+    expect(within(summary).getByText("Sur")).toBeInTheDocument();
+    expect(within(summary).getByText("-50.0%")).toBeInTheDocument();
+  });
+
+  it("keeps the percentage summary working on a 2027 clock", async () => {
+    vi.setSystemTime(new Date(2027, 0, 5, 12, 0, 0));
+    vi.mocked(fetchGraphData).mockResolvedValue([
+      { label: "01 ene", "Centro 2027": 150, "Centro 2026": 100 },
+    ]);
+    render(<ComparisonsGraphs />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
+    fireEvent.click(screen.getByRole("button", { name: "select branch" }));
+    fireEvent.click(screen.getByRole("button", { name: "Graficar" }));
+
+    const summary = await screen.findByTestId("comparison-summary");
+    expect(within(summary).getByText("+50.0%")).toBeInTheDocument();
   });
 
   it("hides the percentage summary for non-yearly frequencies", async () => {

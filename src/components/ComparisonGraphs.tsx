@@ -308,7 +308,7 @@ export default function ComparisonsGraphs() {
   const comparisonSummary = useMemo(
     () =>
       isYearlyComparisonFrequency(frequency)
-        ? buildSeriesComparison(graphData, range)
+        ? buildSeriesComparison(graphData, range, frequency)
         : [],
     [frequency, graphData, range],
   );
