@@ -58,6 +58,8 @@ const defaultBusinessUnitId = (categories: BranchCategoryDTO[]) => {
   return fallback ? String(fallback.id) : "";
 };
 
+const EMPTY_BUSINESS_CATEGORIES: BranchCategoryDTO[] = [];
+
 export default function BranchExpenseForm({
   initialData,
   onSaved,
@@ -68,8 +70,9 @@ export default function BranchExpenseForm({
   const { data: expenseCategories = [], isLoading: loadingExpenseCategories } =
     useExpenseCategories();
   const {
-    data: businessCategories = [],
+    data: businessCategories = EMPTY_BUSINESS_CATEGORIES,
     isLoading: loadingBusinessCategories,
+    isError: businessCategoriesError,
   } = useBranchBusinessCategories();
   const { mutate: createExpense, isPending: creating } =
     useCreateBranchExpense();
@@ -119,22 +122,16 @@ export default function BranchExpenseForm({
     if (initialData) {
       setBranchId(String(initialData.branchId));
       setExpenseCategoryId(
-        resolveSelectValue(
-          initialData.expenseCategoryId,
-          initialData.expenseCategoryName,
-          selectableCategories,
-        ),
+        initialData.expenseCategoryId
+          ? String(initialData.expenseCategoryId)
+          : "",
       );
-      const resolvedBusinessUnitId = resolveSelectValue(
-        initialData.businessUnitCategoryId,
-        initialData.businessUnitCategoryName ?? initialData.businessUnitName,
-        businessCategories,
+      setBusinessUnitCategoryId(
+        initialData.businessUnitCategoryId
+          ? String(initialData.businessUnitCategoryId)
+          : "",
       );
-      const nextBusinessUnitId = resolvedBusinessUnitId || defaultUnitId;
-      setBusinessUnitCategoryId(nextBusinessUnitId);
-      setAssignOtherBusinessUnit(
-        Boolean(nextBusinessUnitId && nextBusinessUnitId !== defaultUnitId),
-      );
+      setAssignOtherBusinessUnit(false);
       setAmount(String(initialData.amount ?? ""));
       setReason(initialData.reason ?? "");
       setDate(toDate(initialData.date));
@@ -143,12 +140,38 @@ export default function BranchExpenseForm({
 
     setBranchId("");
     setExpenseCategoryId("");
-    setBusinessUnitCategoryId(defaultUnitId);
+    setBusinessUnitCategoryId("");
     setAssignOtherBusinessUnit(false);
     setAmount("");
     setReason("");
     setDate(new Date());
-  }, [initialData, selectableCategories, businessCategories, defaultUnitId]);
+  }, [initialData]);
+
+  useEffect(() => {
+    if (!initialData || expenseCategoryId) return;
+    const resolved = resolveSelectValue(
+      initialData.expenseCategoryId,
+      initialData.expenseCategoryName,
+      selectableCategories,
+    );
+    if (resolved) setExpenseCategoryId(resolved);
+  }, [expenseCategoryId, initialData, selectableCategories]);
+
+  useEffect(() => {
+    if (!defaultUnitId) return;
+    if (initialData) {
+      const resolved = resolveSelectValue(
+        initialData.businessUnitCategoryId,
+        initialData.businessUnitCategoryName ?? initialData.businessUnitName,
+        businessCategories,
+      );
+      const nextBusinessUnitId = resolved || defaultUnitId;
+      setBusinessUnitCategoryId((current) => current || nextBusinessUnitId);
+      setAssignOtherBusinessUnit(nextBusinessUnitId !== defaultUnitId);
+      return;
+    }
+    setBusinessUnitCategoryId((current) => current || defaultUnitId);
+  }, [businessCategories, defaultUnitId, initialData]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,6 +266,7 @@ export default function BranchExpenseForm({
           <Checkbox
             id="assign-other-business-unit"
             checked={assignOtherBusinessUnit}
+            disabled={loadingBusinessCategories}
             onChange={(event) => {
               const checked = event.target.checked;
               setAssignOtherBusinessUnit(checked);
@@ -253,6 +277,11 @@ export default function BranchExpenseForm({
             Asignar a otra unidad de negocio
           </Label>
         </div>
+        {businessCategoriesError && (
+          <p className="mt-2 text-xs text-rose-300">
+            No se pudieron cargar las unidades de negocio.
+          </p>
+        )}
         {assignOtherBusinessUnit && (
           <div className="mt-3">
             <Label htmlFor="business-unit-category">Unidad de negocio</Label>

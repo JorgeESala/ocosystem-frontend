@@ -296,7 +296,7 @@ export default function BranchExpensesPage() {
           </h1>
           <div className="flex items-center gap-1.5">
             <p className="text-sm text-slate-400">
-              Control de gastos por sucursal, tipo de gasto y unidad de negocio.
+              Control de gastos por sucursal y tipo de gasto.
             </p>
             <InfoTip title="¿Cómo leer esta página?">
               <p>
@@ -309,7 +309,7 @@ export default function BranchExpensesPage() {
               </p>
               <p>
                 Haz clic en una fila de los desgloses para filtrar la página por
-                esa sucursal, unidad o tipo de gasto.
+                esa sucursal o tipo de gasto.
               </p>
               <p>
                 “Total de resultados” responde a la búsqueda de la tabla de

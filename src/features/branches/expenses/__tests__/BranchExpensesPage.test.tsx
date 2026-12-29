@@ -241,7 +241,7 @@ describe("BranchExpensesPage", () => {
   it("no muestra la unidad de negocio en filtros, tabla ni desgloses", () => {
     renderPage();
 
-    expect(screen.queryByText("Unidad de negocio")).toBeNull();
+    expect(screen.queryByText(/unidad de negocio/i)).toBeNull();
     expect(screen.queryByText("Desglose por unidad de negocio")).toBeNull();
     expect(screen.queryByRole("button", { name: "Pollo" })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Unidad" })).toBeNull();

@@ -217,6 +217,112 @@ describe("BranchExpenseForm", () => {
     ).toBe("22");
   });
 
+  it("keeps the entered values while business units are loading", () => {
+    mocks.useBranchBusinessCategories.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+    });
+    const onSaved = vi.fn();
+    const onCancel = vi.fn();
+    const { rerender } = render(
+      <BranchExpenseForm onSaved={onSaved} onCancel={onCancel} />,
+    );
+
+    expect(
+      (
+        screen.getByRole("checkbox", {
+          name: "Asignar a otra unidad de negocio",
+        }) as HTMLInputElement
+      ).disabled,
+    ).toBe(true);
+
+    fireEvent.change(screen.getAllByRole("textbox")[0], {
+      target: { value: "Pago pendiente" },
+    });
+    fireEvent.change(screen.getByRole("spinbutton"), {
+      target: { value: "150" },
+    });
+
+    mocks.useBranchBusinessCategories.mockReturnValue({
+      data: [
+        { id: 21, name: "Pollo" },
+        { id: 22, name: "Huevo" },
+      ],
+      isLoading: false,
+    });
+    rerender(<BranchExpenseForm onSaved={onSaved} onCancel={onCancel} />);
+
+    expect((screen.getAllByRole("textbox")[0] as HTMLInputElement).value).toBe(
+      "Pago pendiente",
+    );
+    expect((screen.getByRole("spinbutton") as HTMLInputElement).value).toBe(
+      "150",
+    );
+    expect(
+      (
+        screen.getByRole("checkbox", {
+          name: "Asignar a otra unidad de negocio",
+        }) as HTMLInputElement
+      ).disabled,
+    ).toBe(false);
+  });
+
+  it("shows an error when business units fail to load", () => {
+    mocks.useBranchBusinessCategories.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+    });
+
+    renderForm();
+
+    expect(
+      screen.getByText("No se pudieron cargar las unidades de negocio."),
+    ).toBeTruthy();
+  });
+
+  it("resets to Pollo when unchecking another business unit while editing", () => {
+    const otherUnitExpense: BranchExpenseResponseDTO = {
+      id: 8,
+      branchId: 7,
+      branchName: "Centro",
+      expenseCategoryId: 2,
+      expenseCategoryName: "Luz",
+      businessUnitCategoryId: 22,
+      businessUnitCategoryName: "Huevo",
+      amount: 200,
+      date: "2026-01-15",
+      reason: "Pago de luz de huevo",
+    };
+
+    render(
+      <BranchExpenseForm
+        initialData={otherUnitExpense}
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Asignar a otra unidad de negocio",
+      }),
+    );
+
+    expect(
+      screen.queryByRole("combobox", { name: "Unidad de negocio" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar" }));
+
+    expect(mocks.updateExpense).toHaveBeenCalledWith(
+      {
+        id: 8,
+        payload: expect.objectContaining({ businessUnitCategoryId: 21 }),
+      },
+      expect.any(Object),
+    );
+  });
+
   it("keeps the historical category visible when editing an old expense", () => {
     const historical: BranchExpenseResponseDTO = {
       id: 9,
