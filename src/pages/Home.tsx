@@ -5,6 +5,7 @@ import { BUSINESSES } from "@/business/business.config";
 import { businessRootPath } from "@/business/business.navigation";
 import { http } from "@/shared/api/http";
 import { toIsoDateString } from "@/features/branches/checklist/utils/week";
+import ExecutiveDashboardPage from "@/features/executive-dashboard/pages/ExecutiveDashboardPage";
 
 function getTodayIso(): string {
   return toIsoDateString(new Date());
@@ -21,6 +22,10 @@ export default function Home() {
     if (slug) {
       return <Navigate to={businessRootPath(slug)} replace />;
     }
+  }
+
+  if (user?.role === "ADMIN" && allowed.length > 1) {
+    return <ExecutiveDashboardPage allowedBusinesses={allowed} />;
   }
 
   return <MultiBuHome allowedConfigs={allowedConfigs} />;
