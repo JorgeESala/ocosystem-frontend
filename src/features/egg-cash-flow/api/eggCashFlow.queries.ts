@@ -25,6 +25,13 @@ export const useCashFlowSettings = (unit: EggCashFlowUnit) =>
     staleTime: STALE_TIME,
   });
 
+export const useCashFlowFeedAlerts = (unit: EggCashFlowUnit) =>
+  useQuery({
+    queryKey: eggCashFlowKeys(unit).feedAlerts(),
+    queryFn: () => eggCashFlowApi.getFeedAlerts(),
+    staleTime: STALE_TIME,
+  });
+
 export const useCollectionAvailability = (
   unit: EggCashFlowUnit,
   date: string,
@@ -99,8 +106,7 @@ export const useWeeklyClose = (
 ) =>
   useQuery({
     queryKey: eggCashFlowKeys(unit).weeklyClose(from, to, retentionTripId),
-    queryFn: () =>
-      eggCashFlowApi.getWeeklyClose(from, to, retentionTripId),
+    queryFn: () => eggCashFlowApi.getWeeklyClose(from, to, retentionTripId),
     staleTime: STALE_TIME,
     enabled,
   });
@@ -252,6 +258,14 @@ export const useDeleteCashFlowCut = (unit: EggCashFlowUnit) => {
   const invalidate = useInvalidate(unit);
   return useMutation({
     mutationFn: (id: number) => eggCashFlowApi.deleteCut(id),
+    onSuccess: invalidate,
+  });
+};
+
+export const useDismissCashFlowFeedAlert = (unit: EggCashFlowUnit) => {
+  const invalidate = useInvalidate(unit);
+  return useMutation({
+    mutationFn: (id: number) => eggCashFlowApi.dismissFeedAlert(id),
     onSuccess: invalidate,
   });
 };

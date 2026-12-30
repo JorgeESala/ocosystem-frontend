@@ -3,6 +3,7 @@ import type {
   AvailableExpense,
   CashFlowCollectionAvailability,
   CashFlowCut,
+  CashFlowFeedAlert,
   CashFlowMovement,
   CashFlowSettings,
   CashFlowSummary,
@@ -61,6 +62,15 @@ export const eggCashFlowApi = {
       { params: { date } },
     );
     return data;
+  },
+
+  getFeedAlerts: async (): Promise<CashFlowFeedAlert[]> => {
+    const { data } = await http.get<CashFlowFeedAlert[]>(`${BASE_URL}/alerts`);
+    return data;
+  },
+
+  dismissFeedAlert: async (id: number): Promise<void> => {
+    await http.delete(`${BASE_URL}/alerts/${id}`);
   },
 
   getSummary: async (from: string, to: string): Promise<CashFlowSummary> => {

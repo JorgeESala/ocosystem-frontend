@@ -21,6 +21,23 @@ export type CashFlowSourceType =
   | "ACCOUNTS_PAYABLE"
   | "OTHER";
 
+export type CashFlowFeedAlertReason =
+  | "SKIPPED_CLOSED_WEEK"
+  | "FROZEN_CLOSED_WEEK"
+  | "SKIPPED_BEFORE_TRACKING"
+  | "SKIPPED_NO_SETTINGS"
+  | "PAYMENT_CANCELLED_CLOSED_WEEK";
+
+export interface CashFlowFeedAlert {
+  id: number;
+  movementDate: string;
+  sourceType: CashFlowSourceType;
+  sourceId: number;
+  reason: CashFlowFeedAlertReason;
+  detail: string;
+  createdAt: string;
+}
+
 export interface CashFlowSettings {
   id: number;
   cashOpeningBalance: number;

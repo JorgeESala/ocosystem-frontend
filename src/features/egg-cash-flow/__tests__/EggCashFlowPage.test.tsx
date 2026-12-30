@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   useCashFlowSettings: vi.fn(),
   useCashFlowSummary: vi.fn(),
   useCashFlowMovements: vi.fn(),
+  useCashFlowFeedAlerts: vi.fn(),
   useTripSettlements: vi.fn(),
   useWeeklyClose: vi.fn(),
   useCollectionSuggestions: vi.fn(),
@@ -59,12 +60,17 @@ const mocks = vi.hoisted(() => ({
   useDeleteCashFlowMovement: vi.fn(() => ({ mutate: vi.fn() })),
   useMoveCashFlowMovement: vi.fn(() => ({ mutate: vi.fn() })),
   useDeleteCashFlowCut: vi.fn(() => ({ mutate: vi.fn() })),
+  useDismissCashFlowFeedAlert: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+  })),
 }));
 
 vi.mock("../api/eggCashFlow.queries", () => ({
   useCashFlowSettings: mocks.useCashFlowSettings,
   useCashFlowSummary: mocks.useCashFlowSummary,
   useCashFlowMovements: mocks.useCashFlowMovements,
+  useCashFlowFeedAlerts: mocks.useCashFlowFeedAlerts,
   useTripSettlements: mocks.useTripSettlements,
   useWeeklyClose: mocks.useWeeklyClose,
   useCollectionSuggestions: mocks.useCollectionSuggestions,
@@ -84,6 +90,7 @@ vi.mock("../api/eggCashFlow.queries", () => ({
   useDeleteCashFlowMovement: mocks.useDeleteCashFlowMovement,
   useMoveCashFlowMovement: mocks.useMoveCashFlowMovement,
   useDeleteCashFlowCut: mocks.useDeleteCashFlowCut,
+  useDismissCashFlowFeedAlert: mocks.useDismissCashFlowFeedAlert,
 }));
 
 const emptyQuery = <T,>(data: T = undefined as T) => ({
@@ -207,6 +214,7 @@ describe("EggCashFlowPage", () => {
     vi.clearAllMocks();
     mocks.useCashFlowSummary.mockReturnValue(emptyQuery());
     mocks.useCashFlowMovements.mockReturnValue(emptyQuery([]));
+    mocks.useCashFlowFeedAlerts.mockReturnValue(emptyQuery([]));
     mocks.useTripSettlements.mockReturnValue(emptyQuery([]));
     mocks.useWeeklyClose.mockReturnValue(emptyQuery());
     mocks.useCollectionSuggestions.mockReturnValue(emptyQuery([]));
@@ -302,6 +310,197 @@ describe("EggCashFlowPage", () => {
     expect(
       screen.queryByText(/No hay movimientos en este periodo/),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows persisted feed alerts with the source and explanation", () => {
+    mocks.useCashFlowSettings.mockReturnValue({
+      ...mutationQuery,
+      data: settingsData,
+      isLoading: false,
+    });
+    mocks.useCashFlowFeedAlerts.mockReturnValue(
+      emptyQuery([
+        {
+          id: 41,
+          movementDate: "2026-10-05",
+          sourceType: "EXPENSE",
+          sourceId: 17,
+          reason: "SKIPPED_CLOSED_WEEK",
+          detail: "No se registró porque la semana está cerrada.",
+          createdAt: "2026-10-12T10:00:00",
+        },
+        {
+          id: 42,
+          movementDate: "2026-10-06",
+          sourceType: "PAYMENT",
+          sourceId: 22,
+          reason: "PAYMENT_CANCELLED_CLOSED_WEEK",
+          detail:
+            "El cobro se canceló en una semana cerrada. Se registró una reversa.",
+          createdAt: "2026-10-12T10:05:00",
+        },
+      ]),
+    );
+
+    const { container } = renderPage();
+
+    expect(screen.getByRole("heading", { name: "Avisos" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Movimiento omitido: semana cerrada"),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector('time[datetime="2026-10-05"]'),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Gasto #17")).toBeInTheDocument();
+    expect(screen.getByText("Cobro #22")).toBeInTheDocument();
+    expect(
+      screen.getByText("Cobro cancelado: se registró una reversa"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("No se registró porque la semana está cerrada."),
+    ).toBeInTheDocument();
+  });
+
+  it("dismisses a feed alert", () => {
+    mocks.useCashFlowSettings.mockReturnValue({
+      ...mutationQuery,
+      data: settingsData,
+      isLoading: false,
+    });
+    mocks.useCashFlowFeedAlerts.mockReturnValue(
+      emptyQuery([
+        {
+          id: 41,
+          movementDate: "2026-10-05",
+          sourceType: "EXPENSE",
+          sourceId: 17,
+          reason: "SKIPPED_CLOSED_WEEK",
+          detail: "No se registró porque la semana está cerrada.",
+          createdAt: "2026-10-12T10:00:00",
+        },
+      ]),
+    );
+    const mutate = vi.fn();
+    mocks.useDismissCashFlowFeedAlert.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+
+    renderPage();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Descartar aviso de Gasto #17" }),
+    );
+
+    expect(mutate).toHaveBeenCalledWith(
+      41,
+      expect.objectContaining({ onError: expect.any(Function) }),
+    );
+  });
+
+  it("shows an error when an alert cannot be dismissed", () => {
+    mocks.useCashFlowSettings.mockReturnValue({
+      ...mutationQuery,
+      data: settingsData,
+      isLoading: false,
+    });
+    mocks.useCashFlowFeedAlerts.mockReturnValue(
+      emptyQuery([
+        {
+          id: 41,
+          movementDate: "2026-10-05",
+          sourceType: "EXPENSE",
+          sourceId: 17,
+          reason: "SKIPPED_CLOSED_WEEK",
+          detail: "No se registró porque la semana está cerrada.",
+          createdAt: "2026-10-12T10:00:00",
+        },
+      ]),
+    );
+    const mutate = vi.fn(
+      (_id: number, options?: { onError?: (error: unknown) => void }) =>
+        options?.onError?.(new Error("No se pudo descartar")),
+    );
+    mocks.useDismissCashFlowFeedAlert.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+
+    renderPage();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Descartar aviso de Gasto #17" }),
+    );
+
+    expect(screen.getByText("No se pudo descartar")).toBeInTheDocument();
+  });
+
+  it("shows avisos while the flow has not been configured", () => {
+    mocks.useCashFlowSettings.mockReturnValue({
+      ...emptyQuery(null),
+      data: null,
+      isLoading: false,
+    });
+    mocks.useCashFlowFeedAlerts.mockReturnValue(
+      emptyQuery([
+        {
+          id: 41,
+          movementDate: "2026-10-05",
+          sourceType: "EXPENSE",
+          sourceId: 17,
+          reason: "SKIPPED_NO_SETTINGS",
+          detail:
+            "No se registró porque falta configurar el flujo de efectivo.",
+          createdAt: "2026-10-12T10:00:00",
+        },
+      ]),
+    );
+
+    renderPage();
+
+    expect(screen.getByRole("heading", { name: "Avisos" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Movimiento omitido: flujo sin configurar"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a retry option when feed alerts fail to load", () => {
+    mocks.useCashFlowSettings.mockReturnValue({
+      ...mutationQuery,
+      data: settingsData,
+      isLoading: false,
+    });
+    const refetch = vi.fn();
+    mocks.useCashFlowFeedAlerts.mockReturnValue({
+      ...emptyQuery([]),
+      isError: true,
+      error: new Error("No disponible"),
+      refetch,
+    });
+
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    expect(
+      screen.getByText("No se pudieron cargar los avisos"),
+    ).toBeInTheDocument();
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it("shows loading state while feed alerts are being loaded", () => {
+    mocks.useCashFlowSettings.mockReturnValue({
+      ...mutationQuery,
+      data: settingsData,
+      isLoading: false,
+    });
+    mocks.useCashFlowFeedAlerts.mockReturnValue({
+      ...emptyQuery([]),
+      isLoading: true,
+    });
+
+    renderPage();
+
+    expect(
+      screen.getByRole("status", { name: "Cargando avisos" }),
+    ).toBeInTheDocument();
   });
 
   it("shows the cash trip settlement calculated from sales", () => {
