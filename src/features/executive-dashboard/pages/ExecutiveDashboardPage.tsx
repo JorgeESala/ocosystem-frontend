@@ -1367,28 +1367,29 @@ export default function ExecutiveDashboardPage({
         className="flex gap-5 overflow-x-auto border-b border-slate-800"
       >
         {TABS.map((tab) => (
-          <Button
+          <button
             key={tab.value}
+            id={`tab-${tab.value}`}
+            type="button"
             role="tab"
             aria-selected={activeTab === tab.value}
             aria-controls={`panel-${tab.value}`}
-            color="light"
-            className={`shrink-0 rounded-none border-b-2 px-0 pb-2.5 text-sm ${
+            className={`-mb-px inline-flex shrink-0 items-center border-b-2 bg-transparent px-0 pb-2.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none ${
               activeTab === tab.value
                 ? "border-blue-400 font-semibold text-white"
-                : "border-transparent text-slate-400"
+                : "border-transparent font-medium text-slate-400 hover:border-slate-600 hover:text-slate-200"
             }`}
             onClick={() => setActiveTab(tab.value)}
           >
             {tab.label}
-          </Button>
+          </button>
         ))}
       </nav>
 
       <section
         id="panel-overview"
         role="tabpanel"
-        aria-label="Resumen general"
+        aria-labelledby="tab-overview"
         hidden={activeTab !== "overview"}
         className="space-y-5"
       >
@@ -1466,7 +1467,7 @@ export default function ExecutiveDashboardPage({
       <section
         id="panel-finance"
         role="tabpanel"
-        aria-label="Comparativa y finanzas"
+        aria-labelledby="tab-finance"
         hidden={activeTab !== "finance"}
         className="space-y-5"
       >
@@ -1480,7 +1481,7 @@ export default function ExecutiveDashboardPage({
       <section
         id="panel-trends"
         role="tabpanel"
-        aria-label="Tendencias y cobertura"
+        aria-labelledby="tab-trends"
         hidden={activeTab !== "trends"}
         className="space-y-5"
       >
