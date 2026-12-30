@@ -254,7 +254,10 @@ async function discoverSmokeData(): Promise<SmokeData> {
 
 const RELEVANT_ERROR_PATHS = [
   "/api/read/accounts-payable/collections/trips",
+  "/api/read/accounts-payable/open",
+  "/api/accounting/payments/recent",
   "/api/v1/egg-cash-flow/collections/availability",
+  "/api/v1/routes",
   "/api/accounting/payments/same-day",
   "/api/accounting/payments/fifo",
   "/api/accounting/payments/bulk-fifo",
@@ -262,9 +265,7 @@ const RELEVANT_ERROR_PATHS = [
 ];
 
 const isRelevantError = (url: string) =>
-  RELEVANT_ERROR_PATHS.some((path) => url.includes(path)) ||
-  (url.includes("/api/read/accounts-payable/open") &&
-    url.includes("debtorId="));
+  RELEVANT_ERROR_PATHS.some((path) => url.includes(path));
 
 async function openCobranza(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -407,6 +408,61 @@ test.describe("@cobranza", () => {
     if (failures.length > 0) {
       throw new Error(`Limpieza incompleta: ${failures.join("; ")}`);
     }
+  });
+
+  test("cargas repetidas mantienen disponibles rutas, cuentas abiertas y pagos recientes", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+
+    const errors: string[] = [];
+    const pendingReads = new Set();
+    page.on("request", (request) => {
+      if (isRelevantError(request.url())) {
+        pendingReads.add(request);
+      }
+    });
+    page.on("response", (response) => {
+      if (response.status() >= 500 && isRelevantError(response.url())) {
+        errors.push(`${response.status()} ${response.url()}`);
+      }
+    });
+    page.on("requestfinished", (request) => pendingReads.delete(request));
+    page.on("requestfailed", (request) => pendingReads.delete(request));
+    await page.addInitScript(
+      ({ token, user }) => {
+        localStorage.setItem("token", token);
+        localStorage.setItem("user", JSON.stringify(user));
+      },
+      { token: auth.token, user: auth.user },
+    );
+
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const pageLoad = page.goto(COBRANZA_PATH, {
+        waitUntil: "domcontentloaded",
+      });
+      const readResponses = await Promise.all([
+        api.get("/api/v1/routes", { headers: authHeaders() }),
+        api.get("/api/read/accounts-payable/open?creditorEntityType=EGGCEDIS", {
+          headers: authHeaders(),
+        }),
+        api.get("/api/accounting/payments/recent?limit=20", {
+          headers: authHeaders(),
+        }),
+      ]);
+      await pageLoad;
+      await expect(
+        page.getByRole("tablist", { name: "Modo de cobranza" }),
+      ).toBeVisible({ timeout: 20_000 });
+      await expect.poll(() => pendingReads.size, { timeout: 20_000 }).toBe(0);
+
+      expect(
+        readResponses.map((response) => response.status()),
+        `Las lecturas fallaron en la carga ${attempt + 1}`,
+      ).toEqual([200, 200, 200]);
+    }
+
+    expect(errors).toEqual([]);
   });
 
   test("cliente muestra deuda, CEDIS y avisos del día", async ({ page }) => {
