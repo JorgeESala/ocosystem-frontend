@@ -175,12 +175,31 @@ describe("ExecutiveDashboardPage", () => {
     );
   });
 
-  it("switches between the overview, finance, and trends tabs", () => {
+  it("switches tabs with visible selected styling and the matching panel", () => {
     renderPage();
 
-    fireEvent.click(
-      screen.getByRole("tab", { name: "Comparativa y finanzas" }),
-    );
+    const overviewTab = screen.getByRole("tab", { name: "Resumen general" });
+    const financeTab = screen.getByRole("tab", {
+      name: "Comparativa y finanzas",
+    });
+
+    expect(overviewTab.getAttribute("aria-selected")).toBe("true");
+    expect(overviewTab.className).toContain("bg-transparent");
+    expect(overviewTab.className).toContain("border-blue-400");
+    expect(overviewTab.className).toContain("font-semibold");
+    expect(overviewTab.className).toContain("text-white");
+    expect(overviewTab.className).not.toContain("bg-white");
+    expect(financeTab.className).toContain("font-medium");
+    expect(financeTab.className).toContain("text-slate-400");
+
+    fireEvent.click(financeTab);
+    expect(financeTab.getAttribute("aria-selected")).toBe("true");
+    expect(financeTab.className).toContain("border-blue-400");
+    expect(financeTab.className).toContain("font-semibold");
+    expect(overviewTab.className).toContain("text-slate-400");
+    expect(
+      screen.getByRole("tabpanel", { name: "Comparativa y finanzas" }).id,
+    ).toBe("panel-finance");
     expect(screen.getByText("TOTAL EMPRESA")).toBeTruthy();
     expect(screen.getByText("Puente Ventas → Efectivo")).toBeTruthy();
 
