@@ -11,6 +11,7 @@ describe("eggCashFlowKeys", () => {
     const keys = eggCashFlowKeys("EGG");
     const subKeys = [
       keys.settings(),
+      keys.feedAlerts(),
       keys.summary("2026-10-01", "2026-10-07"),
       keys.movements("2026-10-01", "2026-10-07"),
       keys.tripSuggestions("2026-10-01", "2026-10-07"),

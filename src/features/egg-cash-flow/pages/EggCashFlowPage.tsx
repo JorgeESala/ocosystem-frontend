@@ -52,6 +52,7 @@ import CashFlowBalanceCards from "../components/CashFlowBalanceCards";
 import CashFlowMovementsTable from "../components/CashFlowMovementsTable";
 import WeeklySummaryCard from "../components/WeeklySummaryCard";
 import PendingCollectionsPanel from "../components/PendingCollectionsPanel";
+import CashFlowFeedAlertsPanel from "../components/CashFlowFeedAlertsPanel";
 import TripSettlementsPanel from "../components/TripSettlementsPanel";
 import FridayCashClosePanel from "../components/FridayCashClosePanel";
 import RemesasPanel from "../components/RemesasPanel";
@@ -190,9 +191,7 @@ export default function EggCashFlowPage({ unitType }: Props) {
     if (
       retentionTripId == null &&
       suggested != null &&
-      selectableTrips.some(
-        (settlement) => settlement.tripId === suggested,
-      )
+      selectableTrips.some((settlement) => settlement.tripId === suggested)
     ) {
       setRetentionTripId(suggested);
     }
@@ -359,6 +358,7 @@ export default function EggCashFlowPage({ unitType }: Props) {
           title="No se pudo cargar la configuración"
           onRetry={() => settingsQuery.refetch()}
         />
+        <CashFlowFeedAlertsPanel unitType={unitType} />
       </div>
     );
   }
@@ -400,6 +400,7 @@ export default function EggCashFlowPage({ unitType }: Props) {
             </Button>
           </div>
         </div>
+        <CashFlowFeedAlertsPanel unitType={unitType} />
         <SettingsModal
           open={showSettings}
           onClose={() => setShowSettings(false)}
@@ -545,6 +546,8 @@ export default function EggCashFlowPage({ unitType }: Props) {
           )}
         </div>
       </div>
+
+      <CashFlowFeedAlertsPanel unitType={unitType} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
