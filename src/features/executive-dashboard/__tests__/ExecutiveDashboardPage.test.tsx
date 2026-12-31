@@ -153,13 +153,105 @@ describe("ExecutiveDashboardPage", () => {
       0,
     );
     expect(screen.getByText("Parcial")).toBeTruthy();
-    expect(screen.getByText(/Sucursales solo incluye pollo/)).toBeTruthy();
+    expect(
+      screen.getAllByText(/Sucursales solo incluye pollo/).length,
+    ).toBeGreaterThan(0);
     expect(screen.getAllByText("Sucursales").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Pollo vivo").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Huevo").length).toBeGreaterThan(0);
     expect(screen.getByText("Unidades en preparación")).toBeTruthy();
     expect(screen.getByText("Cartera por cobrar")).toBeTruthy();
     expect(screen.getByText("Remesas pendientes de recibir")).toBeTruthy();
+  });
+
+  it("explains the sales source, comparison, and missing-data caveat on touch", () => {
+    renderPage();
+
+    const indicators = screen.getByRole("region", {
+      name: "Indicadores consolidados",
+    });
+    const help = within(indicators).getByLabelText("¿Qué significa Ventas?");
+    fireEvent.touchStart(help);
+
+    const tooltipId = help.getAttribute("aria-describedby");
+    expect(tooltipId).toBeTruthy();
+    const tooltip = document.getElementById(tooltipId ?? "");
+    if (!tooltip) throw new Error("No se encontró la ayuda de ventas.");
+    expect(tooltip).toHaveClass("block");
+    expect(tooltip).toHaveTextContent("Fuente:");
+    expect(tooltip).toHaveTextContent("Resumen del tablero POS");
+    expect(tooltip).toHaveTextContent("intervalo anterior de igual duración");
+    expect(tooltip).toHaveTextContent("no se cuentan como cero");
+  });
+
+  it("explains the financial table calculations and branch caveat", () => {
+    renderPage();
+    fireEvent.click(
+      screen.getByRole("tab", { name: "Comparativa y finanzas" }),
+    );
+
+    const help = screen.getByLabelText("¿Qué significa Tabla financiera?");
+    fireEvent.touchStart(help);
+
+    const tooltipId = help.getAttribute("aria-describedby");
+    expect(tooltipId).toBeTruthy();
+    const tooltip = document.getElementById(tooltipId ?? "");
+    if (!tooltip) throw new Error("No se encontró la ayuda financiera.");
+    expect(tooltip).toHaveTextContent("Participación = ventas de la unidad");
+    expect(tooltip).toHaveTextContent("gastos = ventas de pollo");
+    expect(tooltip).toHaveTextContent("no otros productos POS");
+    expect(tooltip).toHaveTextContent("pueden ser parciales");
+  });
+
+  it("shows empty states when no configured units are available", () => {
+    queryMocks.useExecutiveDashboardData.mockReturnValue(
+      dashboardView({ units: [], trend: [] }),
+    );
+    renderPage([]);
+
+    expect(
+      screen.getByText("No hay unidades activas disponibles para mostrar."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Datos disponibles en 0 de 0 unidades activas/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("tab", { name: "Comparativa y finanzas" }),
+    );
+    expect(
+      screen.getByRole("tabpanel", { name: "Comparativa y finanzas" }),
+    ).not.toHaveAttribute("hidden");
+    expect(
+      screen.getByText(
+        "No hay información financiera disponible porque no hay unidades activas.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "No hay puentes disponibles para las unidades visibles.",
+      ),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("tab", { name: "Tendencias y cobertura" }),
+    );
+    expect(
+      screen.getByText(
+        "No hay tendencias ni cobertura disponibles porque no hay unidades activas.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "No hay puntos de tendencia disponibles para este periodo.",
+      ),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Cobertura y confiabilidad de datos"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Indicadores operativos propios"),
+    ).not.toBeInTheDocument();
   });
 
   it("changes the selected period and asks the data hook for the new dates", () => {
@@ -178,11 +270,20 @@ describe("ExecutiveDashboardPage", () => {
   it("switches tabs with visible selected styling and the matching panel", () => {
     renderPage();
 
+    const tabList = screen.getByRole("tablist", {
+      name: "Secciones del panorama",
+    });
     const overviewTab = screen.getByRole("tab", { name: "Resumen general" });
     const financeTab = screen.getByRole("tab", {
       name: "Comparativa y finanzas",
     });
 
+    expect(tabList.classList.contains("grid-cols-2")).toBe(true);
+    expect(tabList.classList.contains("md:grid-cols-3")).toBe(true);
+    expect(tabList.classList.contains("lg:flex")).toBe(true);
+    expect(tabList.className).toContain("lg:flex-nowrap");
+    expect(overviewTab.className).toContain("lg:shrink-0");
+    expect(tabList.className).not.toContain("overflow-x-auto");
     expect(overviewTab.getAttribute("aria-selected")).toBe("true");
     expect(overviewTab.className).toContain("bg-transparent");
     expect(overviewTab.className).toContain("border-blue-400");
@@ -191,6 +292,13 @@ describe("ExecutiveDashboardPage", () => {
     expect(overviewTab.className).not.toContain("bg-white");
     expect(financeTab.className).toContain("font-medium");
     expect(financeTab.className).toContain("text-slate-400");
+    const trendsTab = screen.getByRole("tab", {
+      name: "Tendencias y cobertura",
+    });
+    expect(trendsTab.classList.contains("border-slate-800")).toBe(true);
+    expect(trendsTab.classList.contains("lg:border-transparent")).toBe(true);
+    expect(trendsTab.classList.contains("last:col-span-2")).toBe(true);
+    expect(trendsTab.classList.contains("md:last:col-span-1")).toBe(true);
 
     fireEvent.click(financeTab);
     expect(financeTab.getAttribute("aria-selected")).toBe("true");

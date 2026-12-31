@@ -6,6 +6,10 @@ import type { IncomeStatement } from "@/features/income-statement/types/income-s
 import type { AccountsPayableAgingDTO } from "@/features/executive-dashboard/api/executiveDashboard.api";
 import { executiveDashboardKeys } from "@/features/executive-dashboard/api/executiveDashboard.keys";
 import { executiveDashboardApi as api } from "@/features/executive-dashboard/api/executiveDashboard.api";
+import {
+  EXECUTIVE_UNIT_CONFIGS as UNIT_CONFIGS,
+  type ExecutiveUnitConfig as UnitConfig,
+} from "@/features/executive-dashboard/config/executiveDashboard.config";
 import { buildExecutiveAlerts } from "@/features/executive-dashboard/utils/alerts";
 import { buildTrendData } from "@/features/executive-dashboard/utils/trends";
 import { sumAvailable } from "@/features/executive-dashboard/utils/aggregation";
@@ -13,16 +17,9 @@ import type {
   ExecutiveAllowedBusinesses,
   ExecutiveDashboardView,
   ExecutiveHealth,
-  ExecutiveUnitCode,
   ExecutiveUnitView,
   PeriodRange,
 } from "@/features/executive-dashboard/types/executiveDashboard.types";
-
-interface UnitConfig {
-  code: ExecutiveUnitCode;
-  name: string;
-  slug: string;
-}
 
 interface OptionalResult<T> {
   value: T | null;
@@ -36,12 +33,6 @@ interface ExecutiveUnitQueryData
   branchesDaily: BranchesDashboardDTO["daily"];
   weeklySales: Awaited<ReturnType<typeof api.getWeeklySales>>;
 }
-
-const UNIT_CONFIGS: UnitConfig[] = [
-  { code: "BRANCHES", name: "Sucursales", slug: "sucursales" },
-  { code: "LIVE_CHICKEN", name: "Pollo vivo", slug: "pollo-vivo" },
-  { code: "EGG", name: "Huevo", slug: "huevo" },
-];
 
 const EMPTY_QUERY_DATA = (
   config: UnitConfig,
