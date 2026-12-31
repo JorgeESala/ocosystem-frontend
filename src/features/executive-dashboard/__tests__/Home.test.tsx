@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import AppLayout from "@/layouts/AppLayout";
 import Home from "@/pages/Home";
 import { useAuth } from "@/context/AuthContext";
 import type { AuthUser } from "@/auth/auth.types";
@@ -14,8 +15,24 @@ vi.mock("@/context/AuthContext", () => ({
   useAuth: authMocks.useAuth,
 }));
 
+vi.mock("@/components/SidebarApp", () => ({ default: () => null }));
+vi.mock("@/features/assistant/components/AssistantDrawer", () => ({
+  default: () => null,
+}));
+
 vi.mock("@/features/executive-dashboard/pages/ExecutiveDashboardPage", () => ({
-  default: () => <div>Executive overview test page</div>,
+  default: ({ allowedBusinesses }: { allowedBusinesses: string[] }) => (
+    <div>
+      <div>Executive overview test page</div>
+      {allowedBusinesses.includes("PIG") ? <div>Preparación: Cerdo</div> : null}
+      {allowedBusinesses.includes("VEGETABLES") ? (
+        <div>Preparación: Verduras</div>
+      ) : null}
+      {allowedBusinesses.includes("GROCERIES") ? (
+        <div>Preparación: Abarrotes</div>
+      ) : null}
+    </div>
+  ),
 }));
 
 function CurrentPath() {
@@ -30,6 +47,19 @@ const renderHome = () =>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="*" element={<CurrentPath />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+const renderHomeWithLayout = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<Home />} />
+          </Route>
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -79,6 +109,128 @@ describe("Home executive dashboard routing", () => {
     expect(screen.getByText("Executive overview test page")).toBeTruthy();
   });
 
+  it("shows its navigation dropdown alongside the executive dashboard", () => {
+    mockUser({
+      id: 2,
+      name: "Gerente",
+      role: "ADMIN",
+      allowedBusinesses: ["BRANCHES", "LIVE_CHICKEN"],
+    });
+
+    renderHomeWithLayout();
+
+    expect(screen.getByText("Executive overview test page")).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: /Cambiar unidad de negocio: Panorama de la empresa/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps navigation available when an allowed unit is not configured", () => {
+    mockUser({
+      id: 5,
+      name: "Gerente",
+      role: "ADMIN",
+      allowedBusinesses: [
+        "EGG",
+        "REMOVED",
+      ] as unknown as AuthUser["allowedBusinesses"],
+    });
+
+    renderHomeWithLayout();
+
+    expect(screen.getByText("Executive overview test page")).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: /Cambiar unidad de negocio: Panorama de la empresa/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("explains when a single permission has no configured unit", () => {
+    mockUser({
+      id: 7,
+      name: "Gerente",
+      role: "ADMIN",
+      allowedBusinesses: [
+        "REMOVED",
+      ] as unknown as AuthUser["allowedBusinesses"],
+    });
+
+    renderHomeWithLayout();
+
+    expect(
+      screen.getByRole("heading", { name: "Unidades de negocio" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "No hay unidades de negocio disponibles con tus permisos. Revisa las unidades asignadas a tu cuenta.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Cambiar unidad de negocio/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows launcher guidance when none of the allowed units are configured", () => {
+    mockUser({
+      id: 6,
+      name: "Gerente",
+      role: "ADMIN",
+      allowedBusinesses: [
+        "REMOVED",
+        "OTHER",
+      ] as unknown as AuthUser["allowedBusinesses"],
+    });
+
+    renderHomeWithLayout();
+
+    expect(
+      screen.getByRole("heading", { name: "Unidades de negocio" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "No hay unidades de negocio disponibles con tus permisos. Revisa las unidades asignadas a tu cuenta.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Executive overview test page")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Cambiar unidad de negocio/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps dashboard-unsupported units in the business launcher", () => {
+    mockUser({
+      id: 8,
+      name: "Gerente",
+      role: "ADMIN",
+      allowedBusinesses: ["PIG", "VEGETABLES"],
+    });
+
+    renderHomeWithLayout();
+
+    expect(screen.getByRole("link", { name: "Cerdo" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Verduras" })).toBeInTheDocument();
+    expect(screen.queryByText("Executive overview test page")).toBeNull();
+    expect(
+      screen.queryByText("Panorama de la empresa"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("preserves preparation units on the executive dashboard", () => {
+    mockUser({
+      id: 9,
+      name: "Gerente",
+      role: "ADMIN",
+      allowedBusinesses: ["EGG", "PIG"],
+    });
+
+    renderHome();
+
+    expect(screen.getByText("Preparación: Cerdo")).toBeInTheDocument();
+  });
+
   it("keeps the existing unit launcher for a multi-business manager", () => {
     mockUser({
       id: 4,
@@ -108,6 +260,11 @@ describe("Home executive dashboard routing", () => {
     expect(
       screen.getByRole("heading", { name: "Unidades de negocio" }),
     ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "No hay unidades de negocio disponibles con tus permisos. Revisa las unidades asignadas a tu cuenta.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Executive overview test page")).toBeNull();
   });
 });
