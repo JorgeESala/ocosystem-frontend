@@ -1364,7 +1364,7 @@ export default function ExecutiveDashboardPage({
       <nav
         role="tablist"
         aria-label="Secciones del panorama"
-        className="flex gap-5 overflow-x-auto border-b border-slate-800"
+        className="grid grid-cols-2 gap-x-5 gap-y-1 md:grid-cols-3 lg:flex lg:flex-nowrap lg:border-b lg:border-slate-800"
       >
         {TABS.map((tab) => (
           <button
@@ -1374,10 +1374,10 @@ export default function ExecutiveDashboardPage({
             role="tab"
             aria-selected={activeTab === tab.value}
             aria-controls={`panel-${tab.value}`}
-            className={`-mb-px inline-flex shrink-0 items-center border-b-2 bg-transparent px-0 pb-2.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none ${
+            className={`inline-flex w-full items-center border-b-2 bg-transparent px-0 pb-2.5 text-left text-sm transition-colors last:col-span-2 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none md:last:col-span-1 lg:-mb-px lg:w-auto lg:shrink-0 lg:whitespace-nowrap ${
               activeTab === tab.value
                 ? "border-blue-400 font-semibold text-white"
-                : "border-transparent font-medium text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                : "border-slate-800 font-medium text-slate-400 hover:border-slate-600 hover:text-slate-200 lg:border-transparent"
             }`}
             onClick={() => setActiveTab(tab.value)}
           >
@@ -1403,7 +1403,10 @@ export default function ExecutiveDashboardPage({
             </span>
           </div>
           {dashboard.units.length === 0 ? (
-            <p className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm text-slate-400">
+            <p
+              role="status"
+              className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm text-slate-400"
+            >
               No hay unidades activas disponibles para mostrar.
             </p>
           ) : (
@@ -1471,11 +1474,25 @@ export default function ExecutiveDashboardPage({
         hidden={activeTab !== "finance"}
         className="space-y-5"
       >
-        <FinanceTable units={dashboard.units} />
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <CashBridgePanel units={dashboard.units} />
-          <LiquidityPanel units={dashboard.units} />
-        </div>
+        {dashboard.units.length === 0 ? (
+          activeTab === "finance" ? (
+            <p
+              role="status"
+              className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm text-slate-400"
+            >
+              No hay información financiera disponible porque no hay unidades
+              activas.
+            </p>
+          ) : null
+        ) : (
+          <>
+            <FinanceTable units={dashboard.units} />
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <CashBridgePanel units={dashboard.units} />
+              <LiquidityPanel units={dashboard.units} />
+            </div>
+          </>
+        )}
       </section>
 
       <section
@@ -1485,15 +1502,24 @@ export default function ExecutiveDashboardPage({
         hidden={activeTab !== "trends"}
         className="space-y-5"
       >
-        {activeTab === "trends" && (
-          <>
-            <TrendChart units={dashboard.units} trend={dashboard.trend} />
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <DataQualityPanel units={dashboard.units} />
-              <UnitSpecificMetrics units={dashboard.units} />
-            </div>
-          </>
-        )}
+        {activeTab === "trends" &&
+          (dashboard.units.length === 0 ? (
+            <p
+              role="status"
+              className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm text-slate-400"
+            >
+              No hay tendencias ni cobertura disponibles porque no hay unidades
+              activas.
+            </p>
+          ) : (
+            <>
+              <TrendChart units={dashboard.units} trend={dashboard.trend} />
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <DataQualityPanel units={dashboard.units} />
+                <UnitSpecificMetrics units={dashboard.units} />
+              </div>
+            </>
+          ))}
       </section>
     </main>
   );

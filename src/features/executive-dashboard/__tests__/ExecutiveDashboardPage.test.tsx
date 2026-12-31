@@ -162,6 +162,57 @@ describe("ExecutiveDashboardPage", () => {
     expect(screen.getByText("Remesas pendientes de recibir")).toBeTruthy();
   });
 
+  it("shows empty states when no configured units are available", () => {
+    queryMocks.useExecutiveDashboardData.mockReturnValue(
+      dashboardView({ units: [], trend: [] }),
+    );
+    renderPage([]);
+
+    expect(
+      screen.getByText("No hay unidades activas disponibles para mostrar."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Datos disponibles en 0 de 0 unidades activas/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("tab", { name: "Comparativa y finanzas" }),
+    );
+    expect(
+      screen.getByRole("tabpanel", { name: "Comparativa y finanzas" }),
+    ).not.toHaveAttribute("hidden");
+    expect(
+      screen.getByText(
+        "No hay información financiera disponible porque no hay unidades activas.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "No hay puentes disponibles para las unidades visibles.",
+      ),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("tab", { name: "Tendencias y cobertura" }),
+    );
+    expect(
+      screen.getByText(
+        "No hay tendencias ni cobertura disponibles porque no hay unidades activas.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "No hay puntos de tendencia disponibles para este periodo.",
+      ),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Cobertura y confiabilidad de datos"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Indicadores operativos propios"),
+    ).not.toBeInTheDocument();
+  });
+
   it("changes the selected period and asks the data hook for the new dates", () => {
     renderPage(["BRANCHES", "LIVE_CHICKEN", "EGG"]);
     fireEvent.click(screen.getByRole("button", { name: "30D" }));
@@ -178,11 +229,20 @@ describe("ExecutiveDashboardPage", () => {
   it("switches tabs with visible selected styling and the matching panel", () => {
     renderPage();
 
+    const tabList = screen.getByRole("tablist", {
+      name: "Secciones del panorama",
+    });
     const overviewTab = screen.getByRole("tab", { name: "Resumen general" });
     const financeTab = screen.getByRole("tab", {
       name: "Comparativa y finanzas",
     });
 
+    expect(tabList.classList.contains("grid-cols-2")).toBe(true);
+    expect(tabList.classList.contains("md:grid-cols-3")).toBe(true);
+    expect(tabList.classList.contains("lg:flex")).toBe(true);
+    expect(tabList.className).toContain("lg:flex-nowrap");
+    expect(overviewTab.className).toContain("lg:shrink-0");
+    expect(tabList.className).not.toContain("overflow-x-auto");
     expect(overviewTab.getAttribute("aria-selected")).toBe("true");
     expect(overviewTab.className).toContain("bg-transparent");
     expect(overviewTab.className).toContain("border-blue-400");
@@ -191,6 +251,13 @@ describe("ExecutiveDashboardPage", () => {
     expect(overviewTab.className).not.toContain("bg-white");
     expect(financeTab.className).toContain("font-medium");
     expect(financeTab.className).toContain("text-slate-400");
+    const trendsTab = screen.getByRole("tab", {
+      name: "Tendencias y cobertura",
+    });
+    expect(trendsTab.classList.contains("border-slate-800")).toBe(true);
+    expect(trendsTab.classList.contains("lg:border-transparent")).toBe(true);
+    expect(trendsTab.classList.contains("last:col-span-2")).toBe(true);
+    expect(trendsTab.classList.contains("md:last:col-span-1")).toBe(true);
 
     fireEvent.click(financeTab);
     expect(financeTab.getAttribute("aria-selected")).toBe("true");
