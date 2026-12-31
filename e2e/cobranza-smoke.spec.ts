@@ -10,6 +10,10 @@ import {
   findSeededTrip,
   pickCollectableTrip,
 } from "../src/test/cobranzaFixture";
+import {
+  waitForCobranzaReads,
+  watchCobranzaReads,
+} from "../src/test/cobranzaNetworkTracker";
 import { assertDevEnvironment } from "../src/test/e2eEnvironment";
 
 const API_URL = (process.env.E2E_API_URL ?? "").replace(/\/$/, "");
@@ -252,41 +256,24 @@ async function discoverSmokeData(): Promise<SmokeData> {
   };
 }
 
-const RELEVANT_ERROR_PATHS = [
-  "/api/read/accounts-payable/collections/trips",
-  "/api/read/accounts-payable/open",
-  "/api/accounting/payments/recent",
-  "/api/v1/egg-cash-flow/collections/availability",
-  "/api/v1/routes",
-  "/api/accounting/payments/same-day",
-  "/api/accounting/payments/fifo",
-  "/api/accounting/payments/bulk-fifo",
-  "/api/v1/clients",
-];
+type CobranzaReadTracking = ReturnType<typeof watchCobranzaReads>;
 
-const isRelevantError = (url: string) =>
-  RELEVANT_ERROR_PATHS.some((path) => url.includes(path));
+async function assertCobranzaReadsHealthy(
+  reads: CobranzaReadTracking,
+): Promise<void> {
+  await waitForCobranzaReads(reads.pendingReads);
+  expect(reads.errors).toEqual([]);
+}
 
-async function openCobranza(page: Page): Promise<string[]> {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+async function openCobranza(page: Page): Promise<CobranzaReadTracking> {
+  const reads = watchCobranzaReads(page);
+  page.on("pageerror", (error) => reads.errors.push(error.message));
   page.on("console", (message) => {
     if (
       message.type() === "error" &&
       !message.text().startsWith("Failed to load resource")
     ) {
-      errors.push(message.text());
-    }
-  });
-  page.on("response", (response) => {
-    if (response.status() >= 500) {
-      if (isRelevantError(response.url())) {
-        errors.push(`${response.status()} ${response.url()}`);
-      } else {
-        console.warn(
-          `[cobranza-smoke] error transitorio en consulta secundaria: ${response.status()} ${response.url()}`,
-        );
-      }
+      reads.errors.push(message.text());
     }
   });
 
@@ -301,7 +288,8 @@ async function openCobranza(page: Page): Promise<string[]> {
   await expect(
     page.getByRole("tablist", { name: "Modo de cobranza" }),
   ).toBeVisible({ timeout: 20_000 });
-  return errors;
+  await assertCobranzaReadsHealthy(reads);
+  return reads;
 }
 
 async function selectCollector(page: Page): Promise<void> {
@@ -415,20 +403,7 @@ test.describe("@cobranza", () => {
   }) => {
     test.setTimeout(180_000);
 
-    const errors: string[] = [];
-    const pendingReads = new Set();
-    page.on("request", (request) => {
-      if (isRelevantError(request.url())) {
-        pendingReads.add(request);
-      }
-    });
-    page.on("response", (response) => {
-      if (response.status() >= 500 && isRelevantError(response.url())) {
-        errors.push(`${response.status()} ${response.url()}`);
-      }
-    });
-    page.on("requestfinished", (request) => pendingReads.delete(request));
-    page.on("requestfailed", (request) => pendingReads.delete(request));
+    const reads = watchCobranzaReads(page);
     await page.addInitScript(
       ({ token, user }) => {
         localStorage.setItem("token", token);
@@ -454,7 +429,7 @@ test.describe("@cobranza", () => {
       await expect(
         page.getByRole("tablist", { name: "Modo de cobranza" }),
       ).toBeVisible({ timeout: 20_000 });
-      await expect.poll(() => pendingReads.size, { timeout: 20_000 }).toBe(0);
+      await assertCobranzaReadsHealthy(reads);
 
       expect(
         readResponses.map((response) => response.status()),
@@ -462,11 +437,11 @@ test.describe("@cobranza", () => {
       ).toEqual([200, 200, 200]);
     }
 
-    expect(errors).toEqual([]);
+    await assertCobranzaReadsHealthy(reads);
   });
 
   test("cliente muestra deuda, CEDIS y avisos del día", async ({ page }) => {
-    const errors = await openCobranza(page);
+    const reads = await openCobranza(page);
     await selectCollector(page);
 
     await expect(
@@ -499,13 +474,13 @@ test.describe("@cobranza", () => {
     }
 
     await assertNoMojibake(page);
-    expect(errors).toEqual([]);
+    await assertCobranzaReadsHealthy(reads);
   });
 
   test("despacho muestra el viaje, contado y botones de impresión", async ({
     page,
   }) => {
-    const errors = await openCobranza(page);
+    const reads = await openCobranza(page);
 
     await selectCollector(page);
     await page.getByRole("tab", { name: "Despacho" }).click();
@@ -528,14 +503,14 @@ test.describe("@cobranza", () => {
     }
 
     await assertNoMojibake(page);
-    expect(errors).toEqual([]);
+    await assertCobranzaReadsHealthy(reads);
   });
 
   test("cliente registra, advierte duplicado, alimenta caja y se cancela", async ({
     page,
   }) => {
     test.skip(!ALLOW_WRITES, "E2E_ALLOW_WRITES no está activo");
-    const errors = await openCobranza(page);
+    const reads = await openCobranza(page);
     const payerId = data.client.accountingEntityId as number;
     const before = await getOpenDebt(payerId);
 
@@ -594,12 +569,12 @@ test.describe("@cobranza", () => {
     }
 
     await assertNoMojibake(page);
-    expect(errors).toEqual([]);
+    await assertCobranzaReadsHealthy(reads);
   });
 
   test("despacho registra cobros por viaje y los cancela", async ({ page }) => {
     test.skip(!ALLOW_WRITES, "E2E_ALLOW_WRITES no está activo");
-    const errors = await openCobranza(page);
+    const reads = await openCobranza(page);
 
     await selectCollector(page);
     await page.getByRole("tab", { name: "Despacho" }).click();
@@ -690,6 +665,6 @@ test.describe("@cobranza", () => {
     }
 
     await assertNoMojibake(page);
-    expect(errors).toEqual([]);
+    await assertCobranzaReadsHealthy(reads);
   });
 });
