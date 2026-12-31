@@ -153,13 +153,54 @@ describe("ExecutiveDashboardPage", () => {
       0,
     );
     expect(screen.getByText("Parcial")).toBeTruthy();
-    expect(screen.getByText(/Sucursales solo incluye pollo/)).toBeTruthy();
+    expect(
+      screen.getAllByText(/Sucursales solo incluye pollo/).length,
+    ).toBeGreaterThan(0);
     expect(screen.getAllByText("Sucursales").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Pollo vivo").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Huevo").length).toBeGreaterThan(0);
     expect(screen.getByText("Unidades en preparación")).toBeTruthy();
     expect(screen.getByText("Cartera por cobrar")).toBeTruthy();
     expect(screen.getByText("Remesas pendientes de recibir")).toBeTruthy();
+  });
+
+  it("explains the sales source, comparison, and missing-data caveat on touch", () => {
+    renderPage();
+
+    const indicators = screen.getByRole("region", {
+      name: "Indicadores consolidados",
+    });
+    const help = within(indicators).getByLabelText("¿Qué significa Ventas?");
+    fireEvent.touchStart(help);
+
+    const tooltipId = help.getAttribute("aria-describedby");
+    expect(tooltipId).toBeTruthy();
+    const tooltip = document.getElementById(tooltipId ?? "");
+    if (!tooltip) throw new Error("No se encontró la ayuda de ventas.");
+    expect(tooltip).toHaveClass("block");
+    expect(tooltip).toHaveTextContent("Fuente:");
+    expect(tooltip).toHaveTextContent("Resumen del tablero POS");
+    expect(tooltip).toHaveTextContent("intervalo anterior de igual duración");
+    expect(tooltip).toHaveTextContent("no se cuentan como cero");
+  });
+
+  it("explains the financial table calculations and branch caveat", () => {
+    renderPage();
+    fireEvent.click(
+      screen.getByRole("tab", { name: "Comparativa y finanzas" }),
+    );
+
+    const help = screen.getByLabelText("¿Qué significa Tabla financiera?");
+    fireEvent.touchStart(help);
+
+    const tooltipId = help.getAttribute("aria-describedby");
+    expect(tooltipId).toBeTruthy();
+    const tooltip = document.getElementById(tooltipId ?? "");
+    if (!tooltip) throw new Error("No se encontró la ayuda financiera.");
+    expect(tooltip).toHaveTextContent("Participación = ventas de la unidad");
+    expect(tooltip).toHaveTextContent("gastos = ventas de pollo");
+    expect(tooltip).toHaveTextContent("no otros productos POS");
+    expect(tooltip).toHaveTextContent("pueden ser parciales");
   });
 
   it("shows empty states when no configured units are available", () => {

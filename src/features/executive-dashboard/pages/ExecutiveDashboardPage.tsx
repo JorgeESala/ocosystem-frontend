@@ -14,6 +14,11 @@ import {
 import { EggQuantityDisplay } from "@/features/batch/components/egg/EggQuantityDisplay";
 import { useExecutiveDashboardData } from "@/features/executive-dashboard/api/executiveDashboard.queries";
 import {
+  EXECUTIVE_DASHBOARD_HELP as HELP,
+  ExecutiveDashboardMetricHelp,
+  type ExecutiveDashboardMetricHelpData,
+} from "@/features/executive-dashboard/components/ExecutiveDashboardMetricHelp";
+import {
   calculateDeltaPct,
   calculateMarginPct,
   getMarginBase,
@@ -141,6 +146,23 @@ function HealthBadge({ health }: { health: ExecutiveHealth }) {
   );
 }
 
+function MetricLabel({
+  label,
+  help,
+  className = "text-xs text-slate-400",
+}: {
+  label: string;
+  help: ExecutiveDashboardMetricHelpData;
+  className?: string;
+}) {
+  return (
+    <span className={`inline-flex items-center gap-1 ${className}`}>
+      <span>{label}</span>
+      <ExecutiveDashboardMetricHelp help={help} />
+    </span>
+  );
+}
+
 function UnitCard({
   unit,
   totalSales,
@@ -169,81 +191,95 @@ function UnitCard({
           : "border-slate-700 hover:border-slate-500"
       }`}
     >
-      <button
-        type="button"
-        aria-label={`${unit.name} · ver detalle`}
-        aria-pressed={selected}
-        onClick={onSelect}
-        className="w-full text-left focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className={`h-3 w-3 shrink-0 rounded-full ${UNIT_COLOR_CLASSES[unit.code]}`}
-            />
-            <div className="min-w-0">
-              <h3 className="truncate text-base font-semibold text-white">
-                {unit.name}
-              </h3>
-              <p className="text-xs text-slate-400">
-                {share === null
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="min-w-0">
+            <button
+              type="button"
+              aria-label={`${unit.name} · ver detalle`}
+              aria-pressed={selected}
+              onClick={onSelect}
+              className="flex min-w-0 items-center gap-2.5 text-left focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-3 w-3 shrink-0 rounded-full ${UNIT_COLOR_CLASSES[unit.code]}`}
+              />
+              <span className="min-w-0">
+                <span className="block truncate text-base font-semibold text-white">
+                  {unit.name}
+                </span>
+                <span className="block text-xs text-blue-300">
+                  Ver detalle →
+                </span>
+              </span>
+            </button>
+          </h3>
+          <p className="mt-1">
+            <MetricLabel
+              label={
+                share === null
                   ? "Participación no disponible"
-                  : `${share.toFixed(1)}% de las ventas disponibles`}
-              </p>
-            </div>
-          </div>
+                  : `${share.toFixed(1)}% de las ventas disponibles`
+              }
+              help={HELP.share}
+            />
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
           <HealthBadge health={unit.health} />
+          <ExecutiveDashboardMetricHelp help={HELP.health} align="right" />
         </div>
+      </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div>
-            <p className="text-xs text-slate-400">Ventas</p>
-            <p className="mt-0.5 text-lg font-semibold text-white">
-              {formatMoney(unit.sales, true)}
-            </p>
-            {formatDelta(unit.sales, unit.previousSales)}
-          </div>
-          <div>
-            <p className="text-xs text-slate-400">
-              {getProfitLabel(unit.code)}
-            </p>
-            <p className="mt-0.5 text-lg font-semibold text-emerald-300">
-              {formatMoney(unit.profit, true)}
-            </p>
-            <p className="text-xs text-slate-400">
-              Margen {formatPercent(margin)}
-            </p>
-          </div>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div>
+          <p>
+            <MetricLabel label="Ventas" help={HELP.sales} />
+          </p>
+          <p className="mt-0.5 text-lg font-semibold text-white">
+            {formatMoney(unit.sales, true)}
+          </p>
+          {formatDelta(unit.sales, unit.previousSales)}
         </div>
+        <div>
+          <p>
+            <MetricLabel label={getProfitLabel(unit.code)} help={HELP.profit} />
+          </p>
+          <p className="mt-0.5 text-lg font-semibold text-emerald-300">
+            {formatMoney(unit.profit, true)}
+          </p>
+          <p className="text-xs text-slate-400">
+            <MetricLabel label="Margen" help={HELP.margin} />{" "}
+            {formatPercent(margin)}
+          </p>
+        </div>
+      </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3 text-xs">
-          <span className="text-slate-400">
-            Caja:{" "}
-            <strong className="text-slate-200">
-              {formatMoney(unit.cashBalance, true)}
-            </strong>
-          </span>
-          <span
-            className={
-              unit.cashFlow === null
-                ? "text-slate-500"
-                : unit.cashFlow >= 0
-                  ? "text-emerald-300"
-                  : "text-rose-300"
-            }
-          >
-            Flujo{" "}
-            {unit.cashFlow === null ? "—" : formatMoney(unit.cashFlow, true)}
-          </span>
-        </div>
-        <div className="mt-2 flex items-center justify-between gap-3 text-xs">
-          <span className="truncate text-slate-400">{unit.coverageLabel}</span>
-          <span className="shrink-0 font-medium text-blue-300">
-            Ver detalle →
-          </span>
-        </div>
-      </button>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3 text-xs">
+        <span className="inline-flex items-center gap-1 text-slate-400">
+          <MetricLabel label="Caja" help={HELP.cashBalance} />
+          <strong className="text-slate-200">
+            {formatMoney(unit.cashBalance, true)}
+          </strong>
+        </span>
+        <span
+          className={`inline-flex items-center gap-1 ${
+            unit.cashFlow === null
+              ? "text-slate-500"
+              : unit.cashFlow >= 0
+                ? "text-emerald-300"
+                : "text-rose-300"
+          }`}
+        >
+          <MetricLabel label="Flujo" help={HELP.cashFlow} />
+          {unit.cashFlow === null ? "—" : formatMoney(unit.cashFlow, true)}
+        </span>
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-3 text-xs">
+        <span className="truncate text-slate-400">{unit.coverageLabel}</span>
+        <ExecutiveDashboardMetricHelp help={HELP.coverage} align="right" />
+      </div>
 
       {unit.errorMessage && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-900/60 bg-rose-950/30 p-2.5">
@@ -325,22 +361,41 @@ function UnitDetail({
         <DetailMetric
           label={getDisplayReceivableLabel(unit)}
           value={formatMoney(displayReceivable)}
+          help={
+            unit.code === "BRANCHES" ? HELP.pendingReceipt : HELP.receivable
+          }
         />
-        <DetailMetric label="Por pagar" value={formatMoney(unit.payable)} />
+        <DetailMetric
+          label="Por pagar"
+          value={formatMoney(unit.payable)}
+          help={HELP.payable}
+        />
         <DetailMetric
           label="Valor de inventario"
           value={formatMoney(unit.inventoryValue)}
+          help={HELP.inventoryValue}
         />
         <DetailMetric
           label="Cobertura"
           value={formatPercent(unit.coveragePct)}
+          help={HELP.coverage}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
           <h4 className="text-xs font-semibold text-slate-200">
-            Indicador operativo propio
+            <MetricLabel
+              label="Indicador operativo propio"
+              help={
+                unit.code === "BRANCHES"
+                  ? HELP.branchesMerma
+                  : unit.code === "EGG"
+                    ? HELP.eggInventory
+                    : HELP.chickenInventory
+              }
+              className="text-xs font-semibold text-slate-200"
+            />
           </h4>
           <div className="mt-2 text-sm text-slate-300">
             {unit.code === "EGG" && unit.inventoryQuantity !== null ? (
@@ -356,14 +411,23 @@ function UnitDetail({
           </div>
           {unit.agedPayableBalance !== null && unit.agedPayableBalance > 0 && (
             <p className="mt-2 text-xs text-amber-200">
-              Antigüedad mayor a 30 días: {formatMoney(unit.agedPayableBalance)}
-              . No confirma vencimiento contractual.
+              <MetricLabel
+                label="Antigüedad mayor a 30 días"
+                help={HELP.agedPayables}
+                className="text-xs text-amber-200"
+              />
+              : {formatMoney(unit.agedPayableBalance)}. No confirma vencimiento
+              contractual.
             </p>
           )}
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
           <h4 className="text-xs font-semibold text-slate-200">
-            Estado de la información
+            <MetricLabel
+              label="Estado de la información"
+              help={HELP.health}
+              className="text-xs font-semibold text-slate-200"
+            />
           </h4>
           <p className="mt-2 text-sm text-slate-300">{unit.coverageLabel}</p>
           {unit.bridge && (
@@ -379,10 +443,20 @@ function UnitDetail({
   );
 }
 
-function DetailMetric({ label, value }: { label: string; value: string }) {
+function DetailMetric({
+  label,
+  value,
+  help,
+}: {
+  label: string;
+  value: string;
+  help: ExecutiveDashboardMetricHelpData;
+}) {
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
-      <p className="text-xs text-slate-400">{label}</p>
+      <p>
+        <MetricLabel label={label} help={help} />
+      </p>
       <p className="mt-1 text-sm font-semibold text-white">{value}</p>
     </div>
   );
@@ -416,13 +490,28 @@ function ContributionPanel({
     profit: "Utilidad registrada",
     cash: "Flujo neto de caja",
   };
+  const activeMetricHelp =
+    metric === "sales"
+      ? HELP.sales
+      : metric === "profit"
+        ? HELP.profit
+        : HELP.cashFlow;
 
   return (
     <section className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-white">
-            Aporte de cada unidad al total
+            <span className="inline-flex items-center gap-1">
+              Aporte de cada unidad al total
+              <ExecutiveDashboardMetricHelp
+                help={{
+                  ...activeMetricHelp,
+                  title: `Aporte de ${labels[metric].toLowerCase()} por unidad`,
+                  note: `${activeMetricHelp.note ?? ""} Las barras escalan por magnitud; los valores negativos se muestran en rojo. Las sumas solo incluyen datos disponibles y pueden ser parciales.`,
+                }}
+              />
+            </span>
           </h3>
           <p className="text-xs text-slate-400">
             Las cifras sin información se muestran aparte, no como cero.
@@ -476,7 +565,7 @@ function ContributionPanel({
               </div>
               <div
                 className="h-3 overflow-hidden rounded-full border border-slate-800 bg-slate-950"
-                aria-label={`Participación de ${unit.name}`}
+                aria-label={`Magnitud de ${labels[metric].toLowerCase()} para ${unit.name}`}
               >
                 {value !== null && (
                   <div
@@ -517,7 +606,10 @@ function AlertQueue({
     <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-semibold text-white">
-          Alertas del periodo
+          <span className="inline-flex items-center gap-1">
+            Alertas del periodo
+            <ExecutiveDashboardMetricHelp help={HELP.alerts} />
+          </span>
         </h3>
         <Badge color={alerts.length > 0 ? "warning" : "success"}>
           {alerts.length} {alerts.length === 1 ? "alerta" : "alertas"}
@@ -605,7 +697,10 @@ function FinanceTable({ units }: { units: ExecutiveUnitView[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-white">
-            Tabla financiera consolidada por unidad
+            <span className="inline-flex items-center gap-1">
+              Tabla financiera consolidada por unidad
+              <ExecutiveDashboardMetricHelp help={HELP.financeTable} />
+            </span>
           </h2>
           <p className="text-xs text-slate-400">
             Los valores no disponibles se mantienen separados del cero.
@@ -781,7 +876,10 @@ function CashBridgePanel({ units }: { units: ExecutiveUnitView[] }) {
     <section className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
       <div>
         <h3 className="text-sm font-semibold text-white">
-          Puente Ventas → Efectivo
+          <span className="inline-flex items-center gap-1">
+            Puente Ventas → Efectivo
+            <ExecutiveDashboardMetricHelp help={HELP.cashBridge} />
+          </span>
         </h3>
         <p className="text-xs text-slate-400">
           Disponible para unidades con ventas a crédito y conciliación de caja.
@@ -812,28 +910,48 @@ function CashBridgePanel({ units }: { units: ExecutiveUnitView[] }) {
                         bridge.cuadreDiferencia === 0 ? "success" : "failure"
                       }
                     >
-                      Diferencia {formatMoney(bridge.cuadreDiferencia)}
+                      <span className="inline-flex items-center gap-1">
+                        Diferencia {formatMoney(bridge.cuadreDiferencia)}
+                        <ExecutiveDashboardMetricHelp
+                          help={HELP.cashReconciliation}
+                        />
+                      </span>
                     </Badge>
                   ) : (
-                    <Badge color="gray">Cuadre no disponible</Badge>
+                    <Badge color="gray">
+                      <span className="inline-flex items-center gap-1">
+                        Cuadre no disponible
+                        <ExecutiveDashboardMetricHelp
+                          help={HELP.cashReconciliation}
+                        />
+                      </span>
+                    </Badge>
                   )}
                 </div>
                 <BridgeMetric
                   label="Ventas de contado"
                   value={bridge.ventasContado}
+                  help={HELP.cashSales}
                 />
                 <BridgeMetric
                   label="Ventas a crédito"
                   value={bridge.ventasCredito}
+                  help={HELP.creditSales}
                 />
-                <BridgeMetric label="Cobros" value={bridge.cobros} />
+                <BridgeMetric
+                  label="Cobros"
+                  value={bridge.cobros}
+                  help={HELP.collections}
+                />
                 <BridgeMetric
                   label="Efectivo entrado"
                   value={bridge.efectivoEntrado}
+                  help={HELP.cashReceived}
                 />
                 <BridgeMetric
                   label="Variación de cartera"
                   value={bridge.variacionCartera}
+                  help={HELP.receivableChange}
                 />
               </div>
             );
@@ -847,13 +965,18 @@ function CashBridgePanel({ units }: { units: ExecutiveUnitView[] }) {
 function BridgeMetric({
   label,
   value,
+  help,
 }: {
   label: string;
   value: number | null;
+  help?: ExecutiveDashboardMetricHelpData;
 }) {
   return (
     <div className="flex items-center justify-between gap-3 text-xs">
-      <span className="text-slate-400">{label}</span>
+      <span className="inline-flex items-center gap-1 text-slate-400">
+        {label}
+        {help && <ExecutiveDashboardMetricHelp help={help} align="left" />}
+      </span>
       <span className="font-medium text-slate-100 tabular-nums">
         {formatMoney(value)}
       </span>
@@ -866,7 +989,10 @@ function LiquidityPanel({ units }: { units: ExecutiveUnitView[] }) {
     <section className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
       <div>
         <h3 className="text-sm font-semibold text-white">
-          Liquidez y cartera por unidad
+          <span className="inline-flex items-center gap-1">
+            Liquidez y cartera por unidad
+            <ExecutiveDashboardMetricHelp help={HELP.liquidity} />
+          </span>
         </h3>
         <p className="text-xs text-slate-400">
           Sucursales muestra ventas pendientes de recibir; las otras unidades
@@ -888,12 +1014,23 @@ function LiquidityPanel({ units }: { units: ExecutiveUnitView[] }) {
                 {unit.name}
               </h4>
             </div>
-            <BridgeMetric label="Caja actual" value={unit.cashBalance} />
+            <BridgeMetric
+              label="Caja actual"
+              value={unit.cashBalance}
+              help={HELP.cashBalance}
+            />
             <BridgeMetric
               label={getDisplayReceivableLabel(unit)}
               value={getDisplayReceivable(unit)}
+              help={
+                unit.code === "BRANCHES" ? HELP.pendingReceipt : HELP.receivable
+              }
             />
-            <BridgeMetric label="Por pagar" value={unit.payable} />
+            <BridgeMetric
+              label="Por pagar"
+              value={unit.payable}
+              help={HELP.payable}
+            />
           </div>
         ))}
       </div>
@@ -912,7 +1049,10 @@ function TrendChart({
     <section className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
       <div>
         <h2 className="text-sm font-semibold text-white">
-          Tendencia comparativa de ventas
+          <span className="inline-flex items-center gap-1">
+            Tendencia comparativa de ventas
+            <ExecutiveDashboardMetricHelp help={HELP.trend} />
+          </span>
         </h2>
         <p className="text-xs text-slate-400">
           Evolución semanal en MXN. Los periodos sin datos no se interpretan
@@ -994,7 +1134,10 @@ function DataQualityPanel({ units }: { units: ExecutiveUnitView[] }) {
     <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
       <div>
         <h3 className="text-sm font-semibold text-white">
-          Cobertura y confiabilidad de datos
+          <span className="inline-flex items-center gap-1">
+            Cobertura y confiabilidad de datos
+            <ExecutiveDashboardMetricHelp help={HELP.health} />
+          </span>
         </h3>
         <p className="text-xs text-slate-400">
           Las fallas se muestran por unidad y no ocultan los demás resultados.
@@ -1009,7 +1152,13 @@ function DataQualityPanel({ units }: { units: ExecutiveUnitView[] }) {
               </span>
               <HealthBadge health={unit.health} />
             </div>
-            <p className="text-xs text-slate-400">{unit.coverageLabel}</p>
+            <p className="flex items-start gap-1 text-xs text-slate-400">
+              <span>{unit.coverageLabel}</span>
+              <ExecutiveDashboardMetricHelp
+                help={HELP.coverage}
+                align="right"
+              />
+            </p>
             {unit.coveragePct !== null && (
               <Progress
                 color={
@@ -1035,7 +1184,10 @@ function UnitSpecificMetrics({ units }: { units: ExecutiveUnitView[] }) {
     <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
       <div>
         <h3 className="text-sm font-semibold text-white">
-          Indicadores operativos propios
+          <span className="inline-flex items-center gap-1">
+            Indicadores operativos propios
+            <ExecutiveDashboardMetricHelp help={HELP.operationalOverview} />
+          </span>
         </h3>
         <p className="text-xs text-slate-400">
           Cada unidad conserva su medida, sin forzar comparaciones entre
@@ -1048,8 +1200,17 @@ function UnitSpecificMetrics({ units }: { units: ExecutiveUnitView[] }) {
             key={unit.code}
             className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/50 p-3"
           >
-            <span className="text-xs font-medium text-slate-200">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-200">
               {unit.name}
+              <ExecutiveDashboardMetricHelp
+                help={
+                  unit.code === "BRANCHES"
+                    ? HELP.branchesMerma
+                    : unit.code === "EGG"
+                      ? HELP.eggInventory
+                      : HELP.chickenInventory
+                }
+              />
             </span>
             <span className="text-xs text-slate-400">
               {unit.code === "EGG" && unit.inventoryQuantity !== null ? (
@@ -1194,10 +1355,17 @@ export default function ExecutiveDashboardPage({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-        <span>Mostrando: {formatPeriodComparison(period)}</span>
-        <span className="font-medium text-slate-200">
+        <span className="inline-flex items-center gap-1">
+          Mostrando: {formatPeriodComparison(period)}
+          <ExecutiveDashboardMetricHelp help={HELP.period} align="left" />
+        </span>
+        <span className="inline-flex items-center gap-1 font-medium text-slate-200">
           Datos disponibles en {loadedUnitCount} de {dashboard.units.length}{" "}
           unidades activas
+          <ExecutiveDashboardMetricHelp
+            help={HELP.availableUnits}
+            align="right"
+          />
         </span>
       </div>
 
@@ -1206,8 +1374,12 @@ export default function ExecutiveDashboardPage({
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5"
       >
         <article className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-          <p className="text-xs font-medium tracking-wider text-slate-400 uppercase">
-            Ventas empresa
+          <p>
+            <MetricLabel
+              label="Ventas empresa"
+              help={HELP.sales}
+              className="text-xs font-medium tracking-wider text-slate-400 uppercase"
+            />
           </p>
           <div className="mt-2 flex flex-wrap items-baseline gap-2">
             <p className="text-2xl font-semibold text-white tabular-nums">
@@ -1241,8 +1413,12 @@ export default function ExecutiveDashboardPage({
 
         <article className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium tracking-wider text-slate-400 uppercase">
-              Utilidad registrada{branchUnits.length > 0 ? "*" : ""}
+            <p>
+              <MetricLabel
+                label={`Utilidad registrada${branchUnits.length > 0 ? "*" : ""}`}
+                help={HELP.profit}
+                className="text-xs font-medium tracking-wider text-slate-400 uppercase"
+              />
             </p>
             {profit.value === null ? (
               <Badge color="gray">Sin datos</Badge>
@@ -1263,8 +1439,12 @@ export default function ExecutiveDashboardPage({
         </article>
 
         <article className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-          <p className="text-xs font-medium tracking-wider text-slate-400 uppercase">
-            Efectivo en cajas
+          <p>
+            <MetricLabel
+              label="Efectivo en cajas"
+              help={HELP.cashBalance}
+              className="text-xs font-medium tracking-wider text-slate-400 uppercase"
+            />
           </p>
           <p className="mt-2 text-2xl font-semibold text-white tabular-nums">
             {formatMoney(cash.value, true)}
@@ -1278,7 +1458,12 @@ export default function ExecutiveDashboardPage({
                   : "text-rose-300"
             }`}
           >
-            Flujo del periodo:{" "}
+            <MetricLabel
+              label="Flujo del periodo"
+              help={HELP.cashFlow}
+              className="text-xs"
+            />
+            :{" "}
             {cashFlow.value === null
               ? "—"
               : `${cashFlow.value >= 0 ? "+" : ""}${formatMoney(cashFlow.value, true)}`}
@@ -1296,8 +1481,12 @@ export default function ExecutiveDashboardPage({
           >
             {productUnits.length > 0 && (
               <div>
-                <p className="text-xs font-medium tracking-wider text-slate-400 uppercase">
-                  Cartera por cobrar
+                <p>
+                  <MetricLabel
+                    label="Cartera por cobrar"
+                    help={HELP.receivable}
+                    className="text-xs font-medium tracking-wider text-slate-400 uppercase"
+                  />
                 </p>
                 <p className="mt-2 text-xl font-semibold text-white tabular-nums">
                   {formatMoney(receivable.value, true)}
@@ -1313,8 +1502,12 @@ export default function ExecutiveDashboardPage({
             )}
             {branchUnits.length > 0 && (
               <div>
-                <p className="text-xs font-medium tracking-wider text-slate-400 uppercase">
-                  Remesas pendientes de recibir
+                <p>
+                  <MetricLabel
+                    label="Remesas pendientes de recibir"
+                    help={HELP.pendingReceipt}
+                    className="text-xs font-medium tracking-wider text-slate-400 uppercase"
+                  />
                 </p>
                 <p className="mt-2 text-xl font-semibold text-white tabular-nums">
                   {formatMoney(pendingReceipt.value, true)}
@@ -1335,14 +1528,23 @@ export default function ExecutiveDashboardPage({
             )}
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Por pagar: {formatMoney(payable.value, true)}
+            <MetricLabel
+              label="Por pagar"
+              help={HELP.payable}
+              className="text-xs text-slate-500"
+            />
+            : {formatMoney(payable.value, true)}
             {payable.isPartial ? " · Parcial" : ""}
           </p>
         </article>
 
         <article className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-          <p className="text-xs font-medium tracking-wider text-slate-400 uppercase">
-            Alertas abiertas
+          <p>
+            <MetricLabel
+              label="Alertas abiertas"
+              help={HELP.alerts}
+              className="text-xs font-medium tracking-wider text-slate-400 uppercase"
+            />
           </p>
           <p
             className={`mt-2 text-2xl font-semibold tabular-nums ${
